@@ -1,0 +1,77 @@
+//! Line-based questions work in an editor terminal, over SSH and with redirected input.
+
+use std::io::{self, IsTerminal, Write};
+
+use crate::Result;
+
+#[derive(Debug, Default, usage_rs::Args)]
+pub struct Interaction {
+	/// Usa los valores predeterminados sin preguntar.
+	#[usage(long, short = 'y', alias = "non-interactive", conflicts = "--interactive")]
+	yes: bool,
+	/// Pregunta también al leer respuestas desde una tubería.
+	#[usage(long, short = 'i')]
+	interactive: bool,
+}
+
+impl Interaction {
+	pub fn enabled(&self) -> bool {
+		!self.yes && (self.interactive || io::stdin().is_terminal())
+	}
+}
+
+pub fn ask(question: &str, default: Option<&str>) -> Result<String> {
+	let mut err = io::stderr().lock();
+	loop {
+		write!(err, "  {question}")?;
+		if let Some(value) = default {
+			write!(err, " [{value}]")?;
+		}
+		write!(err, " › ")?;
+		err.flush()?;
+		let mut line = String::new();
+		if io::stdin().read_line(&mut line)? == 0 {
+			return Err("Entrada interrumpida. Usa --yes para aceptar los valores predeterminados.".into());
+		}
+		let answer = line.trim();
+		if answer.is_empty() {
+			if let Some(value) = default {
+				return Ok(value.to_owned());
+			}
+			writeln!(err, "  Escribe un valor para continuar.")?;
+		} else {
+			return Ok(answer.to_owned());
+		}
+	}
+}
+
+/// Accept a key or the displayed number. The first option is the default.
+pub fn select<'a>(question: &str, options: &'a [(&str, &str)]) -> Result<&'a str> {
+	let mut err = io::stderr().lock();
+	writeln!(err, "\n  {question}")?;
+	for (index, (key, label)) in options.iter().enumerate() {
+		writeln!(err, "    {}. {label} ({key})", index + 1)?;
+	}
+	drop(err);
+	loop {
+		let answer = ask("Opción", Some("1"))?;
+		for (index, (key, _)) in options.iter().enumerate() {
+			if answer == (index + 1).to_string() || answer.eq_ignore_ascii_case(key) {
+				return Ok(key);
+			}
+		}
+		writeln!(io::stderr(), "  Elige una opción entre 1 y {}.", options.len())?;
+	}
+}
+
+pub fn confirm(question: &str, default: bool) -> Result<bool> {
+	loop {
+		let answer = ask(question, Some(if default { "S/n" } else { "s/N" }))?;
+		match answer.to_lowercase().as_str() {
+			"s" | "si" | "sí" | "y" | "yes" => return Ok(true),
+			"n" | "no" => return Ok(false),
+			"s/n" => return Ok(default),
+			_ => writeln!(io::stderr(), "  Responde sí o no.")?,
+		}
+	}
+}

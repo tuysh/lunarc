@@ -1,0 +1,4 @@
+import { projectName } from "__SHARED__/config";
+
+const player = game.GetService("Players").LocalPlayer;
+print(`[${projectName}] ¡Hola, ${player.DisplayName}! Estás en __PLACE__.`);

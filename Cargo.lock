@@ -536,6 +536,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "toml",
+ "usage-rs",
 ]
 
 [[package]]

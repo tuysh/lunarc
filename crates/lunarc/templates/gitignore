@@ -1,0 +1,13 @@
+/node_modules/
+/out/
+/include/
+/dist/
+/.rotor/
+/.lunarc/
+/.lunarc*.json
+/*.tsbuildinfo
+*.rbxl.lock
+*.rbxlx.lock
+.env
+.env.*
+!.env.example

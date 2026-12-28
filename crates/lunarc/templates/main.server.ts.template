@@ -1,0 +1,12 @@
+import { projectName } from "__SHARED__/config";
+
+// Una base para probar Play en un lugar vacío.
+const base = new Instance("SpawnLocation");
+base.Name = "Inicio";
+base.Anchored = true;
+base.Size = new Vector3(48, 1, 48);
+base.Position = new Vector3(0, 0, 0);
+base.Color = Color3.fromRGB(43, 111, 122);
+base.Parent = game.GetService("Workspace");
+
+print(`[${projectName}] Servidor de __PLACE__ listo`);

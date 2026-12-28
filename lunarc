@@ -11,7 +11,8 @@ usage() {
 Uso desde Linux
   lunarc setup [--link] [--distrobox NOMBRE]  Prepara las herramientas y permite usar ~/.local/bin
   lunarc --version                       Muestra la versión de Lunarc
-  lunarc init [PROYECTO]                  Crea lunarc.toml a partir de los mapas existentes
+  lunarc new [CARPETA] [--name NOMBRE]    Crea un juego con TypeScript, Luau y Rojo
+  lunarc init [PROYECTO] [--name NOMBRE]  Importa mapas existentes en lunarc.toml
   lunarc list [PROYECTO] [--json]         Muestra los mapas, salidas y puertos declarados
   lunarc dev PROYECTO [LUGAR [PUERTO]]    Compila al guardar y sincroniza con Rojo
   lunarc build PROYECTO [LUGAR ...]       Compila una vez y empaqueta los lugares indicados
@@ -41,31 +42,40 @@ case "${1:-}" in
 		if [[ $# != 3 || ! -f "$2" || ! -f "$3" ]]; then usage >&2; exit 2; fi
 		exec lune run "$root/scripts/lunarc/compare.luau" "$2" "$3"
 		;;
-	init|list|check|compile|dev|build|watch|serve|bench) ;;
+	new|init|list|check|compile|dev|build|watch|serve|bench) ;;
 	*) usage >&2; exit 2 ;;
 esac
 command=$1
 shift
-if [[ $# == 0 && ! -f lunarc.toml && "$command" != init && "$command" != list ]]; then
+
+# Resolve tool overrides before switching to the project directory.
+export LUNARC_BIN
+LUNARC_BIN=$(realpath -m -- "${LUNARC_BIN:-$root/target/fastrel/sloptor}")
+manager() {
+	if [[ ! -x "$root/target/fastrel/lunarc" ]]; then
+		echo "Ejecuta $launcher setup para preparar Lunarc." >&2
+		exit 1
+	fi
+	exec "$root/target/fastrel/lunarc" "$command" "$@"
+}
+
+if [[ "$command" == new || "$command" == init ]]; then
+	manager "$@"
+fi
+if [[ $# == 0 && ! -f lunarc.toml && "$command" != list ]]; then
 	usage >&2
 	exit 2
 fi
 project=${1:-.}
 if [[ "$command" != bench ]]; then
-	if [[ "$command" != init && -f lunarc.toml && ! -f "$project/lunarc.toml" && ! -f "$project/tsconfig.json" ]]; then
+	if [[ -f lunarc.toml && ! -f "$project/lunarc.toml" && ! -f "$project/tsconfig.json" ]]; then
 		project=.
 	elif [[ $# -gt 0 ]]; then
 		shift
 	fi
-	if [[ "$command" == init || "$command" == list || -f "$project/lunarc.toml" ]]; then
-		if [[ ! -x "$root/target/fastrel/lunarc" ]]; then
-			echo "Ejecuta ./lunarc setup para instalar el soporte de lunarc.toml." >&2
-			exit 1
-		fi
-		export LUNARC_BIN
-		LUNARC_BIN=$(realpath -m -- "${LUNARC_BIN:-$root/target/fastrel/sloptor}")
+	if [[ "$command" == list || -f "$project/lunarc.toml" ]]; then
 		cd -- "$project"
-		exec "$root/target/fastrel/lunarc" "$command" "$@"
+		manager "$@"
 	fi
 else
 	if [[ $# -gt 0 ]]; then shift; fi
@@ -77,13 +87,10 @@ fi
 if [[ "$command" == compile && $# != 0 ]]; then usage >&2; exit 2; fi
 
 if [[ "$command" != serve ]]; then
-	compiler=${LUNARC_BIN:-"$root/target/fastrel/sloptor"}
-	if [[ ! -x "$compiler" ]]; then
-		echo "Falta $compiler. Ejecuta ./lunarc setup desde $root." >&2
+	if [[ ! -x "$LUNARC_BIN" ]]; then
+		echo "Falta $LUNARC_BIN. Ejecuta ./lunarc setup desde $root." >&2
 		exit 1
 	fi
-	export LUNARC_BIN
-	LUNARC_BIN=$(realpath -- "$compiler")
 fi
 if [[ "$command" == bench ]]; then
 	exec node "$root/scripts/lunarc/bench.js" "$project" "$@"

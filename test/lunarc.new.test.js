@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import test from "node:test";
+
+import { sandbox } from "./lunarc.fixture.js";
+
+test("new prompts for a name, folder and layout, accepts retries and never needs a TTY in CI", (t) => {
+	const { file, cli, ok, read } = sandbox(t);
+	const result = cli(["new", "--interactive", "--no-install"], { input: 'Isla del Café\n\nwrong\n2\n' });
+	assert.equal(result.status, 0, result.stderr);
+	assert.match(result.stderr, /Nombre del proyecto/);
+	assert.match(result.stderr, /Elige una opción/);
+	const dir = file("isla-del-cafe");
+	const maps = JSON.parse(ok(["list", "--json"], { cwd: dir }));
+	assert.equal(maps.name, "Isla del Café");
+	assert.deepEqual(maps.places.map((p) => [p.alias, p.port]), [["lobby", 34872], ["game", 34873]]);
+	assert.equal(JSON.parse(read("isla-del-cafe/package.json")).name, "isla-del-cafe");
+	assert.match(read("isla-del-cafe/src/lobby/client/main.client.ts"), /\.\.\/\.\.\/shared\/config/);
+	assert.match(read("isla-del-cafe/src/game/server/main.server.ts"), /SpawnLocation/);
+	assert.match(read("isla-del-cafe/README.md"), /34873/);
+	assert(!fs.existsSync(file("isla-del-cafe/node_modules")));
+});
+
+test("one-place template escapes names, accepts a blank repo and is safe to run twice", (t) => {
+	const { file, ok, cli, read } = sandbox(t);
+	const name = 'Aventura "Árbol" 🌳';
+	fs.mkdirSync(file("game folder/.git"), { recursive: true });
+	ok(["new", "game folder", "--name", name, "--port", "43001", "--profile", "low-memory", "--yes"]);
+	const list = JSON.parse(ok(["list", "game folder", "--json"]));
+	assert.equal(list.name, name);
+	assert.equal(list.places[0].port, 43001);
+	assert.match(read("game folder/lunarc.toml"), /low-memory/);
+	assert.equal(read("game folder/src/shared/config.ts").trim(), `export const projectName = ${JSON.stringify(name)};`);
+	const manifest = read("game folder/lunarc.toml");
+	assert.notEqual(cli(["new", "game folder", "--yes"]).status, 0);
+	assert.equal(read("game folder/lunarc.toml"), manifest);
+	assert(fs.existsSync(file("game folder/.git")));
+});
+
+test("bad arguments, cancellation and existing files leave no partial scaffold", (t) => {
+	const { file, cli, read, write } = sandbox(t);
+	for (const args of [
+		["--port", "0"], ["--template", "multiplace", "--port", "65535"],
+		["--name", "   "], ["--name", "mal\nnombre"], ["--profile", "missing"], ["--template", "bad"],
+		["--install", "--no-install"], ["--interactive"], ["--bad-flag"],
+	]) {
+		assert.notEqual(cli(["new", "missing", ...args]).status, 0, args.join(" "));
+		assert(!fs.existsSync(file("missing")));
+	}
+	write("old/important", "untouched");
+	assert.notEqual(cli(["new", "old"]).status, 0);
+	assert.equal(read("old/important"), "untouched");
+	fs.mkdirSync(file("other"));
+	fs.symlinkSync("other", file("linked"));
+	assert.notEqual(cli(["new", "linked"]).status, 0);
+	assert.deepEqual(fs.readdirSync(file("other")), []);
+});
+
+test("init imports a named project and leaves existing configurations intact", (t) => {
+	const { write, read, ok } = sandbox(t);
+	write("old/game.project.json", "{}");
+	write("old/tsconfig.json", "// JSONC\n{}");
+	ok(["init", "--name", "Navío", "old", "--yes"]);
+	assert.equal(JSON.parse(ok(["list", "old", "--json"])).name, "Navío");
+	assert.equal(read("old/tsconfig.json"), "// JSONC\n{}");
+	assert.equal(read("old/game.project.json"), "{}");
+});
+
+test("failed optional install preserves a complete project and explains how to retry", (t) => {
+	const { write, cli, ok, read, file } = sandbox(t);
+	write("bin/npm", '#!/bin/sh\nprintf "%s" "$*" > called\nexit 3\n', 0o755);
+	const result = cli(["new", "later", "--install", "--yes"], { env: { PATH: file("bin") + ":" + process.env.PATH } });
+	assert.notEqual(result.status, 0);
+	assert.match(result.stderr, /npm install --ignore-scripts/);
+	assert.match(read("later/called"), /^install --ignore-scripts/);
+	assert.match(ok(["list", "later"]), /main/);
+});
+
+test("generated TypeScript compiles and packages isolated places using the installed tools", {
+	skip: process.env.LUNARC_E2E !== "1" && "set LUNARC_E2E=1 to install dependencies in a temporary project",
+}, (t) => {
+	const { ok, read, file } = sandbox(t);
+	for (const template of ["game", "multiplace"]) {
+		ok(["new", template, "--install", "--yes", "--template", template], { timeout: 120000 });
+		const cwd = file(template);
+		assert(JSON.parse(ok(["check", "--json"], { cwd })).ok);
+		ok(["build"], { cwd });
+		for (const map of JSON.parse(ok(["list", "--json"], { cwd })).places) {
+			const xml = read(template, map.output);
+			assert.match(xml, /class="LocalScript"/);
+			assert.match(xml, /class="Script"/);
+			assert.match(xml, /Servidor de /);
+			if (template === "multiplace") {
+				assert(!xml.includes(map.alias === "game" ? "Servidor de lobby" : "Servidor de game"));
+			}
+			ok(["compare", map.output, map.output], { cwd });
+		}
+	}
+});

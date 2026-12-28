@@ -18,6 +18,25 @@ Puedes combinar `--link` y `--distrobox`. Con `~/.local/bin` en tu `PATH`, ejecu
 
 En Linux x86_64 o aarch64, el instalador descarga los archivos de Rojo 7.8.1 y Lune 0.11.2 desde sus repositorios oficiales, verifica sus sumas SHA-256 y deja las herramientas en `target/lunarc/bin`. Cargo genera el gestor de proyectos `target/fastrel/lunarc` y el compilador `target/fastrel/sloptor`. Si borras `target/`, repite el comando. Para probar otro compilador, usa `LUNARC_BIN=/ruta/al/sloptor`.
 
+## Crear un juego
+
+Con Node.js y npm instalados, ejecuta `lunarc new` en la carpeta que guardará tus proyectos. El asistente pide el nombre, sugiere una carpeta y ofrece un juego de un lugar o un lobby y un juego con módulos compartidos. Puedes instalar las dependencias en ese momento o hacerlo después con `npm install --ignore-scripts`. Para repetir el proceso desde un script, especifica las opciones.
+
+```bash
+lunarc new islas --name "Islas del Sur" --template multiplace --install --yes
+cd islas
+lunarc list
+lunarc check
+lunarc build
+lunarc dev
+```
+
+Abre `dist/lobby.rbxlx` o `dist/game.rbxlx` en Studio. Conecta el plugin de Rojo al puerto indicado por `lunarc list` y pulsa Play. Aparecerá una plataforma y verás el saludo del servidor y el del cliente en Output. Cambia `src/shared/config.ts` y comprueba el resultado en ambos lugares. Para concentrarte en uno, usa `lunarc dev lobby`.
+
+La plantilla predeterminada `game` crea el mapa `main` en `dist/main.rbxlx`. `--port` selecciona el primer puerto y `--profile` ajusta el compilador. El asistente admite `--interactive` con entrada redirigida. Con `--yes` o sin terminal, Lunarc solo instala paquetes si indicas `--install`. Para crear los archivos sin acceso a la red usa `--no-install`. La carpeta de destino debe estar vacía, salvo por un posible `.git`.
+
+## Importar un juego
+
 El proyecto del juego debe tener instaladas sus dependencias. Conserva `roblox-ts@3.0.0` y sus comandos habituales. Usa una **copia de trabajo** para el desarrollo con Lunarc. Tanto Lunarc como rbxtsc escriben en las rutas de salida de ese proyecto. Evita ejecutar dos compiladores sobre la misma carpeta.
 
 ## Un archivo para todos los mapas

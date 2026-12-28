@@ -2,6 +2,9 @@
 
 mod inputs;
 mod manifest;
+mod onboarding;
+mod prompt;
+mod scaffold;
 
 use std::env;
 use std::fs;
@@ -36,17 +39,11 @@ fn execute() -> Result<u8> {
 		writeln!(io::stdout(), "lunarc {}", env!("CARGO_PKG_VERSION"))?;
 		return Ok(0);
 	}
-	if matches!(action.as_str(), "init" | "compile") && !args.is_empty() {
-		return Err(format!("{action} no acepta más argumentos").into());
+	if matches!(action.as_str(), "new" | "init") {
+		return onboarding::execute();
 	}
-	if action == "init" {
-		manifest::init()?;
-		writeln!(
-			io::stdout(),
-			"Creado {}",
-			env::current_dir()?.join(manifest::FILE).display()
-		)?;
-		return Ok(0);
+	if action == "compile" && !args.is_empty() {
+		return Err(format!("{action} no acepta más argumentos").into());
 	}
 	let config = Config::load()?;
 	if action == "list" {

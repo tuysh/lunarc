@@ -58,4 +58,6 @@ jobs:
           fi
 
       - name: Test Linux workflows
+        env:
+          LUNARC_E2E: "1"
         run: node --test test/lunarc*.test.js

@@ -11,7 +11,7 @@ use serde::Deserialize;
 use crate::Result;
 
 pub const FILE: &str = "lunarc.toml";
-const FIRST_PORT: u16 = 34872;
+pub const FIRST_PORT: u16 = 34872;
 
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -89,7 +89,7 @@ pub struct Config {
 	pub places: Vec<Place>,
 }
 
-fn folder_name() -> Result<String> {
+pub fn folder_name() -> Result<String> {
 	Ok(env::current_dir()?
 		.file_name()
 		.map_or_else(|| "project".into(), |name| name.to_string_lossy().into_owned()))
@@ -259,7 +259,7 @@ fn parse_places(table: toml::Table) -> Result<Vec<Place>> {
 }
 
 /// Import the existing files by reference. Their TypeScript options stay authoritative.
-pub fn init() -> Result<()> {
+pub fn init(name: &str) -> Result<()> {
 	let mut names = Vec::new();
 	for entry in fs::read_dir(".")? {
 		let path = entry?.path();
@@ -279,7 +279,7 @@ pub fn init() -> Result<()> {
 	}
 	names.sort();
 	let mut project = toml::Table::new();
-	project.insert("name".into(), folder_name()?.into());
+	project.insert("name".into(), name.into());
 	let mut compiler = toml::Table::new();
 	compiler.insert("profile".into(), "balanced".into());
 	if !Path::new("tsconfig.json").is_file() {
