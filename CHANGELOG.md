@@ -8,6 +8,8 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 - `./lunarc setup --check` comprueba los requisitos antes de compilar. Con `--luau-only` puedes instalar el entorno sin compilar Sloptor y crear juegos de Luau por defecto.
 - El instalador verifica y prepara Luau Language Server 1.71.0 con las definiciones de Roblox para scripts de juego.
+- `lunarc analyze` comprueba los tipos de Luau en el contexto de cada lugar. `lunarc sourcemap --write --watch` mantiene el árbol de instancias actualizado para el editor.
+- `lunarc why` muestra qué lugares montan un archivo de Luau o TypeScript. Con `--instance` permite buscar el archivo de una instancia de Studio.
 
 ## [v0.2.0] - 2026-12-28
 

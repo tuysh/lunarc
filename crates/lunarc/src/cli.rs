@@ -28,6 +28,12 @@ enum Action {
 	Doctor(crate::doctor::Doctor),
 	/// Ejecuta las pruebas locales de tests/ con Lune. Usa solo proyectos de confianza.
 	Test(crate::runner::Tests),
+	/// Genera el árbol de instancias de Rojo para Luau Language Server.
+	Sourcemap(crate::sourcemap::Sourcemap),
+	/// Comprueba tipos y avisos de Luau con las definiciones de Roblox por mapa.
+	Analyze(crate::analyze::Analyze),
+	/// Localiza un archivo en los lugares de Rojo o busca los archivos de una instancia.
+	Why(crate::why::Why),
 }
 
 #[derive(Debug, usage_rs::Args)]
@@ -79,5 +85,8 @@ pub fn execute() -> Result<u8> {
 		Action::Tunnel(tunnel) => tunnel.execute(),
 		Action::Doctor(doctor) => doctor.run(),
 		Action::Test(tests) => tests.run(),
+		Action::Sourcemap(map) => map.run(),
+		Action::Analyze(analysis) => analysis.run(),
+		Action::Why(why) => why.run(),
 	}
 }

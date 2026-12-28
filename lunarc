@@ -24,6 +24,9 @@ Uso desde Linux
   lunarc compile PROYECTO                 Genera solo Luau
   lunarc check PROYECTO [--watch] [--json]  Comprueba tipos de TypeScript o sintaxis de Luau
   lunarc test [PROYECTO] [--filter TEXTO] Ejecuta las pruebas locales de tests/ con Lune
+  lunarc analyze [PROYECTO] [--place MAPA] Comprueba tipos de Luau con la API de Roblox
+  lunarc sourcemap [PROYECTO] [--write]   Genera el árbol de Rojo para el editor
+  lunarc why RUTA [--instance] [--json]   Localiza archivos e instancias en cada lugar
   lunarc watch PROYECTO [OPCIONES ...]    Compila al guardar
   lunarc serve PROYECTO [LUGAR [PUERTO]]  Sincroniza con Rojo en localhost
   lunarc compare REFERENCIA CANDIDATO     Compara los scripts de dos archivos de lugar
@@ -48,7 +51,7 @@ case "${1:-}" in
 		if [[ $# != 3 || ! -f "$2" || ! -f "$3" ]]; then usage >&2; exit 2; fi
 		exec lune run "$root/scripts/lunarc/compare.luau" "$2" "$3"
 		;;
-	new|init|mcp|tunnel|doctor|test|list|check|compile|dev|build|watch|serve|bench) ;;
+	new|init|mcp|tunnel|doctor|test|sourcemap|analyze|why|list|check|compile|dev|build|watch|serve|bench) ;;
 	*) usage >&2; exit 2 ;;
 esac
 command=$1
@@ -71,7 +74,7 @@ manager() {
 }
 
 case "$command" in
-	new|init|mcp|tunnel|doctor|test) manager "$@" ;;
+	new|init|mcp|tunnel|doctor|test|sourcemap|analyze|why) manager "$@" ;;
 esac
 project=${1:-.}
 if [[ "$command" != bench ]]; then

@@ -89,6 +89,11 @@ test("generated TypeScript compiles and packages isolated places using the insta
 		assert.equal(tests.passed, 1);
 		assert.equal(tests.tests[0].file, "tests/config.test.luau");
 		assert.match(ok(["test", "--no-compile"], { cwd }), /OK · tests\/config.test.luau/);
+		const mounts = JSON.parse(ok(["why", "src/shared/config.ts", "--json"], { cwd })).mounts;
+		assert.equal(mounts.length, template === "game" ? 1 : 2);
+		assert.deepEqual(mounts[0].files, ["out/shared/config.luau"]);
+		const map = JSON.parse(ok(["sourcemap", "--place", mounts[0].place, "--no-compile"], { cwd }));
+		assert.equal(map.className, "DataModel");
 		ok(["build"], { cwd });
 		for (const map of JSON.parse(ok(["list", "--json"], { cwd })).places) {
 			const xml = read(template, map.output);

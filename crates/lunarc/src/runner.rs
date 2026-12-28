@@ -111,9 +111,8 @@ impl Tests {
 		ctrlc::set_handler(|| INTERRUPTED.store(true, Ordering::Relaxed))?;
 		let config = Config::load()?;
 		if config.project.language == Language::Typescript && !self.no_compile {
-			let binary = env::var_os("LUNARC_BIN").unwrap_or_else(|| "sloptor".into());
 			let mut inputs = Inputs::default();
-			let compiler = inputs.compiler(&config, Path::new(&binary))?;
+			let compiler = inputs.compiler(&config, &crate::compiler_path())?;
 			let result = execute(compiler, None, self.json)?;
 			if result.code != 0 {
 				if self.json {

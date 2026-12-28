@@ -1,5 +1,6 @@
 //! Project orchestration for the Linux launcher.
 
+mod analyze;
 mod cli;
 mod doctor;
 mod inputs;
@@ -8,7 +9,9 @@ mod manifest;
 mod prompt;
 mod runner;
 mod scaffold;
+mod sourcemap;
 mod studio;
+mod why;
 
 use std::env;
 use std::fs;
@@ -43,7 +46,10 @@ fn execute() -> Result<u8> {
 		writeln!(io::stdout(), "lunarc {}", env!("CARGO_PKG_VERSION"))?;
 		return Ok(0);
 	}
-	if matches!(action.as_str(), "new" | "init" | "mcp" | "tunnel" | "doctor" | "test") {
+	if matches!(
+		action.as_str(),
+		"new" | "init" | "mcp" | "tunnel" | "doctor" | "test" | "sourcemap" | "analyze" | "why"
+	) {
 		return cli::execute();
 	}
 	if action == "compile" && !args.is_empty() {
@@ -57,6 +63,10 @@ fn execute() -> Result<u8> {
 	run_project(&config, &action, &args)
 }
 
+fn compiler_path() -> PathBuf {
+	env::var_os("LUNARC_BIN").map_or_else(|| PathBuf::from("sloptor"), PathBuf::from)
+}
+
 fn run_project(config: &Config, action: &str, args: &[String]) -> Result<u8> {
 	ctrlc::set_handler(|| INTERRUPTED.store(true, Ordering::Relaxed))?;
 	let mut inputs = Inputs::default();
@@ -64,7 +74,7 @@ fn run_project(config: &Config, action: &str, args: &[String]) -> Result<u8> {
 	if native && matches!(action, "check" | "watch" | "compile") {
 		return luau::check(config.project.source(), args, action == "watch");
 	}
-	let binary = env::var_os("LUNARC_BIN").map_or_else(|| PathBuf::from("sloptor"), PathBuf::from);
+	let binary = compiler_path();
 	if action == "check" {
 		let mut check = inputs.check(config, &binary)?;
 		check.args(args);

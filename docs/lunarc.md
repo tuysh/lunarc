@@ -56,11 +56,37 @@ lunarc dev lobby
 
 Abre `dist/lobby.rbxlx` en Studio y conecta Rojo. Al modificar `src/shared/config.luau`, ambos lugares usan el mismo módulo. Con `language = "luau"`, las rutas de cada tabla `paths` parten de `project.source`, que vale `src` por defecto. Rojo lee los archivos directamente. Omite `project.tsconfig`, `project.output` y la tabla `[compiler]`.
 
-- `check` y `compile` usan el compilador de Lune para revisar la sintaxis de `.lua` y `.luau` sin ejecutarlos. Se omiten declaraciones `.d.luau`, enlaces simbólicos y carpetas de herramientas. Para comprobar tipos de Roblox, usa el editor o Studio.
+- `check` y `compile` usan el compilador de Lune para revisar la sintaxis de `.lua` y `.luau` sin ejecutarlos. Se omiten declaraciones `.d.luau`, enlaces simbólicos y carpetas de herramientas. Para comprobar tipos de Roblox, usa `lunarc analyze`.
 - `check --watch` y `watch` revisan cambios al guardar. Con `--json` emiten eventos `buildStart`, `buildEnd` y `watching`, uno por línea. Un diagnóstico incluye archivo, línea y mensaje. La columna se indica como 1 porque Lune solo informa de la línea.
 - `build` comprueba la sintaxis antes de empaquetar. `dev` mantiene Rojo y el diagnóstico en vivo. Rojo sincroniza incluso los cambios con errores durante la sesión. `serve` abre solo Rojo.
 - Para importar Luau existente, usa `lunarc init --language luau`. Se conservan todos los proyectos de Rojo de la raíz, incluido `default.project.json`. Si tienes un proyecto de Rojo sin carpeta `src`, la comprobación parte de `.`. Ajusta `project.source` para limitar su alcance.
 - Sin proyectos de Rojo, `init` reconoce `src/server`, `src/client` y `src/shared`. Si faltan los tres, monta `src` en `ServerStorage.Source`. Revisa las rutas antes de sincronizar para mantener privado el código del servidor.
+
+## Tipos de Roblox y mapas del editor
+
+`lunarc analyze` usa Luau Language Server y las definiciones de la API de Roblox para comprobar cada lugar de un proyecto Luau. Revisa los scripts montados por Rojo que están dentro de `project.source`. Un módulo compartido se comprueba en el contexto de cada lugar. Para limitar la revisión al lobby, ejecuta `lunarc analyze --place lobby`. La primera línea `--!strict` activa el modo estricto en los scripts de la plantilla. Para cambiar las definiciones usa `LUNARC_LUAU_TYPES=/ruta/absoluta/globalTypes.d.luau`.
+
+El análisis funciona sin red tras instalar las herramientas. El aviso del servidor sobre `didChangeWatchedFiles` se refiere a la vigilancia del editor. La comprobación desde la terminal usa una instantánea del árbol. En TypeScript, sigue comprobando los tipos del código fuente con `lunarc check`.
+
+```bash
+lunarc sourcemap --place lobby                 # Imprime el árbol de instancias en JSON
+lunarc sourcemap --place lobby --write         # Actualiza .lunarc/sourcemap.json
+lunarc sourcemap --place lobby --write --watch # Repite cuando cambia el árbol
+```
+
+Si solo hay un lugar, puedes omitir `--place`. Los archivos se expresan desde la raíz del juego. El editor puede leer `.lunarc/sourcemap.json` directamente. Excluye `.lunarc/` de Git al importar un proyecto. En TypeScript, el mapa describe los archivos Luau generados. Añade `--no-compile` si ya tienes el compilador activo en otra terminal. El modo `--watch` de este comando vigila el árbol de Rojo. Mantén `lunarc dev` o `lunarc watch` para recompilar los cambios de TypeScript.
+
+### Averiguar dónde aparece un archivo
+
+```bash
+lunarc why src/shared/config.luau
+lunarc why src/shared/config.ts --no-compile --json
+lunarc why --instance ReplicatedStorage/Shared/config --place lobby
+```
+
+La primera consulta muestra la ruta y la clase de la instancia en cada lugar que monta el archivo. La segunda busca el Luau que corresponde a un archivo TypeScript. Si usas directorios personalizados, especifica `project.source` y `project.output`. La tercera recorre el camino inverso y muestra los archivos que originan esa instancia. Separa nombres con `/` para conservar los puntos dentro de cada nombre.
+
+Con `--project CARPETA` la ruta del archivo parte de esa carpeta. `--json` devuelve un arreglo `mounts`, con el alias del lugar, la ruta por segmentos, la clase y los archivos. Cuando no hay coincidencias devuelve código 1. La consulta cubre montajes directos de Rojo. Los módulos que importan ese código y las instancias creadas durante la ejecución quedan fuera del árbol.
 
 ## Probar módulos sin abrir Studio
 
