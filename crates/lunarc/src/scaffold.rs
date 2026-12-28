@@ -86,22 +86,24 @@ pub fn project_name(name: Option<String>, default: Option<String>, interactive: 
 	Ok(name.to_owned())
 }
 
-pub fn language(choice: Option<Language>, interactive: bool) -> Result<Language> {
+pub fn language(choice: Option<Language>, interactive: bool, default: Language) -> Result<Language> {
 	if let Some(language) = choice {
 		return Ok(language);
 	}
-	if interactive
-		&& prompt::select(
-			"¿En qué lenguaje vas a programar?",
-			&[
-				("typescript", "TypeScript con Sloptor y npm"),
-				("luau", "Luau directo con Rojo y Lune"),
-			],
-		)? == "luau"
-	{
-		return Ok(Language::Luau);
+	if !interactive {
+		return Ok(default);
 	}
-	Ok(Language::Typescript)
+	let mut options = [
+		("typescript", "TypeScript con Sloptor y npm"),
+		("luau", "Luau directo con Rojo y Lune"),
+	];
+	if default == Language::Luau {
+		options.reverse();
+	}
+	Ok(match prompt::select("¿En qué lenguaje vas a programar?", &options)? {
+		"luau" => Language::Luau,
+		_ => Language::Typescript,
+	})
 }
 
 impl New {
@@ -130,7 +132,12 @@ impl New {
 			None => "game",
 		};
 		let multiple = template == "multiplace";
-		let language = language(self.language, interactive)?;
+		let default = if std::env::var_os("LUNARC_LUAU_ONLY").is_some() {
+			Language::Luau
+		} else {
+			Language::Typescript
+		};
+		let language = language(self.language, interactive, default)?;
 		if language == Language::Luau && (self.install || self.profile.is_some()) {
 			return Err("--install y --profile solo se usan con TypeScript. Luau trabaja directamente con src.".into());
 		}
@@ -151,42 +158,11 @@ impl New {
 			places,
 			port,
 		)?;
-		let literal = serde_json::to_string(&name)?;
 
 		fs::create_dir_all(&folder)?;
 		write(&folder, FILE, &manifest)?;
 		write(&folder, ".gitignore", include_str!("../templates/gitignore"))?;
-		match language {
-			Language::Typescript => {
-				write(&folder, "package.json", &package_json(&package)?)?;
-				write(
-					&folder,
-					"tsconfig.json",
-					include_str!("../templates/tsconfig.json.template"),
-				)?;
-				write(
-					&folder,
-					"src/shared/config.ts",
-					&format!("export const projectName = {literal};\n"),
-				)?;
-			}
-			Language::Luau => {
-				write(
-					&folder,
-					"src/shared/config.luau",
-					&format!("--!strict\nreturn {{ projectName = {literal} }}\n"),
-				)?;
-			}
-		}
-		for alias in places {
-			starter(&folder, alias, multiple, language)?;
-		}
-		let modules = if language == Language::Luau { "src" } else { "out" };
-		write(
-			&folder,
-			"tests/config.test.luau",
-			&include_str!("../templates/config.test.luau.template").replace("__MODULES__", modules),
-		)?;
+		sources(&folder, &name, &package, places, language)?;
 		write(&folder, "README.md", &readme(&name, places, port, language))?;
 		writeln!(io::stdout(), "\nCreado {name} en {}", folder.canonicalize()?.display())?;
 		studio.apply(&folder)?;
@@ -290,6 +266,42 @@ fn package_json(name: &str) -> Result<String> {
 		}
 	});
 	Ok(serde_json::to_string_pretty(&package)? + "\n")
+}
+
+fn sources(folder: &Path, name: &str, package: &str, places: &[&str], language: Language) -> Result<()> {
+	let literal = serde_json::to_string(name)?;
+	match language {
+		Language::Typescript => {
+			write(folder, "package.json", &package_json(package)?)?;
+			write(
+				folder,
+				"tsconfig.json",
+				include_str!("../templates/tsconfig.json.template"),
+			)?;
+			write(
+				folder,
+				"src/shared/config.ts",
+				&format!("export const projectName = {literal};\n"),
+			)?;
+		}
+		Language::Luau => {
+			write(
+				folder,
+				"src/shared/config.luau",
+				&format!("--!strict\nreturn {{ projectName = {literal} }}\n"),
+			)?;
+		}
+	}
+	for alias in places {
+		starter(folder, alias, places.len() > 1, language)?;
+	}
+	let modules = if language == Language::Luau { "src" } else { "out" };
+	write(
+		folder,
+		"tests/config.test.luau",
+		&include_str!("../templates/config.test.luau.template").replace("__MODULES__", modules),
+	)?;
+	Ok(())
 }
 
 fn starter(folder: &Path, alias: &str, multiple: bool, language: Language) -> Result<()> {

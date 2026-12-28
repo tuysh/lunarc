@@ -7,6 +7,7 @@ Lunarc crea proyectos de Roblox en Linux y sincroniza uno o varios lugares con R
 Con [los requisitos de Linux](docs/lunarc.md#preparar-el-entorno), ejecuta lo siguiente desde el repositorio. `--link` crea un enlace en `~/.local/bin`. Añade esa carpeta al `PATH` si hace falta. Instala Node.js y npm si vas a usar TypeScript.
 
 ```bash
+./lunarc setup --check
 ./lunarc setup --link
 cd ..
 lunarc new
@@ -24,7 +25,7 @@ lunarc dev
 
 Las [pruebas locales con Lune](docs/lunarc.md#probar-módulos-sin-abrir-studio) comprueban los módulos compartidos. Para jugar, abre el archivo de `dist/` en Studio y conecta el plugin de Rojo al puerto que muestra `lunarc list`.
 
-Para empezar sin conexión tras instalar las herramientas, usa `lunarc new isla --language luau --yes`. Consulta el [flujo de Luau](docs/lunarc.md#programar-en-luau) para comprobar la sintaxis y sincronizar el código al guardar.
+**Instalación ligera.** Si solo necesitas Luau, usa `./lunarc setup --luau-only --link`. Después puedes crear un juego sin conexión con `lunarc new isla --language luau --yes`. Consulta el [flujo de Luau](docs/lunarc.md#programar-en-luau) para comprobar la sintaxis y sincronizar el código al guardar.
 
 ## Usar un proyecto existente
 

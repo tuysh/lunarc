@@ -54,7 +54,11 @@ impl Import {
 			return Err("Ya hay un lunarc.toml en esta carpeta. Consulta lunarc list.".into());
 		}
 		let name = scaffold::project_name(self.name, Some(manifest::folder_name()?), self.interaction.enabled())?;
-		let language = scaffold::language(self.language, self.interaction.enabled())?;
+		let language = scaffold::language(
+			self.language,
+			self.interaction.enabled(),
+			manifest::Language::Typescript,
+		)?;
 		let studio = self.studio.choose(self.interaction.enabled(), false)?;
 		manifest::init(&name, language)?;
 		studio.apply(&env::current_dir()?)?;

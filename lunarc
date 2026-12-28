@@ -9,7 +9,7 @@ export PATH="$root/target/lunarc/bin:$PATH"
 usage() {
 	cat <<'EOF'
 Uso desde Linux
-  lunarc setup [--link] [--distrobox NOMBRE]  Prepara las herramientas y permite usar ~/.local/bin
+  lunarc setup [--check] [--luau-only] [--link] [--distrobox NOMBRE]
   lunarc --version                       Muestra la versión de Lunarc
   lunarc doctor [PROYECTO] [--json]       Diagnostica las herramientas, los mapas, los puertos y MCP
   lunarc new [CARPETA] [--name NOMBRE]    Crea un juego con --language typescript o luau
@@ -58,6 +58,10 @@ shift
 export LUNARC_BIN
 export LUNARC_LAUNCHER="$launcher"
 LUNARC_BIN=$(realpath -m -- "${LUNARC_BIN:-$root/target/fastrel/sloptor}")
+export LUNARC_LUAU_TYPES="${LUNARC_LUAU_TYPES:-$root/target/lunarc/globalTypes.None.d.luau}"
+if [[ -f "$root/target/lunarc/luau-only" && ! -x "$LUNARC_BIN" ]]; then
+	export LUNARC_LUAU_ONLY=1
+fi
 manager() {
 	if [[ ! -x "$root/target/fastrel/lunarc" ]]; then
 		echo "Ejecuta $launcher setup para preparar Lunarc." >&2

@@ -50,7 +50,7 @@ struct Report {
 impl Doctor {
 	pub fn run(self) -> Result<u8> {
 		let mut report = Report::default();
-		let mut native = false;
+		let mut native = env::var_os("LUNARC_LUAU_ONLY").is_some();
 		let root = match self.project {
 			Some(path) => Some(path),
 			None => manifest::discover()?,
@@ -67,7 +67,7 @@ impl Doctor {
 				"sloptor",
 				env::var("LUNARC_BIN").as_deref().unwrap_or("sloptor"),
 				true,
-				"Ejecuta lunarc setup.",
+				"Para usar TypeScript ejecuta lunarc setup sin --luau-only.",
 			);
 			report.program("node", "node", false, "Instala Node.js para usar npm y los benchmarks.");
 			report.program("npm", "npm", false, "Instala npm si vas a usar lunarc new --install.");
@@ -84,6 +84,23 @@ impl Doctor {
 			native,
 			"Ejecuta lunarc setup para comprobar Luau y comparar lugares.",
 		);
+		if native {
+			report.program(
+				"luau-lsp",
+				"luau-lsp",
+				false,
+				"Ejecuta lunarc setup para analizar tipos de Luau.",
+			);
+			if let Some(defs) = env::var_os("LUNARC_LUAU_TYPES")
+				&& !Path::new(&defs).is_file()
+			{
+				report.add(
+					"roblox.types",
+					Status::Warning,
+					"Faltan las definiciones de Roblox para Luau. Ejecuta lunarc setup.",
+				);
+			}
+		}
 		report.print(self.json, self.strict)
 	}
 }
