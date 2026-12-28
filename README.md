@@ -42,6 +42,10 @@ proyecto=/ruta/a/una/copia-del-proyecto
 
 Usa `lunarc doctor` para encontrar dependencias ausentes, mapas mal configurados o puertos ocupados. La [guía de Lunarc](docs/lunarc.md) explica cómo usar Distrobox, configurar los mapas, conectar Windows por SSH y comparar el rendimiento. Consulta el [historial de cambios de Lunarc](CHANGELOG.md) y la [política de versiones](docs/versions.md).
 
+## Ideas para probar
+
+El [laboratorio de ideas](docs/ideas.md) reúne experimentos y pruebas de aceptación, desde una primera misión jugable hasta la reproducción de errores de red en Lune.
+
 ## Proyecto original
 
 La información que sigue corresponde a Sloptor y a sus propias mediciones.
