@@ -83,10 +83,28 @@ En el asistente puedes crear el archivo del cliente o elegir la configuración m
 
 Reinicia el cliente o recarga la ventana, y acepta la configuración del proyecto si confías en ella. El cliente ejecuta `lunarc mcp run` por **stdio**. No hace falta iniciar manualmente ese proceso. En Studio comprueba el indicador de conexión. Si hay varias ventanas, pide al cliente que consulte `list_roblox_studios` y use el `studio_id` del lugar correcto.
 
+### Si cambias el proyecto o Lunarc de carpeta
+
+Desde la carpeta nueva, comprueba las rutas antes de abrir el cliente. Si moviste el juego tendrás que elegir el perfil de nuevo. Lunarc no reutiliza un destino SSH de otra ruta.
+
+```bash
+lunarc mcp status
+lunarc mcp setup                            # si falta el perfil, elige configuración manual del cliente
+lunarc mcp repair --client vscode            # revisa la propuesta
+lunarc mcp repair --client vscode --apply    # actualiza las dos rutas y reinicia VS Code después
+lunarc mcp status --check-clients
+```
+
+Sustituye `vscode` por `codex`, `cursor` o `claude` según el archivo que uses. La reparación automática requiere un perfil activo y un archivo idéntico al que genera Lunarc con las rutas anteriores. Si añadiste un comentario, otro servidor o cualquier ajuste, conserva el archivo y combina la entrada de `lunarc mcp config --format vscode` a mano.
+
+`status` y `doctor` comprueban la entrada `roblox-studio` de los cuatro archivos de la tabla. Admiten comentarios en JSON, omiten enlaces simbólicos y limitan la lectura a 1 MiB por archivo. No prueban los comandos del cliente. En `mcp status --json`, cada elemento de `clients` indica el cliente, el archivo relativo, el estado y si coincide con la plantilla (`generated`). `ready` sigue describiendo el ejecutable del perfil local.
+
+Con `--check-clients` el comando también falla si detecta `projectMoved`, `launcherMoved`, `disabled`, `linked` o `unreadable`. Las rutas vigentes (`current`) y los comandos externos (`external`) no provocan errores. Revisa los comandos externos por tu cuenta. Si ningún archivo contiene la entrada, no necesitas crear uno para usar la configuración manual.
+
 ### Datos locales
 
 - Lunarc guarda una preferencia privada por ruta canónica del proyecto bajo `$XDG_CONFIG_HOME/lunarc/studio/` o `~/.config/lunarc/studio/`. `lunarc mcp status` muestra dónde está el archivo. Cada desarrollador puede elegir su propio entorno. No se guardan claves ni contraseñas.
-- Las entradas de los clientes contienen rutas absolutas del lanzador y del proyecto. Las plantillas las excluyen de Git. Al importar un proyecto, revisa el archivo antes de añadirlo a Git. Si cambias de carpeta, vuelve a ejecutar `lunarc mcp setup` y actualiza esas rutas en el cliente.
+- Las entradas de los clientes contienen rutas absolutas del lanzador y del proyecto. Las plantillas las excluyen de Git. Al importar un proyecto, revisa el archivo antes de añadirlo a Git.
 - Para desconectar el proyecto usa `lunarc mcp setup --mcp none --yes`, quita la entrada del cliente y desactiva el servidor en Studio si has terminado. El comando no interrumpe sesiones ya abiertas.
 
 ## Vinegar

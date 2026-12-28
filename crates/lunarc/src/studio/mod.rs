@@ -1,5 +1,6 @@
 //! Configure the built-in Roblox Studio MCP server and connect over stdio.
 
+pub mod audit;
 mod client;
 pub mod open;
 mod paths;
@@ -68,6 +69,8 @@ enum Action {
 	Setup(Configure),
 	/// Comprueba la configuración y los ejecutables locales sin iniciar Studio.
 	Status(Status),
+	/// Revisa y, con --apply, actualiza las rutas de un cliente creado por Lunarc.
+	Repair(audit::Repair),
 	/// Inicia una conexión y enumera herramientas sin ejecutarlas.
 	Test(probe::Test),
 	/// Imprime la entrada de configuración para un cliente MCP.
@@ -102,6 +105,9 @@ struct Status {
 	/// Imprime el resultado para herramientas de desarrollo.
 	#[usage(long)]
 	json: bool,
+	/// Falla también si hay rutas desactualizadas o no se pudo revisar un cliente.
+	#[usage(long)]
+	check_clients: bool,
 }
 
 impl Mcp {
@@ -111,7 +117,8 @@ impl Mcp {
 				let root = setup.project.root()?;
 				setup.options.choose(setup.interaction.enabled(), true)?.apply(&root)?;
 			}
-			Action::Status(options) => return status(&options.project.root()?, options.json),
+			Action::Status(options) => return status(&options.project.root()?, &options),
+			Action::Repair(repair) => repair.run()?,
 			Action::Test(test) => return test.run(),
 			Action::Config(client) => {
 				let root = client.project.root()?;
@@ -123,7 +130,7 @@ impl Mcp {
 	}
 }
 
-fn status(root: &Path, json: bool) -> Result<u8> {
+fn status(root: &Path, options: &Status) -> Result<u8> {
 	let profile = Profile::load(root)?;
 	let enabled = !matches!(profile, Profile::None);
 	let path = profile::location(root)?;
@@ -141,12 +148,15 @@ fn status(root: &Path, json: bool) -> Result<u8> {
 	} else {
 		(false, "Sin MCP. Para activarlo usa lunarc mcp setup.".to_owned())
 	};
-	if json {
+	let clients = audit::inspect(root, enabled)?;
+	let issues = clients.iter().any(audit::Entry::issue);
+	if options.json {
 		writeln!(
 			io::stdout(),
 			"{}",
 			json!({
 				"provider": profile.name(), "enabled": enabled, "ready": ready, "message": detail,
+				"clients": clients,
 			})
 		)?;
 	} else {
@@ -154,8 +164,11 @@ fn status(root: &Path, json: bool) -> Result<u8> {
 		if path.exists() {
 			writeln!(io::stdout(), "Configuración local · {}", path.display())?;
 		}
+		for client in clients {
+			writeln!(io::stdout(), "{}", client.message())?;
+		}
 	}
-	Ok(u8::from(enabled && !ready))
+	Ok(u8::from((enabled && !ready) || (options.check_clients && issues)))
 }
 
 #[derive(Debug, usage_rs::Args)]

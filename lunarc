@@ -22,6 +22,7 @@ Uso desde Linux
   lunarc studio open [PROYECTO] [--place MAPA]  Abre un lugar. Admite --launcher y --dry-run
   lunarc mcp setup [PROYECTO]             Configura Vinegar, TuxBlox o Studio por SSH
   lunarc mcp status|config|run [PROYECTO] Comprueba o inicia la conexión con Studio
+  lunarc mcp repair --client CLIENTE      Revisa las rutas tras una mudanza. Aplica con --apply
   lunarc mcp test [PROYECTO] [--json]     Consulta el servidor sin ejecutar herramientas
     --require-tool NOMBRE                 Comprueba si el servidor ofrece esa herramienta
   lunarc tunnel [PROYECTO] [--host EQUIPO] Reenvía Rojo al equipo remoto de Studio

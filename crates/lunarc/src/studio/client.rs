@@ -11,7 +11,7 @@ use tempfile::NamedTempFile;
 use super::profile::{Profile, Setup};
 use crate::Result;
 
-fn file_name(format: &str) -> &'static str {
+pub(super) fn file_name(format: &str) -> &'static str {
 	match format {
 		"codex" => ".codex/config.toml",
 		"vscode" => ".vscode/mcp.json",
@@ -20,8 +20,15 @@ fn file_name(format: &str) -> &'static str {
 	}
 }
 
+pub(super) fn launcher() -> io::Result<PathBuf> {
+	env::var_os("LUNARC_LAUNCHER").map_or_else(env::current_exe, |s| Ok(PathBuf::from(s)))
+}
+
 pub fn config(root: &Path, format: &str) -> Result<String> {
-	let command = env::var_os("LUNARC_LAUNCHER").map_or_else(env::current_exe, |s| Ok(PathBuf::from(s)))?;
+	render(root, format, &launcher()?)
+}
+
+pub(super) fn render(root: &Path, format: &str, command: &Path) -> Result<String> {
 	let args = [
 		"mcp",
 		"run",

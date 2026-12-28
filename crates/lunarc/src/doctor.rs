@@ -167,6 +167,12 @@ impl Report {
 			self.packages();
 		}
 		let result = Profile::load(Path::new(".")).and_then(|profile| {
+			let enabled = !matches!(profile, Profile::None);
+			for client in crate::studio::audit::inspect(&env::current_dir()?, enabled)? {
+				if client.issue() {
+					self.add("mcp.client", Status::Warning, client.message());
+				}
+			}
 			if matches!(profile, Profile::None) {
 				return Ok("Desactivado. Opcional con lunarc mcp setup.".to_owned());
 			}
@@ -358,7 +364,8 @@ impl Report {
 			.map(|check| {
 				let id = match check.id.as_str() {
 					id @ ("project" | "source" | "packages" | "session" | "typescript" | "node" | "npm" | "sloptor"
-					| "mcp" | "lune" | "luau-lsp" | "roblox.types" | "rojo" | "rojo.tree" | "rojo.maps") => id.to_owned(),
+					| "mcp" | "mcp.client" | "lune" | "luau-lsp" | "roblox.types" | "rojo" | "rojo.tree"
+					| "rojo.maps") => id.to_owned(),
 					id => match id.strip_prefix("rojo.").and_then(|suffix| suffix.rsplit_once('.')) {
 						Some((alias, kind @ ("paths" | "project" | "port" | "server"))) => {
 							let next = maps.len() + 1;

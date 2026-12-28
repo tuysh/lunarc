@@ -7,6 +7,7 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 ### Añadido
 
 - `lunarc help COMANDO` muestra la ayuda sin entrar en un proyecto. `lunarc completion` prepara el autocompletado de la terminal con sugerencias de comandos, opciones y nombres de mapas de `lunarc.toml`.
+- `lunarc doctor` y `lunarc mcp status --check-clients` detectan rutas antiguas en Codex, Claude Code, VS Code y Cursor. Con `lunarc mcp repair --client vscode` puedes revisar las rutas tras mover una carpeta y actualizarlas con `--apply` si el archivo conserva la plantilla original.
 
 ## [v0.5.0] - 2026-12-28
 

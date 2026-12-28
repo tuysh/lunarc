@@ -303,3 +303,101 @@ ${behavior}
 		assert.throws(() => process.kill(Number(read("events")), 0), { code: "ESRCH" });
 	}
 });
+
+test("moved clients get an offline warning and a two-step, profile-aware repair", (t) => {
+	const { file, cli, read, fake, ok } = studio(t);
+	const formats = {
+		codex: ".codex/config.toml", claude: ".mcp.json", vscode: ".vscode/mcp.json", cursor: ".cursor/mcp.json",
+	};
+	fake("bin/ssh");
+	ok(["new", "Antes", "--language", "luau", "--yes"]);
+	for (const name of Object.keys(formats)) {
+		ok(["mcp", "setup", "Antes", "--mcp", "remote", "--host", "secret@private-pc", "--client", name, "--yes"]);
+	}
+	assert.equal(JSON.parse(ok(["mcp", "status", "Antes", "--check-clients", "--json"])).clients.length, 4);
+	fs.renameSync(file("Antes"), file("Después 2"));
+	const cwd = file("Después 2/src");
+	const status = () => cli(["mcp", "status", "--json", "--check-clients"], { cwd });
+	assert.equal(status().status, 1);
+	const moved = JSON.parse(ok(["mcp", "status", "--json"], { cwd }));
+	assert.equal(moved.enabled, false);
+	assert.deepEqual(moved.clients, Object.entries(formats).map(([client, file]) =>
+		({ client, file, state: "projectMoved", generated: true })));
+	assert.doesNotMatch(JSON.stringify(moved), /Antes|Después|secret|private-pc|lunarc Linux/);
+	assert.match(cli(["mcp", "repair", "--client", "codex", "--apply"], { cwd }).stderr, /mcp setup/);
+	assert.equal(JSON.parse(ok(["doctor", "--share"], { cwd })).checks.filter(c => c.id === "mcp.client").length, 4);
+	ok(["mcp", "setup", "--mcp", "remote", "--host", "nuevo", "--yes"], { cwd });
+	for (const [name, path] of Object.entries(formats)) {
+		const repair = ["mcp", "repair", "--client", name];
+		assert.match(ok(repair, { cwd }), /Sin cambios/);
+		assert.match(read("Después 2", path), /Antes/);
+		assert.match(ok([...repair, "--apply"], { cwd }), /actualizadas/);
+		assert.equal(read("Después 2", path), ok(["mcp", "config", "--format", name], { cwd }));
+		assert.match(ok([...repair, "--apply"], { cwd }), /Rutas correctas/);
+	}
+	assert.equal(status().status, 0);
+	assert(JSON.parse(status().stdout).clients.every(c => c.state === "current" && c.generated));
+	ok(["mcp", "setup", "--mcp", "none", "--yes"], { cwd });
+	assert(JSON.parse(status().stdout).clients.every(c => c.state === "disabled"));
+	assert(!fs.existsSync(file("events")));
+});
+
+test("a relocated launcher can be repaired without running it or replacing custom JSONC or TOML", (t) => {
+	const { file, cli, read, write, fake, ok } = studio(t);
+	fake("bin/ssh");
+	fake("antiguo/lunarc");
+	ok(["new", "Demo", "--client", "vscode", "--mcp", "remote", "--host", "private", "--yes"]);
+	const path = "Demo/.vscode/mcp.json";
+	const expected = read(path);
+	const old = expected.replace(launcher, file("antiguo/lunarc"));
+	write(path, old);
+	const status = () => JSON.parse(ok(["mcp", "status", "Demo", "--json"])).clients;
+	const apply = name => cli(["mcp", "repair", "Demo", "--client", name, "--apply"]);
+	assert.equal(status()[0].state, "launcherMoved");
+	assert.equal(apply("vscode").status, 0);
+	assert.equal(read(path), expected);
+	const custom = "// mi-token\n" + old.replace('"type": "stdio"', '"type": "stdio",');
+	write(path, custom);
+	write("Demo/.codex/config.toml", "[mcp_servers.roblox-studio]\ncommand='lunarc'\nargs=['mcp','run']\n\n[mcp_servers.otro]\ncommand='secreto'");
+	write("Demo/.cursor/mcp.json", JSON.stringify({ mcpServers: { "roblox-studio": { command: "/bin/otro", args: ["mcp", "run", "/secret"] } } }));
+	write("Demo/.mcp.json", '{"mcpServers":{"otro":{"command":"secreto"}}}');
+	const clients = status();
+	assert.deepEqual(clients.map(c => c.state), ["external", "launcherMoved", "external"]);
+	assert(clients.every(c => !c.generated));
+	for (const client of ["codex", "vscode", "claude", "cursor"]) {
+		const result = apply(client);
+		assert.notEqual(result.status, 0);
+		assert.doesNotMatch(result.stdout + result.stderr, /mi-token|secreto|antiguo|\/secret/);
+	}
+	assert.equal(read(path), custom);
+	assert.match(read("Demo/.codex/config.toml"), /secreto/);
+	assert(!fs.existsSync(file("events")));
+});
+
+test("MCP audits reject links, oversized, deeply nested, non-file and malformed settings without exposing data", (t) => {
+	const { file, cli, read, write, ok } = studio(t);
+	ok(["new", "Demo", "--yes", "--language", "luau"]);
+	write("personal/mcp.json", "TOKENSECRETO");
+	fs.symlinkSync(file("personal"), file("Demo/.vscode"));
+	fs.symlinkSync(file("personal/mcp.json"), file("Demo/.mcp.json"));
+	write("Demo/.codex/config.toml", "TOKENSECRETO = 'error");
+	const path = "Demo/.cursor/mcp.json";
+	write(path, "[".repeat(40000));
+	const status = () => {
+		const result = cli(["mcp", "status", "Demo", "--check-clients", "--json"]);
+		assert.equal(result.status, 1);
+		assert.doesNotMatch(result.stdout + result.stderr, /TOKENSECRETO|personal|lunarc Linux/);
+		assert.deepEqual(JSON.parse(result.stdout).clients.map(c => c.state), ["unreadable", "linked", "linked", "unreadable"]);
+	};
+	status();
+	write(path, " ".repeat(1024 * 1024) + "{}");
+	status();
+	fs.unlinkSync(file(path));
+	fs.mkdirSync(file(path));
+	status();
+	for (const client of ["codex", "claude", "vscode", "cursor"]) {
+		assert.notEqual(cli(["mcp", "repair", "Demo", "--client", client, "--apply"]).status, 0);
+	}
+	assert.equal(read("personal/mcp.json"), "TOKENSECRETO");
+	assert.doesNotMatch(ok(["doctor", "Demo", "--share"]), /TOKENSECRETO|personal|lunarc Linux|Demo|codex|cursor/);
+});
