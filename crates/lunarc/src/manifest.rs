@@ -29,7 +29,7 @@ pub fn discover() -> Result<Option<PathBuf>> {
 #[derive(Debug, Default, usage_rs::Args)]
 pub struct ProjectDir {
 	/// Carpeta con lunarc.toml. Se busca desde la carpeta actual si se omite.
-	#[usage(arg, value_name = "PROYECTO")]
+	#[usage(arg, value_name = "PROYECTO", value_hint = usage_rs::ValueHint::DirPath)]
 	path: Option<PathBuf>,
 }
 

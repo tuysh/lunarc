@@ -21,10 +21,10 @@ pub struct Trace {
 	#[usage(arg, value_name = "TRAZA")]
 	text: Option<String>,
 	/// Carpeta con lunarc.toml. Se busca desde la carpeta actual si se omite.
-	#[usage(long, value_name = "PROYECTO")]
+	#[usage(long, value_name = "PROYECTO", value_hint = usage_rs::ValueHint::DirPath)]
 	project: Option<PathBuf>,
 	/// Limita la consulta a un solo mapa.
-	#[usage(long, value_name = "MAPA")]
+	#[usage(long, value_name = "MAPA", complete = crate::shell::places)]
 	place: Option<String>,
 	/// Devuelve las ubicaciones y los motivos de las líneas sin traducir en JSON.
 	#[usage(long)]

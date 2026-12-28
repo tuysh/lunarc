@@ -11,6 +11,8 @@ usage() {
 Uso desde Linux
   lunarc setup [--check] [--luau-only] [--link] [--distrobox NOMBRE]
   lunarc --version                       Muestra la versión de Lunarc
+  lunarc help COMANDO [SUBCOMANDO]        Muestra opciones sin entrar en un proyecto
+  lunarc completion SHELL [--install]     Autocompletado para Bash, Zsh, Fish y otras terminales
   lunarc doctor [PROYECTO] [--live] [--json]  Diagnostica el equipo y comprueba Rojo en vivo
   lunarc doctor [PROYECTO] --share        Resume los estados sin mensajes ni datos del proyecto
   lunarc new [CARPETA] [--name NOMBRE]    Crea un juego con --language typescript o luau
@@ -50,6 +52,23 @@ Usa LUNARC_BIN para elegir otra compilación local del fork.
 EOF
 }
 
+if [[ "${1:-}" == help && $# -ge 2 ]]; then
+	shift
+	if (( $# > 2 )) || [[ ! "$1" =~ ^[a-z]+$ || ! "${2:-sub}" =~ ^[a-z]+$ ]] ||
+		[[ $# == 2 && "$1" != mcp && "$1" != studio ]]; then
+		echo "Uso: lunarc help COMANDO [SUBCOMANDO]" >&2
+		exit 2
+	fi
+	set -- "$@" --help
+fi
+
+# Help for commands backed by external tools should work before entering a game.
+if [[ $# == 2 && ( "$2" == --help || "$2" == -h ) && -x "$root/target/fastrel/lunarc" ]]; then
+	case "$1" in
+		list|check|compile|build|watch|bench|compare|inspect) exec "$root/target/fastrel/lunarc" "$@" ;;
+	esac
+fi
+
 case "${1:-}" in
 	-h|--help|help|'') usage; exit 0 ;;
 	-V|--version|version)
@@ -63,7 +82,7 @@ case "${1:-}" in
 		if [[ $# != 3 || ! -f "$2" || ! -f "$3" ]]; then usage >&2; exit 2; fi
 		exec lune run "$root/scripts/lunarc/compare.luau" "$2" "$3"
 		;;
-	new|init|editor|studio|syncback|mcp|tunnel|doctor|test|verify|sourcemap|analyze|why|trace|list|check|compile|dev|build|watch|serve|bench) ;;
+	completion|__complete_word__|new|init|editor|studio|syncback|mcp|tunnel|doctor|test|verify|sourcemap|analyze|why|trace|list|check|compile|dev|build|watch|serve|bench) ;;
 	*) usage >&2; exit 2 ;;
 esac
 command=$1
@@ -86,7 +105,7 @@ manager() {
 }
 
 case "$command" in
-	new|init|editor|studio|syncback|mcp|tunnel|doctor|test|verify|sourcemap|analyze|why|trace) manager "$@" ;;
+	completion|__complete_word__|new|init|editor|studio|syncback|mcp|tunnel|doctor|test|verify|sourcemap|analyze|why|trace) manager "$@" ;;
 esac
 project=${1:-.}
 if [[ "$command" != bench ]]; then

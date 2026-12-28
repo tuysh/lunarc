@@ -13,16 +13,16 @@ use crate::{INTERRUPTED, Result, sourcemap};
 #[derive(Debug, usage_rs::Args)]
 pub struct Why {
 	/// Archivo local o ruta de instancia separada con / si usas --instance.
-	#[usage(arg, value_name = "RUTA")]
+	#[usage(arg, value_name = "RUTA", value_hint = usage_rs::ValueHint::FilePath)]
 	query: String,
 	/// Carpeta del proyecto, también usada como base para la ruta del archivo.
-	#[usage(long, value_name = "PROYECTO")]
+	#[usage(long, value_name = "PROYECTO", value_hint = usage_rs::ValueHint::DirPath)]
 	project: Option<PathBuf>,
 	/// Busca una instancia, por ejemplo ReplicatedStorage/Shared/config.
 	#[usage(long)]
 	instance: bool,
 	/// Limita la consulta a un mapa.
-	#[usage(long, value_name = "MAPA")]
+	#[usage(long, value_name = "MAPA", complete = crate::shell::places)]
 	place: Option<String>,
 	/// Reutiliza la compilación de TypeScript que ya tienes en disco.
 	#[usage(long)]

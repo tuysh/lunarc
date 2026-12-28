@@ -163,7 +163,7 @@ pub struct Tunnel {
 	#[usage(flatten)]
 	project: Project,
 	/// Un mapa concreto. Por defecto reenvía todos.
-	#[usage(long)]
+	#[usage(long, complete = crate::shell::places)]
 	place: Option<String>,
 	/// Mismo puerto temporal que se indicó a dev o serve.
 	#[usage(long, requires = "--place")]

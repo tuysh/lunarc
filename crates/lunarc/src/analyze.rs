@@ -14,7 +14,7 @@ pub struct Analyze {
 	#[usage(flatten)]
 	project: ProjectDir,
 	/// Comprueba solo los scripts montados en este lugar.
-	#[usage(long, value_name = "MAPA")]
+	#[usage(long, value_name = "MAPA", complete = crate::shell::places)]
 	place: Option<String>,
 }
 

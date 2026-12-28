@@ -1,9 +1,9 @@
 //! Typed arguments for the launcher, including commands that work before a manifest exists.
 
-use crate::{Result, scaffold, studio};
+use crate::{Result, scaffold, shell, studio};
 
 #[derive(Debug, usage_rs::Cli)]
-#[usage(bin = "lunarc", unknown_flags = "error")]
+#[usage(bin = "lunarc", completion, unknown_flags = "error")]
 struct Cli {
 	#[usage(subcommand)]
 	command: Action,
@@ -11,6 +11,10 @@ struct Cli {
 
 #[derive(Debug, usage_rs::Subcommands)]
 enum Action {
+	/// Imprime o instala el autocompletado para la terminal.
+	Completion(shell::Generate),
+	/// Prepara las herramientas locales de Lunarc para Linux.
+	Setup(shell::Setup),
 	/// Crea un proyecto nuevo de Roblox.
 	New(scaffold::New),
 	/// Importa el código y los proyectos de Rojo de una carpeta existente.
@@ -43,10 +47,27 @@ enum Action {
 	Why(crate::why::Why),
 	/// Localiza las líneas de una traza de Studio en el proyecto.
 	Trace(crate::trace::Trace),
+	/// Lista los lugares y puertos del proyecto.
+	List(shell::List),
+	/// Comprueba la sintaxis de Luau o los tipos de TypeScript.
+	Check(shell::Check),
+	/// Compila TypeScript o comprueba la sintaxis de Luau.
+	Compile(crate::manifest::ProjectDir),
+	/// Compila y empaqueta todos los mapas o la selección.
+	Build(shell::Build),
+	/// Revisa los cambios al guardar sin abrir Rojo.
+	Watch(shell::Watch),
+	/// Inspecciona los scripts empaquetados sin ejecutarlos.
+	Inspect(shell::Inspect),
+	/// Compara la estructura de scripts de dos lugares.
+	Compare(shell::Compare),
+	/// Compara el compilador con rbxtsc en copias temporales.
+	Bench(shell::Bench),
 }
 
 pub fn execute() -> Result<u8> {
 	match Cli::parse().command {
+		Action::Completion(completion) => completion.run(),
 		Action::New(new) => new.create(),
 		Action::Init(import) => import.import(),
 		Action::Editor(editor) => editor.run(),
@@ -63,5 +84,16 @@ pub fn execute() -> Result<u8> {
 		Action::Analyze(analysis) => analysis.run(),
 		Action::Why(why) => why.run(),
 		Action::Trace(trace) => trace.run(),
+		// The shell and run_project own these commands. Their specs here support
+		// --help and completion without parsing Sloptor's pass-through options.
+		Action::Setup(_)
+		| Action::List(_)
+		| Action::Check(_)
+		| Action::Compile(_)
+		| Action::Build(_)
+		| Action::Watch(_)
+		| Action::Inspect(_)
+		| Action::Compare(_)
+		| Action::Bench(_) => Err("Usa el lanzador lunarc del repositorio.".into()),
 	}
 }

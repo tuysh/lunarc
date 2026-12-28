@@ -16,10 +16,10 @@ pub struct Preview {
 	#[usage(flatten)]
 	project: ProjectDir,
 	/// Copia del lugar guardada en Studio. Ruta desde la terminal actual.
-	#[usage(long, short = 'i', value_name = "ARCHIVO")]
+	#[usage(long, short = 'i', value_name = "ARCHIVO", value_hint = usage_rs::ValueHint::FilePath, extensions("rbxl", "rbxlx"))]
 	input: PathBuf,
 	/// Mapa de referencia. Si hay varios, elige uno.
-	#[usage(long, value_name = "MAPA")]
+	#[usage(long, value_name = "MAPA", complete = crate::shell::places)]
 	place: Option<String>,
 	/// Devuelve código 1 si hay cambios propuestos.
 	#[usage(long)]

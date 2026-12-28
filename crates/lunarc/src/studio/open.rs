@@ -25,7 +25,7 @@ pub struct Open {
 	#[usage(flatten)]
 	project: ProjectDir,
 	/// Lugar que se abrirá en Studio. Elige uno si hay varios.
-	#[usage(long, value_name = "MAPA")]
+	#[usage(long, value_name = "MAPA", complete = crate::shell::places)]
 	place: Option<String>,
 	/// Aplicación local. Si se omite, se usa el proveedor local del perfil MCP.
 	#[usage(long, value_enum)]

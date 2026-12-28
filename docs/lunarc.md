@@ -24,6 +24,28 @@ En una instalación ligera sin Sloptor, `new` propone Luau. Puedes seguir import
 
 El instalador también deja el plugin de Rojo en `target/lunarc/Rojo.rbxm`. Sigue la [guía del plugin para Studio](studio.md#preparar-el-plugin-de-rojo) para revisar su destino y realizar la copia.
 
+### Ayuda y autocompletado
+
+Con el lanzador `lunarc` en el `PATH` puedes consultar la ayuda sin abrir un proyecto.
+
+```bash
+lunarc help build
+lunarc help mcp setup
+lunarc dev --help
+```
+
+Para activar el autocompletado en la sesión actual, elige la línea de tu terminal.
+
+| Terminal | Comando |
+| --- | --- |
+| Bash | `source <(lunarc completion bash)` |
+| Zsh con `compinit` activo | `source <(lunarc completion zsh)` |
+| Fish | `lunarc completion fish \| source` |
+
+Para conservarlo usa `lunarc completion bash --install`, sustituyendo `bash` por el nombre de tu terminal. El comando indica el destino y, si hace falta, qué añadir a tu perfil. Los perfiles quedan intactos. La instalación de Bash necesita `bash-completion` activo para la carga automática. También hay scripts para Elvish, Nushell y PowerShell.
+
+Prueba Tab después de `lunarc new --mcp ` o `lunarc dev --launcher `. Dentro de un proyecto también se sugieren los mapas para `dev`, `serve`, `build` y las opciones `--place`. En `build` se omiten los ya elegidos. Las sugerencias leen los nombres de `lunarc.toml` sin iniciar servidores, compilar ni ejecutar el código del juego.
+
 ## Crear un juego
 
 Ejecuta `lunarc new` en la carpeta que guardará tus proyectos. El asistente pide el nombre, sugiere una carpeta y ofrece tres plantillas. Puedes crear un juego de un lugar, separar el lobby del juego o probar una misión de saltos. Después podrás elegir entre TypeScript y Luau.

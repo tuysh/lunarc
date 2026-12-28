@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- `lunarc help COMANDO` muestra la ayuda sin entrar en un proyecto. `lunarc completion` prepara el autocompletado de la terminal con sugerencias de comandos, opciones y nombres de mapas de `lunarc.toml`.
+
 ## [v0.5.0] - 2026-12-28
 
 Para probar el recorrido completo, crea un juego con `lunarc new saltos --language luau --template tutorial --yes`, entra en su carpeta y ejecuta `lunarc verify`. Para actualizar Lunarc, usa `git pull --ff-only` y repite `./lunarc setup` con las opciones de tu instalación.

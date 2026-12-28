@@ -14,7 +14,7 @@ use crate::prompt::{self, Interaction};
 #[derive(Debug, usage_rs::Args)]
 pub struct New {
 	/// Directorio nuevo o vacío. Por defecto se deriva del nombre.
-	#[usage(arg, value_name = "CARPETA")]
+	#[usage(arg, value_name = "CARPETA", value_hint = usage_rs::ValueHint::DirPath)]
 	folder: Option<PathBuf>,
 	/// Nombre visible en Studio.
 	#[usage(long, short = 'n', value_name = "NOMBRE")]

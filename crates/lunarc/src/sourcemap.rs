@@ -22,7 +22,7 @@ pub struct Sourcemap {
 	#[usage(flatten)]
 	project: ProjectDir,
 	/// Mapa para el editor. Si hay varios, elige uno.
-	#[usage(long, value_name = "MAPA")]
+	#[usage(long, value_name = "MAPA", complete = crate::shell::places)]
 	place: Option<String>,
 	/// Actualiza el mapa cuando cambie el árbol de Rojo.
 	#[usage(long, short = 'w')]

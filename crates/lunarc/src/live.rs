@@ -31,10 +31,10 @@ pub struct Dev {
 #[derive(Debug, usage_rs::Args)]
 pub struct Session {
 	/// Alias del mapa en lunarc.toml. Sin alias, sirve todos los mapas.
-	#[usage(arg, value_name = "MAPA")]
+	#[usage(arg, value_name = "MAPA", complete = crate::shell::places)]
 	place: Option<String>,
 	/// Puerto temporal para un mapa.
-	#[usage(arg, value_name = "PUERTO")]
+	#[usage(arg, value_name = "PUERTO", complete = crate::shell::after_dir)]
 	port: Option<String>,
 	/// Asigna un puerto local libre a cada mapa cuyo puerto ya esté ocupado.
 	#[usage(long)]

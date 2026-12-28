@@ -13,6 +13,7 @@ mod prompt;
 mod rojo;
 mod runner;
 mod scaffold;
+mod shell;
 mod sourcemap;
 mod studio;
 mod syncback;
@@ -53,25 +54,29 @@ fn execute() -> Result<u8> {
 		writeln!(io::stdout(), "lunarc {}", env!("CARGO_PKG_VERSION"))?;
 		return Ok(0);
 	}
-	if matches!(
-		action.as_str(),
-		"new"
-			| "init"
-			| "editor"
-			| "studio"
-			| "syncback"
-			| "trace"
-			| "mcp"
-			| "tunnel"
-			| "doctor"
-			| "test"
-			| "verify"
-			| "sourcemap"
-			| "analyze"
-			| "why"
-			| "dev"
-			| "serve"
-	) {
+	if args == ["--help"]
+		|| args == ["-h"]
+		|| matches!(
+			action.as_str(),
+			"completion"
+				| "__complete_word__"
+				| "new"
+				| "init"
+				| "editor"
+				| "studio"
+				| "syncback"
+				| "trace"
+				| "mcp"
+				| "tunnel"
+				| "doctor"
+				| "test"
+				| "verify"
+				| "sourcemap"
+				| "analyze"
+				| "why"
+				| "dev"
+				| "serve"
+		) {
 		return cli::execute();
 	}
 	if action == "compile" && !args.is_empty() {

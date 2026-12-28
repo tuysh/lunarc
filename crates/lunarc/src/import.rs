@@ -13,7 +13,7 @@ use crate::{Result, scaffold, studio};
 #[derive(Debug, usage_rs::Args)]
 pub struct Import {
 	/// Carpeta del proyecto existente.
-	#[usage(arg, value_name = "PROYECTO", default = ".")]
+	#[usage(arg, value_name = "PROYECTO", default = ".", value_hint = usage_rs::ValueHint::DirPath)]
 	project: PathBuf,
 	/// Nombre visible en Studio.
 	#[usage(long, short = 'n', value_name = "NOMBRE")]
