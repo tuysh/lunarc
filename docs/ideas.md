@@ -10,9 +10,10 @@ Desde `v0.4.0` puedes [previsualizar la importación](lunarc.md#importar-un-jueg
 
 En desarrollo puedes crear una [primera misión](lunarc.md#tu-primera-misión) en Luau o TypeScript. Las pruebas simulan contactos de dos jugadores en las tres plataformas y comprueban el contador leyendo los scripts del lugar empaquetado. Hay que validar los saltos y la presentación de la interfaz en Play.
 
+También puedes [ir de una traza a la línea original](lunarc.md#ir-de-output-a-la-línea-original), con pruebas para nombres ambiguos y mapas de fuentes desactualizados.
+
 ## Entender un juego sin abrir Studio
 
-- **De una traza al editor.** Pegar la traza de Output, localizar el script en el árbol de Rojo y traducir la línea de Luau a TypeScript cuando haya un mapa de fuentes. Probar nombres con puntos, rutas repetidas y lugares distintos. Si hay ambigüedad, mostrar las coincidencias.
 - **Contratos de publicación.** Declarar qué módulos y eventos deben estar en cada contenedor. Mover un módulo privado a `ReplicatedStorage` en un lugar de prueba y comprobar que la revisión falla antes de publicar. Las instancias creadas durante la partida requieren pruebas en Studio.
 - **Presupuesto por lugar.** Detectar dependencias duplicadas entre mapas y atribuir un aumento de bytes al módulo correcto. Medir el rendimiento y la memoria en Play por separado.
 - **Volver a jugar una partida a partir de datos.** Combinar [las semillas de las pruebas](lunarc.md#reproducir-una-secuencia-de-prueba) con un reloj virtual y eventos grabados. Introducir una recompensa duplicada y verificar que la misma secuencia reproduce el fallo en Lune.

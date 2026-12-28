@@ -10,6 +10,7 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 - `lunarc verify` reúne tipos, pruebas y revisión de cada lugar en una carpeta temporal. Incluye un informe JSON para CI, una tarea de VS Code y un script de npm en las plantillas de TypeScript.
 - `lunarc inspect --summary` muestra totales sin enumerar cada script y permite limitar el informe JSON a las cantidades agregadas.
 - `lunarc test --seed 921 --repeat 20 --fail-fast` prueba semillas consecutivas y permite reproducir la que falló. La misión incluye un ejemplo con contactos aleatorios.
+- `lunarc trace` localiza los scripts de una traza de Studio. La instalación completa traduce las posiciones a TypeScript con mapas V3. Las plantillas nuevas activan `sourceMap` y la configuración de VS Code permite pegar una línea de Output.
 
 ## [v0.4.0] - 2026-12-28
 

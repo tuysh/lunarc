@@ -142,6 +142,26 @@ La primera consulta muestra la ruta y la clase de la instancia en cada lugar que
 
 Con `--project CARPETA` la ruta del archivo parte de esa carpeta. `--json` devuelve un arreglo `mounts`, con el alias del lugar, la ruta por segmentos, la clase y los archivos. Cuando no hay coincidencias devuelve código 1. La consulta cubre montajes directos de Rojo. Los módulos que importan ese código y las instancias creadas durante la ejecución quedan fuera del árbol.
 
+### Ir de Output a la línea original
+
+Pega una ubicación del panel Output de Studio o pasa una traza completa por la entrada estándar. Si usas VS Code, la tarea **Lunarc · Localizar línea de Studio** pide una línea y muestra las coincidencias en la terminal.
+
+```bash
+lunarc trace "Script 'ServerScriptService.Main.main', Line 8"
+lunarc trace 'Players.Jugador.PlayerScripts.Main.main:4'
+lunarc trace --place lobby --json < salida.txt
+```
+
+Lunarc busca los scripts en el árbol actual de Rojo sin volver a compilar. Reconoce líneas de pila y ubicaciones `ruta:línea` o `ruta:línea:columna`. Si un nombre contiene puntos, usa barras para distinguir `ReplicatedStorage/Shared/a.b` de `ReplicatedStorage/Shared/a/b`. Si la ruta es ambigua, verás todas las coincidencias. Usa `--place` para elegir un mapa o `--project` para indicar la carpeta del juego.
+
+En las rutas de jugadores, Lunarc busca `PlayerScripts`, `PlayerGui` y `Backpack` en `StarterPlayer.StarterPlayerScripts`, `StarterGui` y `StarterPack` respectivamente. Son orígenes probables. Si el juego clona, mueve o renombra un script durante Play, comprueba la correspondencia en Studio.
+
+Para TypeScript usa la instalación completa y activa `"sourceMap": true` en `compilerOptions` de `tsconfig.json`. Las plantillas nuevas ya lo incluyen. Ejecuta `lunarc build` antes de reproducir el problema y conserva los archivos `.luau.map` de esa compilación. Estos mapas pueden incluir el código fuente completo. Mantén `out/` fuera de Git. Son distintos del árbol de instancias de `lunarc sourcemap`.
+
+Las líneas y columnas empiezan en 1. Si falta la columna se usa el primer segmento con correspondencia en esa línea. Cuando el mapa V3 contiene una copia de la fuente, Lunarc la compara con el archivo actual. Si cambió, falta el mapa o no hay correspondencia, se conserva la ubicación de Luau y se explica el motivo. La traza de Studio por sí sola no identifica la compilación.
+
+En JSON, `frames` contiene las ubicaciones reconocidas y `matches` los resultados por mapa. `generated` conserva la ubicación de Luau, `source` la ubicación original y `reason` indica el motivo si no se pudo traducir. El informe omite el texto de los errores. El código de salida es 1 si alguna ubicación reconocida no tiene script local y 2 si no se reconoce ninguna ubicación o hay un problema de configuración.
+
 ## Probar módulos sin abrir Studio
 
 Todas las plantillas incluyen `tests/config.test.luau`. Lune ejecuta cada archivo `.test.luau` o `.test.lua` de `tests/` y sus subcarpetas en un proceso separado. Los archivos se ordenan por ruta. Se omiten enlaces simbólicos.

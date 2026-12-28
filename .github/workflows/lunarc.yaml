@@ -48,6 +48,7 @@ jobs:
           shellcheck lunarc scripts/lunarc/setup.sh
           cargo fmt --check -p lunarc
           cargo clippy --locked -p lunarc --all-targets -- -D warnings
+          cargo clippy --locked -p lunarc --no-default-features --all-targets -- -D warnings
           cargo test --locked -p lunarc
 
       - name: Install local tools and verify the Lunarc version

@@ -41,6 +41,8 @@ enum Action {
 	Analyze(crate::analyze::Analyze),
 	/// Localiza un archivo en los lugares de Rojo o busca los archivos de una instancia.
 	Why(crate::why::Why),
+	/// Localiza las líneas de una traza de Studio en el proyecto.
+	Trace(crate::trace::Trace),
 }
 
 pub fn execute() -> Result<u8> {
@@ -60,5 +62,6 @@ pub fn execute() -> Result<u8> {
 		Action::Sourcemap(map) => map.run(),
 		Action::Analyze(analysis) => analysis.run(),
 		Action::Why(why) => why.run(),
+		Action::Trace(trace) => trace.run(),
 	}
 }

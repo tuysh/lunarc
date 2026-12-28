@@ -35,6 +35,7 @@ Uso desde Linux
   lunarc analyze [PROYECTO] [--place MAPA] Comprueba tipos de Luau con la API de Roblox
   lunarc sourcemap [PROYECTO] [--write]   Genera el árbol de Rojo para el editor
   lunarc why RUTA [--instance] [--json]   Localiza archivos e instancias en cada lugar
+  lunarc trace [TRAZA] [--place MAPA]     Busca las líneas de Output en Luau o TypeScript
   lunarc watch PROYECTO [OPCIONES ...]    Compila al guardar
   lunarc serve PROYECTO [LUGAR [PUERTO]]  Sincroniza con Rojo en localhost
   lunarc inspect ARCHIVO [--diff ANTERIOR] [--json]  Revisa scripts y tamaños de un lugar
@@ -62,7 +63,7 @@ case "${1:-}" in
 		if [[ $# != 3 || ! -f "$2" || ! -f "$3" ]]; then usage >&2; exit 2; fi
 		exec lune run "$root/scripts/lunarc/compare.luau" "$2" "$3"
 		;;
-	new|init|editor|studio|syncback|mcp|tunnel|doctor|test|verify|sourcemap|analyze|why|list|check|compile|dev|build|watch|serve|bench) ;;
+	new|init|editor|studio|syncback|mcp|tunnel|doctor|test|verify|sourcemap|analyze|why|trace|list|check|compile|dev|build|watch|serve|bench) ;;
 	*) usage >&2; exit 2 ;;
 esac
 command=$1
@@ -85,7 +86,7 @@ manager() {
 }
 
 case "$command" in
-	new|init|editor|studio|syncback|mcp|tunnel|doctor|test|verify|sourcemap|analyze|why) manager "$@" ;;
+	new|init|editor|studio|syncback|mcp|tunnel|doctor|test|verify|sourcemap|analyze|why|trace) manager "$@" ;;
 esac
 project=${1:-.}
 if [[ "$command" != bench ]]; then

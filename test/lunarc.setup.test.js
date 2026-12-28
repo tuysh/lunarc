@@ -55,8 +55,10 @@ test("setup avoids clobbering a launcher and selects only the manager in lightwe
 	assert.equal(setup("--luau-only").status, 9);
 	assert.match(read("build-args"), /-p lunarc/);
 	assert.doesNotMatch(read("build-args"), /rotor_cli/);
+	assert.match(read("build-args"), /--no-default-features/);
 	assert.equal(setup().status, 9);
 	assert.match(read("build-args"), /-p rotor_cli/);
+	assert.doesNotMatch(read("build-args"), /--no-default-features/);
 });
 
 test("new defaults to Luau on lightweight installs while TypeScript projects keep diagnostics", (t) => {

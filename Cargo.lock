@@ -550,6 +550,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "toml",
+ "tsrs_sourcemap",
  "usage-rs",
 ]
 

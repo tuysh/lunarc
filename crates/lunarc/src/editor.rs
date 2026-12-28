@@ -124,6 +124,7 @@ fn task(label: &str, args: &[&str], problems: &Value) -> Value {
 
 fn vscode(language: Language, aliases: &[&str]) -> [(&'static str, Value); 3] {
 	let syntax = diagnostics(language);
+	let mut inputs = Vec::new();
 	let mut tasks = vec![
 		task("Comprobar", &["check"], &syntax),
 		task("Diagnóstico", &["doctor"], &json!([])),
@@ -136,6 +137,16 @@ fn vscode(language: Language, aliases: &[&str]) -> [(&'static str, Value); 3] {
 		build["group"] = json!({ "kind": "build", "isDefault": true });
 		tasks.push(build);
 		tasks.push(task("Verificar juego", &["verify"], &syntax));
+		inputs.push(json!({
+			"type": "promptString",
+			"id": "lunarcTrace",
+			"description": "Pega la ruta y la línea de Output, por ejemplo ServerScriptService.Main.main:5"
+		}));
+		tasks.push(task(
+			"Localizar línea de Studio",
+			&["trace", "--", "${input:lunarcTrace}"],
+			&json!([]),
+		));
 		tasks.push(task(
 			"Localizar archivo activo",
 			&["why", "${file}", "--no-compile"],
@@ -167,7 +178,10 @@ fn vscode(language: Language, aliases: &[&str]) -> [(&'static str, Value); 3] {
 		settings["typescript.tsdk"] = json!("node_modules/typescript/lib");
 	}
 	[
-		(".vscode/tasks.json", json!({"version": "2.0.0", "tasks": tasks})),
+		(
+			".vscode/tasks.json",
+			json!({"version": "2.0.0", "tasks": tasks, "inputs": inputs}),
+		),
 		(".vscode/settings.json", settings),
 		(
 			".vscode/extensions.json",

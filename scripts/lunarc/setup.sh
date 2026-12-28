@@ -116,7 +116,11 @@ install_tool() {
 }
 
 build=(cargo build --locked -p lunarc --profile fastrel --target-dir target --jobs "${CARGO_BUILD_JOBS:-3}")
-if ! "$light"; then build+=(-p rotor_cli); fi
+if ! "$light"; then
+	build+=(-p rotor_cli)
+elif [[ ! -x target/fastrel/sloptor ]]; then
+	build+=(--no-default-features)
+fi
 if [[ -n "$box" ]]; then
 	distrobox enter --no-tty -n "$box" -- bash -lc "$(printf '%q ' "${build[@]}")"
 else

@@ -16,6 +16,7 @@ mod scaffold;
 mod sourcemap;
 mod studio;
 mod syncback;
+mod trace;
 mod verify;
 mod why;
 
@@ -59,6 +60,7 @@ fn execute() -> Result<u8> {
 			| "editor"
 			| "studio"
 			| "syncback"
+			| "trace"
 			| "mcp"
 			| "tunnel"
 			| "doctor"
