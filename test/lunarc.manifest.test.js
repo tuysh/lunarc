@@ -61,10 +61,40 @@ test("init imports arbitrary filenames, skips the shared default project and nev
 	assert.notEqual(cli(["init"]).status, 0);
 	assert.equal(read("lunarc.toml"), config);
 	assert.match(cli(["list"]).stdout, /tower.*34873/);
+	assert.deepEqual(JSON.parse(cli(["list", "--json"]).stdout).places[1], {
+		alias: "tower", output: "tower.rbxlx", address: "127.0.0.1", port: 34873,
+	});
 	assert.equal(cli(["build", dir, "tower"]).status, 0);
 	const [compiler, rojo] = log();
 	assert.deepEqual(compiler.args, ["build", "tsconfig.json"]);
 	assert.deepEqual(rojo.args, ["build", "tower.project.json", "-o", "tower.rbxlx"]);
+});
+
+test("check uses project options beside a live build without creating outputs", (t) => {
+	const { cli, log, write, read, exists } = fixture(t);
+	write("lunarc.toml", example);
+	write(".lunarc.tsconfig.json", "dev session");
+	const result = cli(["check", "--json"], { FAIL_COMPILER: "7" });
+	assert.equal(result.status, 7);
+	const [check] = log();
+	assert.equal(check.args[0], "check");
+	assert.equal(check.args.at(-1), "--json");
+	assert.equal(check.mapping, undefined);
+	assert.equal(check.config.compilerOptions.strict, true);
+	assert.equal(check.threads, "4");
+	assert.equal(read(".lunarc.tsconfig.json"), "dev session");
+	assert(!exists(check.args[1]));
+	assert(!exists("mapas"));
+});
+
+test("a linked launcher finds its own tools and version outside the repo", (t) => {
+	const { dir } = fixture(t);
+	const link = path.join(dir, "linked lunarc");
+	fs.symlinkSync(launcher, link);
+	const result = spawnSync(link, ["--version"], { cwd: dir, encoding: "utf8" });
+	const manifest = fs.readFileSync(path.join(root, "crates/lunarc/Cargo.toml"), "utf8");
+	assert.equal(result.status, 0);
+	assert.equal(result.stdout.trim(), "lunarc " + manifest.match(/^version = "(.+)"/m)[1]);
 });
 
 test("the example builds all maps in parallel with a single compilation and isolated Rojo trees", (t) => {
@@ -176,4 +206,24 @@ test("invalid configurations and unknown maps fail before compilation", (t) => {
 	assert.match(cli(["build", "isla", "isla"]).stderr, /repetido/);
 	assert.match(cli(["serve", "isla", "0"]).stderr, /65535/);
 	assert(!exists("events"));
+});
+
+test("native check reads a custom config, reports diagnostics and never emits Luau", (t) => {
+	if (!fs.existsSync(path.join(root, "target/fastrel/sloptor"))) return t.skip("requires ./lunarc setup");
+	const { dir, write, exists, clean } = fixture(t);
+	const check = () => spawnSync(launcher, ["check", dir, "--json"], { encoding: "utf8", timeout: 10000 });
+	write("lunarc.toml", '[project]\ntsconfig = "types.json"\nsource = "code"\noutput = "generated"\n');
+	write("types.json", '{"compilerOptions":{"strict":true,"target":"ESNext"}}');
+	fs.mkdirSync(path.join(dir, "code"));
+	write("code/start.ts", "const n: number = 'no';");
+	const bad = check();
+	assert.equal(bad.status, 1, bad.stderr);
+	assert.equal(JSON.parse(bad.stdout).diagnostics[0].code, "TS2322");
+	write("code/start.ts", "const n: number = 1;");
+	const good = check();
+	assert.equal(good.status, 0, good.stderr);
+	assert.equal(JSON.parse(good.stdout).ok, true);
+	assert(!exists("tsconfig.json"));
+	assert(!exists("generated"));
+	clean();
 });

@@ -22,7 +22,7 @@ fn main() -> ExitCode {
 	match execute() {
 		Ok(status) => ExitCode::from(status),
 		Err(error) => {
-			let _ = writeln!(io::stderr(), "Lunarc · {} · {error}", manifest::FILE);
+			let _ = writeln!(io::stderr(), "Lunarc · {error}");
 			ExitCode::from(2)
 		}
 	}
@@ -32,7 +32,11 @@ fn execute() -> Result<u8> {
 	let mut args = env::args().skip(1);
 	let action = args.next().ok_or("Falta el comando")?;
 	let args: Vec<_> = args.collect();
-	if matches!(action.as_str(), "init" | "list" | "compile") && !args.is_empty() {
+	if matches!(action.as_str(), "version" | "--version" | "-V") {
+		writeln!(io::stdout(), "lunarc {}", env!("CARGO_PKG_VERSION"))?;
+		return Ok(0);
+	}
+	if matches!(action.as_str(), "init" | "compile") && !args.is_empty() {
 		return Err(format!("{action} no acepta más argumentos").into());
 	}
 	if action == "init" {
@@ -46,26 +50,16 @@ fn execute() -> Result<u8> {
 	}
 	let config = Config::load()?;
 	if action == "list" {
-		writeln!(io::stdout(), "{} · {} mapas", config.name(), config.places.len())?;
-		for place in &config.places {
-			let input = match &place.layout {
-				Layout::File(path) => path.display().to_string(),
-				Layout::Paths(paths) => format!("{} rutas en el TOML", paths.len()),
-			};
-			writeln!(
-				io::stdout(),
-				"  {} · {} → {} · 127.0.0.1:{}",
-				place.alias,
-				input,
-				place.output.display(),
-				place.port
-			)?;
-		}
-		return Ok(0);
+		return list(&config, &args);
 	}
 	ctrlc::set_handler(|| INTERRUPTED.store(true, Ordering::Relaxed))?;
 	let mut inputs = Inputs::default();
 	let binary = env::var_os("LUNARC_BIN").map_or_else(|| PathBuf::from("sloptor"), PathBuf::from);
+	if action == "check" {
+		let mut check = inputs.check(&config, &binary)?;
+		check.args(args);
+		return run(&mut [check], false);
+	}
 	if action == "watch" {
 		let mut watch = inputs.compiler(&config, &binary)?;
 		watch.arg("--watch").args(args);
@@ -122,6 +116,46 @@ fn execute() -> Result<u8> {
 		if status != 0 {
 			return Ok(status);
 		}
+	}
+	Ok(0)
+}
+
+fn list(config: &Config, args: &[String]) -> Result<u8> {
+	if args == ["--json"] {
+		let places: Vec<_> = config
+			.places
+			.iter()
+			.map(|place| {
+				serde_json::json!({
+					"alias": place.alias, "output": place.output,
+					"address": "127.0.0.1", "port": place.port,
+				})
+			})
+			.collect();
+		writeln!(
+			io::stdout(),
+			"{}",
+			serde_json::json!({"name": config.name(), "places": places})
+		)?;
+		return Ok(0);
+	}
+	if !args.is_empty() {
+		return Err("Uso: lunarc list [PROYECTO] [--json]".into());
+	}
+	writeln!(io::stdout(), "{} · {} mapas", config.name(), config.places.len())?;
+	for place in &config.places {
+		let input = match &place.layout {
+			Layout::File(path) => path.display().to_string(),
+			Layout::Paths(paths) => format!("{} rutas en el TOML", paths.len()),
+		};
+		writeln!(
+			io::stdout(),
+			"  {} · {} → {} · 127.0.0.1:{}",
+			place.alias,
+			input,
+			place.output.display(),
+			place.port
+		)?;
 	}
 	Ok(0)
 }

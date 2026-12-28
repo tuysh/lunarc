@@ -2,18 +2,21 @@
 # Linux entry point. The Rust binary keeps its upstream CLI and package name.
 set -euo pipefail
 
-root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+launcher=$(realpath -- "${BASH_SOURCE[0]}")
+root=$(dirname -- "$launcher")
 export PATH="$root/target/lunarc/bin:$PATH"
 
 usage() {
 	cat <<'EOF'
 Uso desde Linux
-  lunarc setup [--distrobox NOMBRE]       Prepara el compilador, Rojo y Lune en target/
+  lunarc setup [--link] [--distrobox NOMBRE]  Prepara las herramientas y permite usar ~/.local/bin
+  lunarc --version                       Muestra la versión de Lunarc
   lunarc init [PROYECTO]                  Crea lunarc.toml a partir de los mapas existentes
-  lunarc list [PROYECTO]                  Muestra los mapas, salidas y puertos declarados
+  lunarc list [PROYECTO] [--json]         Muestra los mapas, salidas y puertos declarados
   lunarc dev PROYECTO [LUGAR [PUERTO]]    Compila al guardar y sincroniza con Rojo
   lunarc build PROYECTO [LUGAR ...]       Compila una vez y empaqueta los lugares indicados
   lunarc compile PROYECTO                 Genera solo Luau
+  lunarc check PROYECTO [--watch] [--json]  Comprueba tipos sin generar Luau
   lunarc watch PROYECTO [OPCIONES ...]    Compila al guardar
   lunarc serve PROYECTO [LUGAR [PUERTO]]  Sincroniza con Rojo en localhost
   lunarc compare REFERENCIA CANDIDATO     Compara los scripts de dos archivos de lugar
@@ -28,12 +31,17 @@ EOF
 
 case "${1:-}" in
 	-h|--help|help|'') usage; exit 0 ;;
+	-V|--version|version)
+		if [[ -x "$root/target/fastrel/lunarc" ]]; then exec "$root/target/fastrel/lunarc" --version; fi
+		sed -n 's/^version = "\(.*\)"$/lunarc \1/p' "$root/crates/lunarc/Cargo.toml"
+		exit 0
+		;;
 	setup) shift; cd "$root"; exec bash scripts/lunarc/setup.sh "$@" ;;
 	compare)
 		if [[ $# != 3 || ! -f "$2" || ! -f "$3" ]]; then usage >&2; exit 2; fi
 		exec lune run "$root/scripts/lunarc/compare.luau" "$2" "$3"
 		;;
-	init|list|compile|dev|build|watch|serve|bench) ;;
+	init|list|check|compile|dev|build|watch|serve|bench) ;;
 	*) usage >&2; exit 2 ;;
 esac
 command=$1
@@ -81,6 +89,9 @@ if [[ "$command" == bench ]]; then
 	exec node "$root/scripts/lunarc/bench.js" "$project" "$@"
 fi
 cd -- "$project"
+if [[ "$command" == check ]]; then
+	exec "$LUNARC_BIN" check . "$@"
+fi
 if [[ "$command" == watch ]]; then
 	exec "$LUNARC_BIN" build . --watch "$@"
 fi
@@ -102,6 +113,8 @@ if [[ "$command" == serve || "$command" == dev ]]; then
 	# The Rojo tree can reference files that only exist after the first successful build.
 	"$LUNARC_BIN" build .
 	children=()
+	# Invoked by the EXIT trap below.
+	# shellcheck disable=SC2329
 	stop_session() {
 		if (( ${#children[@]} )); then
 			kill -TERM "${children[@]}" 2>/dev/null || true

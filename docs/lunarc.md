@@ -9,9 +9,12 @@ Desde la raíz del fork, con Bash, Rust 1.100, un enlazador de C, curl, unzip y 
 ```bash
 ./lunarc setup                    # Rust instalado en el equipo
 ./lunarc setup --distrobox rust   # Rust dentro de un contenedor existente
+./lunarc setup --link             # Crea ~/.local/bin/lunarc sin reemplazar otro lanzador
 ```
 
-El segundo comando usa el contenedor indicado solo para Cargo. La carpeta del fork debe estar disponible en el mismo directorio dentro del contenedor. El perfil `fastrel` compila con optimizaciones y sin LTO. El instalador utiliza tres trabajos de Cargo por defecto. Puedes cambiarlo con `CARGO_BUILD_JOBS`.
+La opción `--distrobox` usa el contenedor indicado solo para Cargo. La carpeta del fork debe estar disponible en el mismo directorio dentro del contenedor. El perfil `fastrel` compila con optimizaciones y sin LTO. El instalador utiliza tres trabajos de Cargo por defecto. Puedes cambiarlo con `CARGO_BUILD_JOBS`.
+
+Puedes combinar `--link` y `--distrobox`. Con `~/.local/bin` en tu `PATH`, ejecuta `lunarc --version` desde cualquier carpeta. La versión de Lunarc sigue [SemVer 2.0.0](https://semver.org/lang/es/) desde `v0.1.0` y es independiente de la versión del compilador Sloptor.
 
 En Linux x86_64 o aarch64, el instalador descarga los archivos de Rojo 7.8.1 y Lune 0.11.2 desde sus repositorios oficiales, verifica sus sumas SHA-256 y deja las herramientas en `target/lunarc/bin`. Cargo genera el gestor de proyectos `target/fastrel/lunarc` y el compilador `target/fastrel/sloptor`. Si borras `target/`, repite el comando. Para probar otro compilador, usa `LUNARC_BIN=/ruta/al/sloptor`.
 
@@ -66,6 +69,7 @@ port = 34873
 | `./lunarc build "$proyecto"` | Compila TypeScript una vez y empaqueta todos los mapas. |
 | `./lunarc build "$proyecto" isla puerto` | Empaqueta solo la selección. Con `parallel = false` sigue el orden indicado. |
 | `./lunarc compile "$proyecto"` | Genera Luau sin empaquetar lugares. |
+| `./lunarc check "$proyecto"` | Comprueba tipos sin generar Luau. Admite `--watch` y `--json`, incluso con `dev` activo. |
 | `./lunarc watch "$proyecto"` | Recompila al guardar, sin abrir servidores. |
 | `./lunarc dev "$proyecto"` | Arranca un compilador en modo watch y un servidor local por mapa. |
 | `./lunarc dev "$proyecto" isla` | Arranca el compilador y solo el servidor de la isla. |

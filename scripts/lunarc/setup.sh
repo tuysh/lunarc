@@ -3,12 +3,22 @@
 set -euo pipefail
 
 box=
-if [[ $# == 2 && "$1" == --distrobox ]]; then
-	box=$2
-elif [[ $# -ne 0 ]]; then
-	echo "Uso: ./lunarc setup [--distrobox NOMBRE]" >&2
-	exit 2
-fi
+link=false
+while (( $# )); do
+	case "$1" in
+		--link) link=true ;;
+		--distrobox)
+			if [[ -z "${2:-}" || "$2" == -* ]]; then
+				echo "Falta el nombre de Distrobox." >&2
+				exit 2
+			fi
+			box=$2
+			shift
+			;;
+		*) echo "Uso: ./lunarc setup [--link] [--distrobox NOMBRE]" >&2; exit 2 ;;
+	esac
+	shift
+done
 
 case "$(uname -sm)" in
 	'Linux x86_64')
@@ -48,4 +58,15 @@ else
 fi
 install_tool rojo-rbx/rojo rojo 7.8.1 "$rojo_sha"
 install_tool lune-org/lune lune 0.11.2 "$lune_sha"
-printf 'Lunarc (Sloptor %s) · %s · %s\n' "$(target/fastrel/sloptor --version)" "$("$bin/rojo" --version)" "$("$bin/lune" --version)"
+printf '%s (Sloptor %s) · %s · %s\n' "$(target/fastrel/lunarc --version)" "$(target/fastrel/sloptor --version)" "$("$bin/rojo" --version)" "$("$bin/lune" --version)"
+if "$link"; then
+	dest="$HOME/.local/bin/lunarc"
+	mkdir -p -- "$(dirname -- "$dest")"
+	if [[ ! "$dest" -ef "$PWD/lunarc" ]]; then
+		ln -sT -- "$PWD/lunarc" "$dest" || { echo "No se sustituyó $dest. Revisa el destino." >&2; exit 1; }
+	fi
+	echo "Lanzador disponible en $dest"
+	if [[ ":${PATH}:" != *":$HOME/.local/bin:"* ]]; then
+		echo "Añade a tu perfil de Bash la línea export PATH=\"\$HOME/.local/bin:\$PATH\""
+	fi
+fi

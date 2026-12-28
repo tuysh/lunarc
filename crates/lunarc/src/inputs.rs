@@ -30,7 +30,7 @@ impl Inputs {
 		Ok(name.into())
 	}
 
-	fn tsconfig(&mut self, config: &Config) -> Result<PathBuf> {
+	fn tsconfig(&mut self, config: &Config, checking: bool) -> Result<PathBuf> {
 		let project = &config.project;
 		let base = project
 			.tsconfig
@@ -70,18 +70,31 @@ impl Inputs {
 			// The base may specify an explicit build info path requiring incremental.
 			opts["tsBuildInfoFile"] = Value::Null;
 		}
+		// Checks can run beside an active dev session without using its cache or lock.
+		if checking {
+			return self.temporary_json(".lunarc-check-", ".json", &value);
+		}
 		self.compiler_file(".lunarc.tsconfig.json", &value)
 	}
 
-	pub fn compiler(&mut self, config: &Config, binary: &Path) -> Result<Command> {
+	fn typescript(&mut self, config: &Config, binary: &Path, action: &str) -> Result<Command> {
 		let mut command = Command::new(binary);
-		command.arg("build").arg(self.tsconfig(config)?);
+		command.arg(action).arg(self.tsconfig(config, action == "check")?);
 		if let Some(workers) = config.compiler.workers() {
 			command
 				.env("RAYON_NUM_THREADS", workers.to_string())
 				.arg("--checkers")
 				.arg(workers.to_string());
 		}
+		Ok(command)
+	}
+
+	pub fn check(&mut self, config: &Config, binary: &Path) -> Result<Command> {
+		self.typescript(config, binary, "check")
+	}
+
+	pub fn compiler(&mut self, config: &Config, binary: &Path) -> Result<Command> {
+		let mut command = self.typescript(config, binary, "build")?;
 		if let Some(path) = &config.compiler.rojo {
 			command.arg("--rojo").arg(path);
 		} else if !Path::new("default.project.json").is_file() && !config.places.is_empty() {
@@ -109,11 +122,12 @@ impl Inputs {
 		}
 		let mut value = tree(config, std::slice::from_ref(place))?;
 		value["name"] = json!(format!("{}-{}", config.name(), place.alias));
-		let mut file = Builder::new()
-			.prefix(".lunarc-")
-			.suffix(".project.json")
-			.tempfile_in(".")?;
-		file.write_all(&serde_json::to_vec_pretty(&value)?)?;
+		self.temporary_json(".lunarc-", ".project.json", &value)
+	}
+
+	fn temporary_json(&mut self, prefix: &str, suffix: &str, value: &Value) -> Result<PathBuf> {
+		let mut file = Builder::new().prefix(prefix).suffix(suffix).tempfile_in(".")?;
+		file.write_all(&serde_json::to_vec_pretty(value)?)?;
 		let name = file.path().to_owned();
 		self.files.push(file.into_temp_path());
 		Ok(name)

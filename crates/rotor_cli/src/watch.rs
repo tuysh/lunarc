@@ -873,7 +873,7 @@ pub fn run_build_watch_loop(
 /// thread.
 pub fn run_check_watch_loop(
 	stop: &Stop,
-	dir: &str,
+	config: &str,
 	checkers: Option<i64>,
 	reporter: &mut (dyn CheckWatchReporter + Send),
 ) {
@@ -882,7 +882,7 @@ pub fn run_check_watch_loop(
 	loop {
 		reporter.build_start(changed.as_deref());
 		let pass = reporter
-			.run(&|render, progress| check_pass_in(dir, checkers, render, progress, &mut std::io::stderr(), true));
+			.run(&|render, progress| check_pass_in(config, checkers, render, progress, &mut std::io::stderr(), true));
 		// New files are stamped now; surviving files keep their pre-check stamps, so an edit
 		// made while the check ran is still seen. Stamping before `build_end` means an edit made
 		// after a consumer sees it is never absorbed.

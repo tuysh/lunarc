@@ -452,7 +452,7 @@ mod tests {
 			let root = s(&dir);
 			let events = EventStream::start(move |stop, out| {
 				let mut reporter = JsonCheckReporter(WatchEventWriter::new(out, &root));
-				run_check_watch_loop(stop, &root, None, &mut reporter);
+				run_check_watch_loop(stop, &format!("{root}/tsconfig.json"), None, &mut reporter);
 			});
 
 			let start = events.next("buildStart");
@@ -745,7 +745,7 @@ mod tests {
 			let root = s(&app);
 			let events = EventStream::start(move |stop, out| {
 				let mut reporter = JsonCheckReporter(WatchEventWriter::new(out, &root));
-				run_check_watch_loop(stop, &root, None, &mut reporter);
+				run_check_watch_loop(stop, &format!("{root}/tsconfig.json"), None, &mut reporter);
 			});
 
 			events.next("buildStart");

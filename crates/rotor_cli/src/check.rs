@@ -52,13 +52,13 @@ pub struct CheckPass {
 /// sorted and deduplicated, then refreshes `rotor.d.ts` when a source uses a macro.
 #[must_use]
 pub fn check_pass(
-	dir: &str,
+	config: &str,
 	checkers: Option<i64>,
 	render: Render,
 	progress: Option<&BuildProgress>,
 	warnings: &mut dyn std::io::Write,
 ) -> CheckPass {
-	check_pass_in(dir, checkers, render, progress, warnings, false)
+	check_pass_in(config, checkers, render, progress, warnings, false)
 }
 
 /// [`check_pass`]; with `scoped`, the pass frees its program, checkers and their types when it
@@ -66,7 +66,7 @@ pub fn check_pass(
 /// must have a large stack (a watch session checks on one thread for good).
 #[must_use]
 pub fn check_pass_in(
-	dir: &str,
+	config: &str,
 	checkers: Option<i64>,
 	render: Render,
 	progress: Option<&BuildProgress>,
@@ -74,16 +74,16 @@ pub fn check_pass_in(
 	scoped: bool,
 ) -> CheckPass {
 	let started = Instant::now();
-	let slash_dir = gopath::to_slash(dir).into_owned();
+	let config = gopath::to_slash(config);
 	let mut pass = if scoped {
 		// SAFETY: the pass returns owned data only (rendered frames and JSON entries, counts and
 		// paths), and every thread that checks for it is done before it returns, so nothing
 		// from the scope's program, or allocated in its region, outlives the scope.
 		#[expect(unsafe_code, reason = "check --watch frees each pass's program")]
 		let _programs = unsafe { rotor_tsrs::project::ProgramScope::enter() };
-		check_on_large_stack(&slash_dir, checkers, render, progress, scoped)
+		check_on_large_stack(&config, checkers, render, progress, scoped)
 	} else {
-		rotor_tsrs::with_large_stack(|| check_on_large_stack(&slash_dir, checkers, render, progress, scoped))
+		rotor_tsrs::with_large_stack(|| check_on_large_stack(&config, checkers, render, progress, scoped))
 	};
 	if let Some(error) = pass.1 {
 		let _ = writeln!(
@@ -166,7 +166,7 @@ fn collect_semantic_diagnostics(
 }
 
 fn check_on_large_stack(
-	slash_dir: &str,
+	config: &str,
 	checkers: Option<i64>,
 	render: Render,
 	progress: Option<&BuildProgress>,
@@ -175,16 +175,17 @@ fn check_on_large_stack(
 	if let Some(progress) = progress {
 		progress.set_phase(Phase::Loading);
 	}
+	let dir = gopath::dir(config);
+	let slash_dir = &*gopath::to_slash(&dir);
 	let compare_paths_options = tspath::ComparePathsOptions {
 		use_case_sensitive_file_names: rotor_tsrs::vfs::osvfs::fs().use_case_sensitive_file_names(),
 		current_directory: slash_dir.to_owned(),
 	};
-	let config_path = format!("{slash_dir}/tsconfig.json");
-	let loaded = rotor_tsrs::project::load_check_program(slash_dir, &config_path, checkers);
+	let loaded = rotor_tsrs::project::load_check_program(slash_dir, config, checkers);
 	let Some(program) = loaded.program else {
 		let mut pass = render_pass(&loaded.config_diagnostics, &compare_paths_options, render, 0);
 		if scoped {
-			let files: std::collections::BTreeSet<String> = std::iter::once(config_path)
+			let files: std::collections::BTreeSet<String> = std::iter::once(config.to_owned())
 				.chain(loaded.read_files.files)
 				.map(|path| gopath::clean(&gopath::from_slash(&path)))
 				.collect();
@@ -209,7 +210,7 @@ fn check_on_large_stack(
 	);
 	let warning = refresh_rotor_types(slash_dir, &file_names, program).err();
 	if scoped {
-		let files: std::collections::BTreeSet<String> = std::iter::once(config_path)
+		let files: std::collections::BTreeSet<String> = std::iter::once(config.to_owned())
 			.chain(file_names)
 			.chain(loaded.read_files.files)
 			.chain(
@@ -367,14 +368,20 @@ fn refresh_rotor_types(
 /// A missing project, an unported mode, or type errors already reported.
 pub fn run(command: CheckCommand, streams: &mut Streams) -> Result<(), Failure> {
 	let project = command.path.unwrap_or_else(|| ".".to_owned());
-	let dir = gopath::abs(&project)
+	let path = gopath::abs(&project)
 		.map_err(|error| Failure::Runtime(format!("cannot resolve path \"{project}\": {error}")))?;
-	if !std::fs::metadata(&dir).is_ok_and(|metadata| metadata.is_dir()) {
-		return Err(Failure::Runtime(format!("{dir} is not a directory")));
-	}
-	if std::fs::metadata(gopath::join(&[&dir, "tsconfig.json"])).is_err() {
-		return Err(Failure::Runtime(format!("no tsconfig.json found in {dir}")));
-	}
+	let config = if std::path::Path::new(&path).is_dir() {
+		let config = gopath::join(&[&path, "tsconfig.json"]);
+		if !std::path::Path::new(&config).is_file() {
+			return Err(Failure::Runtime(format!("no tsconfig.json found in {path}")));
+		}
+		config
+	} else if std::path::Path::new(&path).is_file() {
+		path
+	} else {
+		return Err(Failure::Runtime(format!("project or tsconfig not found: {path}")));
+	};
+	let dir = gopath::dir(&config);
 	let watch = command.watch;
 	let checkers = command.checkers.map(Positive::get);
 	if command.no_fast {
@@ -404,7 +411,7 @@ pub fn run(command: CheckCommand, streams: &mut Streams) -> Result<(), Failure> 
 		let mut reporter =
 			crate::watch_json::JsonCheckReporter(crate::watch_json::WatchEventWriter::new(streams.out, &dir));
 		rotor_tsrs::with_large_stack(|| {
-			crate::watch::run_check_watch_loop(&crate::watch::Stop::default(), &dir, checkers, &mut reporter);
+			crate::watch::run_check_watch_loop(&crate::watch::Stop::default(), &config, checkers, &mut reporter);
 		});
 		return Ok(());
 	}
@@ -416,7 +423,7 @@ pub fn run(command: CheckCommand, streams: &mut Streams) -> Result<(), Failure> 
 			ui::warn(streams.err, err, &modules_warning);
 		}
 		let previous = logservice::set_output_stderr(true);
-		let pass = check_pass(&dir, checkers, Render::Json, None, streams.err);
+		let pass = check_pass(&config, checkers, Render::Json, None, streams.err);
 		logservice::set_output_stderr(previous);
 		let result = JsonResult {
 			version: VERSION.to_owned(),
@@ -430,7 +437,7 @@ pub fn run(command: CheckCommand, streams: &mut Streams) -> Result<(), Failure> 
 	}
 
 	let out = streams.out_paint();
-	let name = ui::project_name(&gopath::join(&[&dir, "tsconfig.json"]));
+	let name = ui::project_name(&config);
 	ui::header(
 		streams.out,
 		out,
@@ -443,7 +450,7 @@ pub fn run(command: CheckCommand, streams: &mut Streams) -> Result<(), Failure> 
 		crate::watch::exit_on_interrupt(streams.err_color && crate::term::process_terminals().1);
 		let mut reporter = crate::watch::StyledCheckReporter::new(streams, &dir);
 		rotor_tsrs::with_large_stack(|| {
-			crate::watch::run_check_watch_loop(&crate::watch::Stop::default(), &dir, checkers, &mut reporter);
+			crate::watch::run_check_watch_loop(&crate::watch::Stop::default(), &config, checkers, &mut reporter);
 		});
 		return Ok(());
 	}
@@ -456,7 +463,7 @@ pub fn run(command: CheckCommand, streams: &mut Streams) -> Result<(), Failure> 
 	};
 	let mut warnings = Vec::new();
 	let pass = live::run(streams, &progress, view, || {
-		check_pass(&dir, checkers, Render::Frames, Some(&progress), &mut warnings)
+		check_pass(&config, checkers, Render::Frames, Some(&progress), &mut warnings)
 	});
 	let _ = streams.err.write_all(&warnings);
 	let mut text = String::new();
@@ -498,7 +505,7 @@ mod tests {
 		let _ = std::fs::remove_dir_all(&dir);
 		std::fs::create_dir_all(dir.join("src"))?;
 		std::fs::write(
-			dir.join("tsconfig.json"),
+			dir.join("custom.json"),
 			r#"{"compilerOptions":{"strict":true,"target":"ESNext","module":"CommonJS","noEmit":true},"include":["src"]}"#,
 		)?;
 		std::fs::write(dir.join("src/a.ts"), "export const a: number = 1;\n")?;
@@ -509,11 +516,11 @@ mod tests {
 		)?;
 		std::fs::write(dir.join("src/d.ts"), "export const d: boolean = 'no';\n")?;
 
-		let dir_str = dir.to_string_lossy().into_owned();
+		let config = dir.join("custom.json").to_string_lossy().into_owned();
 		let mut w1 = Vec::new();
 		let mut w4 = Vec::new();
-		let p1 = check_pass(&dir_str, Some(1), Render::Json, None, &mut w1);
-		let p4 = check_pass(&dir_str, Some(4), Render::Json, None, &mut w4);
+		let p1 = check_pass(&config, Some(1), Render::Json, None, &mut w1);
+		let p4 = check_pass(&config, Some(4), Render::Json, None, &mut w4);
 
 		let _ = std::fs::remove_dir_all(&dir);
 

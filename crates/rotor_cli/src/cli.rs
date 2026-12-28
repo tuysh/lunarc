@@ -531,8 +531,8 @@ pub struct BuildCommand {
 /// `sloptor check`
 #[derive(Debug, usage_rs::Args)]
 pub struct CheckCommand {
-	/// Project directory containing tsconfig.json (default: .)
-	#[usage(arg, value_name = "PATH", value_hint = ValueHint::DirPath)]
+	/// Project directory or path to a tsconfig file (default: .)
+	#[usage(arg, value_name = "PATH", value_hint = ValueHint::AnyPath)]
 	pub path: Option<String>,
 
 	/// Re-check whenever an input changes
