@@ -12,7 +12,7 @@ Desde `v0.5.0` puedes crear una [primera misión](lunarc.md#tu-primera-misión) 
 
 También puedes [ir de una traza a la línea original](lunarc.md#ir-de-output-a-la-línea-original), con pruebas para nombres ambiguos y mapas de fuentes desactualizados.
 
-Las [reglas para lugares empaquetados](lunarc.md#reglas-para-el-lugar-empaquetado) permiten comprobar clases, rutas, scripts privados y límites de bytes. Las pruebas mueven y duplican un módulo fuera del servidor y validan archivos guardados con nombres de instancia repetidos. La [reparación del cliente MCP](studio.md#si-cambias-el-proyecto-o-lunarc-de-carpeta) cubre los cambios de ruta sin reutilizar conexiones SSH.
+Desde `v0.6.0`, las [reglas para lugares empaquetados](lunarc.md#reglas-para-el-lugar-empaquetado) permiten comprobar clases, rutas, scripts privados y límites de bytes. Las pruebas mueven y duplican un módulo fuera del servidor y validan archivos guardados con nombres de instancia repetidos. La [reparación del cliente MCP](studio.md#si-cambias-el-proyecto-o-lunarc-de-carpeta) cubre los cambios de ruta sin reutilizar conexiones SSH.
 
 ## Entender un juego sin abrir Studio
 

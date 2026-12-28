@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.6.0] - 2026-12-29
+
+Para actualizar, ejecuta `git pull --ff-only` y repite `./lunarc setup` con las opciones de tu instalación. Los proyectos existentes pueden seguir usando su manifiesto actual. Para probar el autocompletado en una sesión de Bash, usa `source <(lunarc completion bash)`.
+
 ### Añadido
 
 - `lunarc help COMANDO` muestra la ayuda sin entrar en un proyecto. `lunarc completion` prepara el autocompletado de la terminal con sugerencias de comandos, opciones y nombres de mapas de `lunarc.toml`.
@@ -92,7 +96,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.5.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.6.0...dev
+[v0.6.0]: https://github.com/tuysh/lunarc/compare/v0.5.0...v0.6.0
 [v0.5.0]: https://github.com/tuysh/lunarc/compare/v0.4.0...v0.5.0
 [v0.4.0]: https://github.com/tuysh/lunarc/compare/v0.3.0...v0.4.0
 [v0.3.0]: https://github.com/tuysh/lunarc/compare/v0.2.0...v0.3.0
