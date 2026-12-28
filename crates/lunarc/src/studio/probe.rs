@@ -21,6 +21,9 @@ pub struct Test {
 	/// Tiempo máximo en segundos para la conexión y la consulta de herramientas.
 	#[usage(long, default = "15")]
 	timeout: u16,
+	/// Exige que tools/list incluya el nombre exacto de esta herramienta.
+	#[usage(long, value_name = "NOMBRE")]
+	require_tool: Option<String>,
 	/// Imprime el resultado en JSON.
 	#[usage(long)]
 	json: bool,
@@ -38,8 +41,36 @@ impl Test {
 		if !(1..=120).contains(&self.timeout) {
 			return Err("--timeout debe estar entre 1 y 120 segundos.".into());
 		}
+		if self
+			.require_tool
+			.as_ref()
+			.is_some_and(|tool| tool.trim().is_empty() || tool.chars().any(char::is_control))
+		{
+			return Err("Indica un nombre de herramienta válido en --require-tool.".into());
+		}
 		let result = self.connect();
 		match result {
+			Ok(report)
+				if self
+					.require_tool
+					.as_ref()
+					.is_some_and(|name| !report.tools.contains(name)) =>
+			{
+				let name = self.require_tool.as_deref().unwrap_or_default();
+				let message = format!(
+					"El servidor MCP respondió, pero no ofrece {name:?}. Revisa el proveedor y la versión de Studio."
+				);
+				if self.json {
+					writeln!(
+						io::stdout(),
+						"{}",
+						json!({ "ok": false, "error": message, "result": report })
+					)?;
+				} else {
+					writeln!(io::stderr(), "MCP · {message}")?;
+				}
+				return Ok(1);
+			}
 			Ok(report) if self.json => {
 				writeln!(io::stdout(), "{}", json!({ "ok": true, "result": report }))?;
 			}
@@ -189,7 +220,13 @@ impl Session {
 		for id in 2..=33 {
 			let page = self.request(id, "tools/list", &params)?;
 			for tool in page["tools"].as_array().ok_or("Lista de herramientas MCP inválida.")? {
-				tools.push(tool["name"].as_str().ok_or("Herramienta sin nombre.")?.to_owned());
+				tools.push(
+					tool["name"]
+						.as_str()
+						.filter(|name| !name.trim().is_empty())
+						.ok_or("Herramienta sin nombre.")?
+						.to_owned(),
+				);
 			}
 			let Some(cursor) = page["nextCursor"].as_str().filter(|s| !s.is_empty()) else {
 				if tools.is_empty() {

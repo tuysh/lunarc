@@ -224,7 +224,7 @@ test("import and reconfiguration never replace existing MCP client files or foll
 });
 
 test("mcp test negotiates stdio, responds to ping and reads all tools without invoking any", (t) => {
-	const { ok, write, read } = studio(t);
+	const { ok, cli, write, read } = studio(t);
 	write("home/.tuxblox/studio-mcp", `#!/usr/bin/env node
 const fs = require("node:fs");
 const rl = require("node:readline").createInterface({input:process.stdin});
@@ -252,6 +252,14 @@ rl.on("line", line => {
 	assert.deepEqual(read("events").trim().split("\n"), [
 		"initialize", "response", "notifications/initialized", "tools/list", "tools/list",
 	]);
+	ok(["mcp", "test", "world", "--require-tool", "inspect"]);
+	const missing = cli(["mcp", "test", "world", "--require-tool", "list_roblox", "--json"]);
+	assert.equal(missing.status, 1);
+	const mismatch = JSON.parse(missing.stdout);
+	assert.equal(mismatch.ok, false);
+	assert.match(mismatch.error, /list_roblox/);
+	assert.deepEqual(mismatch.result.tools, report.result.tools);
+	assert(!read("events").includes("tools/call"));
 });
 
 test("mcp test handles interruption, malformed replies and timeouts without leaving its child running", (t) => {

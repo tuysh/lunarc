@@ -28,7 +28,10 @@ Antes de abrir el cliente, puedes ejecutar `lunarc mcp test` para probar la cone
 
 ```bash
 lunarc mcp test --timeout 30 --json
+lunarc mcp test --require-tool list_roblox_studios
 ```
+
+Con `--require-tool`, la prueba busca el nombre exacto en todas las páginas de `tools/list`. Si falta, devuelve código 1. Con `--json` puedes ver también las herramientas que sí anunció el servidor. Esta consulta permite detectar una configuración que apunta a otro proveedor. El nombre por sí solo no autentica al servidor.
 
 ## Conectar el cliente
 

@@ -62,3 +62,36 @@ test("a port conflict is reported before starting the compiler or writing tempor
 	assert(!fs.existsSync(file("project/started")));
 	assert(!fs.existsSync(file("project/.lunarc-compiler.project.json")));
 });
+
+test("doctor --share emits only allowlisted facts, including on malformed manifests and missing dependencies", (t) => {
+	const { file, ok, cli, write, read } = sandbox(t);
+	const env = {
+		HOME: file("sensitiveHome"), XDG_CONFIG_HOME: file("secretProfile"),
+		LUNARC_ROJO: file("secretPath/rojo"),
+	};
+	ok(["new", "personal", "--name", "secretTitle", "--language", "luau", "--mcp", "remote",
+		"--host", "myuser@private.internal", "--port", "49591", "--yes"], { env });
+	write("personal/lunarc.toml", read("personal/lunarc.toml").replaceAll("main", "secretMap"));
+	const run = (...flags) => {
+		const result = cli(["doctor", "personal", "--share", ...flags], { env });
+		assert.equal(result.status, 1);
+		assert.doesNotMatch(result.stdout + result.stderr, /personal|secret|private|myuser|49591|sensitive|127\.0|\//);
+		const share = JSON.parse(result.stdout);
+		assert.equal(share.ok, false);
+		assert(share.arch && share.version && share.os);
+		for (const check of share.checks) assert.deepEqual(Object.keys(check).sort(), ["id", "status"]);
+		return share;
+	};
+	const normal = cli(["doctor", "personal", "--json"], { env });
+	assert.match(normal.stdout, /secretTitle/);
+	assert.match(normal.stdout, /secretMap/);
+	const summary = run("--json");
+	assert.equal(summary.language, "luau");
+	assert(summary.checks.some((c) => c.id === "rojo.1.port"));
+	assert.equal(summary.errors, JSON.parse(normal.stdout).errors);
+	assert(run("--live").checks.some((c) => c.id === "rojo.1.server"));
+	write("personal/lunarc.toml", "[project]\nsecretBroken = 1");
+	const invalid = run();
+	assert.equal(invalid.language, null);
+	assert(invalid.checks.some((c) => c.id === "project" && c.status === "error"));
+});

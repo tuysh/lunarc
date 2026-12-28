@@ -151,11 +151,14 @@ Usa `lunarc doctor` en la raíz de un juego o `./lunarc doctor /ruta/al/juego` d
 lunarc doctor --json            # Informe para el editor o CI
 lunarc doctor --strict          # Los avisos también hacen fallar el comando
 lunarc doctor --live            # Consulta el nombre y la versión de cada Rojo en marcha
+lunarc doctor --share           # Resumen JSON para compartir al pedir ayuda
 lunarc list --json              # Alias, archivos de salida, dirección y puertos
 lunarc check --watch --json     # Diagnósticos de TypeScript al guardar
 ```
 
 Un puerto ocupado produce un aviso en `doctor`, algo esperable si ya tienes `dev` abierto. Antes de arrancar otra sesión, elige un puerto libre con `lunarc dev main 45001` o detén la sesión anterior. Si faltan tipos, instala las dependencias en la raíz del juego. `doctor` no ejecuta scripts ni instala paquetes.
+
+Para adjuntar un diagnóstico a una incidencia usa `lunarc doctor --share > informe.json`. El archivo incluye la versión de Lunarc, sistema operativo, arquitectura, lenguaje y estado de las comprobaciones. Sustituye los alias de mapas por números y omite los mensajes, las rutas, los destinos y los puertos. Puedes combinarlo con `--live` o `--strict`. Revisa el archivo antes de compartirlo. La salida completa de `--json` puede contener datos locales.
 
 ## Importar un juego
 

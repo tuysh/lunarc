@@ -19,15 +19,24 @@ pub struct Doctor {
 	/// Sin carpeta ni lunarc.toml revisa solo el equipo.
 	#[usage(arg, value_name = "PROYECTO")]
 	project: Option<PathBuf>,
-	/// Genera un informe legible desde un editor o CI.
-	#[usage(long)]
-	json: bool,
+	#[usage(flatten)]
+	output: Output,
 	/// Devuelve un código de error también si hay avisos.
 	#[usage(long)]
 	strict: bool,
 	/// Consulta el nombre y la versión de los servidores locales de Rojo.
 	#[usage(long)]
 	live: bool,
+}
+
+#[derive(Debug, usage_rs::Args)]
+struct Output {
+	/// Genera un informe legible desde un editor o CI.
+	#[usage(long)]
+	json: bool,
+	/// Genera un resumen JSON sin nombres de proyectos, alias, rutas, puertos ni mensajes.
+	#[usage(long)]
+	share: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize)]
@@ -48,6 +57,7 @@ struct Check {
 #[derive(Default)]
 struct Report {
 	checks: Vec<Check>,
+	language: Option<&'static str>,
 }
 
 impl Doctor {
@@ -104,7 +114,7 @@ impl Doctor {
 				);
 			}
 		}
-		report.print(self.json, self.strict)
+		report.print(&self.output, self.strict)
 	}
 }
 
@@ -131,6 +141,10 @@ impl Report {
 		match Config::load() {
 			Ok(config) => {
 				language = config.project.language;
+				self.language = Some(match language {
+					Language::Luau => "luau",
+					Language::Typescript => "typescript",
+				});
 				self.add("project", Status::Ok, config.summary());
 				self.sources(&config);
 				self.places(&config, live);
@@ -338,12 +352,42 @@ impl Report {
 		);
 	}
 
-	fn print(&self, as_json: bool, strict: bool) -> Result<u8> {
+	// Only the check kind and its status may leave the private report. Do not try
+	// to scrub arbitrary text from tool locations, manifest errors or responses.
+	fn summary(&self) -> Vec<Value> {
+		let mut maps = std::collections::BTreeMap::new();
+		self.checks
+			.iter()
+			.map(|check| {
+				let id = match check.id.as_str() {
+					id @ ("project" | "source" | "packages" | "session" | "typescript" | "node" | "npm" | "sloptor"
+					| "mcp" | "lune" | "luau-lsp" | "roblox.types" | "rojo" | "rojo.tree" | "rojo.maps") => id.to_owned(),
+					id => match id.strip_prefix("rojo.").and_then(|suffix| suffix.rsplit_once('.')) {
+						Some((alias, kind @ ("paths" | "project" | "port" | "server"))) => {
+							let next = maps.len() + 1;
+							let number = maps.entry(alias).or_insert(next);
+							format!("rojo.{number}.{kind}")
+						}
+						_ => "other".into(),
+					},
+				};
+				json!({ "id": id, "status": check.status })
+			})
+			.collect()
+	}
+
+	fn print(&self, output: &Output, strict: bool) -> Result<u8> {
 		let errors = self.checks.iter().filter(|c| c.status == Status::Error).count();
 		let warnings = self.checks.iter().filter(|c| c.status == Status::Warning).count();
 		let ok = errors == 0 && (!strict || warnings == 0);
 		let mut out = io::stdout().lock();
-		if as_json {
+		if output.share {
+			let summary = json!({
+				"version": env!("CARGO_PKG_VERSION"), "os": env::consts::OS, "arch": env::consts::ARCH,
+				"language": self.language, "ok": ok, "errors": errors, "warnings": warnings, "checks": self.summary(),
+			});
+			writeln!(out, "{summary}")?;
+		} else if output.json {
 			writeln!(
 				out,
 				"{}",
