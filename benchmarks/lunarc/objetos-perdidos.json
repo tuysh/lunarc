@@ -1,0 +1,25 @@
+{
+	"outDir": "out",
+	"inputs": ["src", "tools", "assets", "node_modules", "package.json", "package-lock.json", "tsconfig.json", "default.project.json", "game.project.json", "lobby.project.json"],
+	"places": ["game", "lobby"],
+	"validationScripts": ["check", "test:world", "test:chapter"],
+	"local": {
+		"source": "src/lobby/client/main.client.ts",
+		"from": "'QueueUi'",
+		"to": "'QueueUi_Lunarc'",
+		"output": "out/lobby/client/main.client.luau",
+		"marker": "QueueUi_Lunarc"
+	},
+	"shared": {
+		"source": "src/common/shared/GameMode.ts",
+		"from": "beds: number }",
+		"to": "beds: number; probe?: number }"
+	},
+	"negative": {
+		"source": "src/common/shared/GameMode.ts",
+		"from": "'normal' | 'hard';",
+		"to": "'normal' | 'hard' | 'probe';",
+		"dependent": "src/common/server/Records.ts",
+		"code": "TS2741"
+	}
+}

@@ -1,9 +1,10 @@
 //! `build --watch` and `check --watch` for one project (`cmd/rotor/watch.go`).
 //!
-//! The project tree is polled, as in Go: snapshots are pruned directory walks (`node_modules`,
+//! The project tree is polled: snapshots are pruned directory walks (`node_modules`,
 //! dot-directories and the build's own output and include directories are skipped), taken every
-//! 100 ms or ten times the last walk's cost, up to a second. After a change the watcher re-snapshots
-//! on a 50 ms quiet timer, up to 500 ms, so an editor's "save all" lands in one rebuild. The
+//! 100 ms or ten times the last walk's cost, up to a second. On Linux a source directory event
+//! can wake a build sooner. Only the snapshots decide what changed. The watcher re-snapshots
+//! on a quiet timer (6 ms after the last event, 50 ms when polling), capped at 500 ms. The
 //! baseline is taken before each build, so an edit made while a build runs triggers the next one.
 //!
 //! Each rebuild gets its own program scope. Transformer workers stay warm across source edits
@@ -12,7 +13,7 @@
 use std::collections::{HashMap, HashSet};
 use std::io::Write as _;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use rotor_compile::ProjectOptions;
 use rotor_compile::progress::BuildProgress;
@@ -26,6 +27,7 @@ use sha2::Digest as _;
 
 use crate::build::{Outcome, run_build_here};
 use crate::check::{CheckPass, Render, check_pass_in};
+use crate::fswatch::{Watch, WatchCallback, Watcher};
 use crate::term::Streams;
 use crate::ui::{self, Paint, Tone};
 use crate::{frames, live, report};
@@ -36,6 +38,8 @@ pub const MIN_INTERVAL: Duration = Duration::from_millis(100);
 pub const MAX_INTERVAL: Duration = Duration::from_secs(1);
 /// `watchQuietPeriod`
 pub const QUIET_PERIOD: Duration = Duration::from_millis(50);
+/// Coalesce close-together inotify events before walking the tree.
+const EVENT_QUIET_PERIOD: Duration = Duration::from_millis(6);
 /// `watchSettleCap`
 pub const SETTLE_CAP: Duration = Duration::from_millis(500);
 /// `watchHistoryLen`: the build times the sparkline shows.
@@ -59,29 +63,120 @@ pub struct FileStamp {
 /// A snapshot: path to stamp.
 pub type Stamps = HashMap<String, FileStamp>;
 
-/// Ends a watch loop (Go's context).
+#[derive(Clone, Copy, Default)]
+struct Signal {
+	stopped: bool,
+	changed: bool,
+}
+
+/// Ends a watch loop or wakes a pending poll.
 #[derive(Clone, Default)]
 pub struct Stop {
-	inner: Arc<(Mutex<bool>, Condvar)>,
+	inner: Arc<(Mutex<Signal>, Condvar)>,
 }
 
 impl Stop {
 	/// Stops every loop watching this token.
 	#[cfg(test)]
 	pub fn stop(&self) {
-		*self.inner.0.lock().unwrap_or_else(PoisonError::into_inner) = true;
+		self.inner.0.lock().unwrap_or_else(PoisonError::into_inner).stopped = true;
+		self.inner.1.notify_all();
+	}
+
+	fn wake(&self) {
+		self.inner.0.lock().unwrap_or_else(PoisonError::into_inner).changed = true;
 		self.inner.1.notify_all();
 	}
 
 	/// Sleeps for `duration` unless stopped first; returns whether it was stopped.
 	pub fn sleep(&self, duration: Duration) -> bool {
-		let stopped = self.inner.0.lock().unwrap_or_else(PoisonError::into_inner);
-		let (stopped, _) = self
+		self.wait(duration, false).stopped
+	}
+
+	// Keep one pending wake even when the callback runs while the compiler is busy.
+	fn wait(&self, duration: Duration, poll: bool) -> Signal {
+		let (mut signal, _) = self
 			.inner
 			.1
-			.wait_timeout_while(stopped, duration, |stopped| !*stopped)
+			.wait_timeout_while(
+				self.inner.0.lock().unwrap_or_else(PoisonError::into_inner),
+				duration,
+				|s| !(s.stopped || poll && s.changed),
+			)
 			.unwrap_or_else(PoisonError::into_inner);
-		*stopped
+		let received = *signal;
+		if poll {
+			signal.changed = false;
+		}
+		drop(signal);
+		received
+	}
+
+	// A continuous burst must not starve a rebuild. If another save lands during the
+	// scan, repeat it after the next quiet period, up to the same deadline.
+	fn settled_snapshot(&self, snap: &mut dyn FnMut() -> Stamps) -> Option<Stamps> {
+		let started = Instant::now();
+		loop {
+			let remaining = SETTLE_CAP.saturating_sub(started.elapsed());
+			let signal = self.wait(EVENT_QUIET_PERIOD.min(remaining), true);
+			if signal.stopped {
+				return None;
+			}
+			if signal.changed && started.elapsed() < SETTLE_CAP {
+				continue;
+			}
+			let next = snap();
+			if started.elapsed() >= SETTLE_CAP {
+				return Some(next);
+			}
+			let pending = self.wait(Duration::ZERO, true);
+			if pending.stopped {
+				return None;
+			}
+			if !pending.changed {
+				return Some(next);
+			}
+		}
+	}
+}
+
+/// Watch source parents non-recursively so atomic renames work without registering every
+/// directory under the project. Missing coverage (including inotify limits) falls back to
+/// the regular snapshot. No OS event by itself can trigger a rebuild.
+fn refresh_source_watches(
+	open: &mut HashMap<String, Box<dyn Watch>>,
+	backend: &dyn Watcher,
+	stop: &Stop,
+	root: &str,
+	baseline: &Stamps,
+) {
+	let parents: HashSet<String> = baseline
+		.keys()
+		.filter_map(|path| {
+			let file = std::path::Path::new(path);
+			if !matches!(file.extension()?.to_str()?, "ts" | "tsx") {
+				return None;
+			}
+			let parent = file.parent()?;
+			let rel = parent.strip_prefix(root).ok()?;
+			(!rel.iter().any(|p| should_prune_dir(&p.to_string_lossy()))).then(|| gopath::dir(path))
+		})
+		.collect();
+	open.retain(|dir, watch| {
+		let keep = parents.contains(dir);
+		if !keep {
+			watch.close();
+		}
+		keep
+	});
+	let signal = stop.clone();
+	let wake: WatchCallback = Arc::new(move |_, _| signal.wake());
+	for dir in parents {
+		if !open.contains_key(&dir)
+			&& let Ok(watch) = backend.watch_directory(&dir, Arc::clone(&wake), false)
+		{
+			open.insert(dir, watch);
+		}
 	}
 }
 
@@ -499,8 +594,17 @@ pub fn await_changes(
 	mut baseline: Stamps,
 ) -> Option<(Stamps, Vec<String>)> {
 	loop {
-		if stop.sleep(interval()) {
+		let signal = stop.wait(interval(), true);
+		if signal.stopped {
 			return None;
+		}
+		if signal.changed {
+			let next = stop.settled_snapshot(snap)?;
+			let changed = diff_stamps(&baseline, &next);
+			if !changed.is_empty() {
+				return Some((next, changed));
+			}
+			continue;
 		}
 		let next = snap();
 		if diff_stamps(&baseline, &next).is_empty() {
@@ -671,8 +775,10 @@ pub fn run_build_watch_loop(
 	options: &ProjectOptions,
 	include_dir: &str,
 	reporter: &mut (dyn BuildWatchReporter + Send),
+	backend: Option<&dyn Watcher>,
 ) {
 	let mut watcher = TreeWatcher::new(dir, &[guessed_output_dir(dir, None), include_dir.to_owned()]);
+	let mut source_watches = HashMap::new();
 	let mut transformers = TransformerWatchFiles::default();
 	let mut transformer_paths = transformers.refresh(ts_config_path);
 	let explicit_watch_files = |transformer_paths: &[String]| {
@@ -687,6 +793,9 @@ pub fn run_build_watch_loop(
 	let mut build_options = options.clone();
 	build_options.skip_fast_noop = true;
 	build_options.track_reads = true;
+	if cfg!(target_os = "linux") {
+		build_options.enable_watch_cache();
+	}
 	let mut last_reads = BuildReads::default();
 	loop {
 		reporter.build_start(changed.as_deref());
@@ -720,6 +829,9 @@ pub fn run_build_watch_loop(
 		}
 		for (path, stamp) in snapshot_files(&watcher.extra_files) {
 			baseline.entry(path).or_insert(stamp);
+		}
+		if let Some(backend) = backend {
+			refresh_source_watches(&mut source_watches, backend, stop, dir, &baseline);
 		}
 		let count = baseline.len();
 		reporter.idle(&|| count);
@@ -1196,6 +1308,92 @@ mod tests {
 			size,
 			..FileStamp::default()
 		}
+	}
+
+	#[test]
+	fn source_events_coalesce_and_track_directory_lifetimes() {
+		use crate::fswatch::Event;
+		use crate::test_fixtures::FakeWatcher;
+
+		let tmp = tempfile::tempdir().expect("temporary tree");
+		let root = tmp.path().join("project");
+		let src = root.join("src");
+		let main = text(&src.join("a.ts"));
+		let view = text(&src.join("b.tsx"));
+		let mut tree = stamps(&[
+			(&main, stamp(1)),
+			(&view, stamp(1)),
+			(&text(&root.join("assets/text.txt")), stamp(1)),
+			(&text(&root.join("node_modules/pkg/index.d.ts")), stamp(1)),
+			(&text(&tmp.path().join("outside/other.ts")), stamp(1)),
+		]);
+		let backend = FakeWatcher::default();
+		let stop = super::Stop::default();
+		let mut open = std::collections::HashMap::new();
+		for _ in 0..2 {
+			super::refresh_source_watches(&mut open, &backend, &stop, &text(&root), &tree);
+		}
+		assert_eq!(open.len(), 1);
+		assert_eq!(backend.counts(&src), (1, 0));
+		backend.deliver(&src, &[Event::update(&main)], None);
+		backend.deliver(&src, &[Event::update(&view)], None);
+		// A pending event survives the settle timer. Only a poll consumes the wake.
+		assert!(!stop.sleep(Duration::ZERO));
+		assert!(stop.inner.0.lock().expect("signal").changed);
+		assert!(stop.wait(Duration::ZERO, true).changed);
+		assert!(!stop.inner.0.lock().expect("signal").changed);
+		tree.remove(&main);
+		tree.remove(&view);
+		super::refresh_source_watches(&mut open, &backend, &stop, &text(&root), &tree);
+		assert_eq!(backend.counts(&src), (1, 1));
+		assert!(open.is_empty());
+	}
+
+	#[test]
+	fn native_batch_rescans_a_save_during_the_walk() {
+		let stop = super::Stop::default();
+		stop.wake();
+		let mut scans = 0;
+		let (settled, changed) = super::await_changes(
+			&stop,
+			&mut || Duration::ZERO,
+			&mut || {
+				scans += 1;
+				if scans == 1 {
+					stop.wake();
+				}
+				stamps(&[("main.ts", stamp(scans))])
+			},
+			stamps(&[("main.ts", stamp(0))]),
+		)
+		.expect("settled changes");
+		assert_eq!(scans, 2);
+		assert_eq!(settled["main.ts"], stamp(2));
+		assert_eq!(changed, ["main.ts"]);
+	}
+
+	#[test]
+	fn unavailable_source_watch_still_detects_edits_by_polling() {
+		use crate::test_fixtures::FakeWatcher;
+
+		let tmp = tempfile::tempdir().expect("temporary tree");
+		let root = text(tmp.path());
+		let file = text(&tmp.path().join("main.ts"));
+		let backend = FakeWatcher::default();
+		backend.set_fail(&root, true);
+		let stop = super::Stop::default();
+		let base = stamps(&[(&file, stamp(1))]);
+		let mut open = std::collections::HashMap::new();
+		super::refresh_source_watches(&mut open, &backend, &stop, &root, &base);
+		assert!(open.is_empty());
+		let (_, changed) = super::await_changes(
+			&stop,
+			&mut || Duration::ZERO,
+			&mut || stamps(&[(&file, stamp(2))]),
+			base,
+		)
+		.expect("detected by the snapshot");
+		assert_eq!(changed, [file]);
 	}
 
 	fn stamps(entries: &[(&str, FileStamp)]) -> Stamps {

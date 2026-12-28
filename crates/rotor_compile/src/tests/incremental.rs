@@ -69,6 +69,56 @@ fn incremental_manifest_v1_hard_cutover() {
 }
 
 #[test]
+fn watch_cache_rechecks_importers_and_recovers_after_reverting() {
+	rotor_tsrs::project::set_long_lived(true);
+	for single_threaded in [true, false] {
+		let temp = write_project("@scope/watch-cache", "");
+		enable_incremental_builds(&temp);
+		temp.write("src/shared.ts", "export type Value = number;\n");
+		temp.write(
+			"src/main.ts",
+			"import type { Value } from './shared';\nexport const n: Value = 1;\n",
+		);
+		let mut options = ProjectOptions {
+			skip_fast_noop: true,
+			track_reads: true,
+			single_threaded: Some(single_threaded),
+			..ProjectOptions::default()
+		};
+		options.enable_watch_cache();
+		let dir = temp.dir();
+		build(&dir, &options);
+		let initial = fs::read(temp.join("out/main.luau")).expect("initial output");
+
+		// Same text length, changed type. The unchanged importer must still be checked.
+		temp.write("src/shared.ts", "export type Value = string;\n");
+		let Err(failed) = super::output::try_build(&dir, &options) else {
+			panic!("the importer accepted a number as a string");
+		};
+		assert!(
+			failed
+				.failure
+				.diagnostics
+				.iter()
+				.any(|d| d.code == "TS2322" && d.file_name.ends_with("main.ts"))
+		);
+		assert_eq!(fs::read(temp.join("out/main.luau")).expect("last good output"), initial);
+		temp.write("src/shared.ts", "export type Value = number;\n");
+		build(&dir, &options);
+		for value in [2, 3, 1] {
+			temp.write(
+				"src/main.ts",
+				format!("import type {{ Value }} from './shared';\nexport const n: Value = {value};\n"),
+			);
+			build(&dir, &options);
+			let output = fs::read_to_string(temp.join("out/main.luau")).expect("edited output");
+			assert!(output.contains(&format!(" = {value}")), "unexpected output: {output}");
+		}
+		assert_eq!(fs::read(temp.join("out/main.luau")).expect("restored output"), initial);
+	}
+}
+
+#[test]
 fn build_project_incremental_rebuilds_changed_files_and_importers() {
 	let temp = write_project("@scope/incremental-fixture", "");
 	enable_incremental_builds(&temp);

@@ -73,6 +73,7 @@ pub mod timings;
 pub mod transformer_host;
 pub mod transformer_host_sidecar;
 pub mod transformer_order;
+mod watch_cache;
 
 #[cfg(test)]
 mod tests;

@@ -816,12 +816,19 @@ impl Drop for ProgramScope {
 /// The program host hands every file it parses to [`SourceFileCache::get_source_file`] with the
 /// host's own parse; the cache decides which files it shares and returns its parse of them.
 pub trait SourceFileCache: Send + Sync {
+	/// A previously bound file reusable with the current host's view of its text.
+	fn lookup(&self, _opts: &SourceFileParseOptions, _fs: &dyn FS) -> Option<P<SourceFile>> {
+		None
+	}
+
 	/// The source file for `opts`, from the cache or from `parse`.
 	fn get_source_file(
 		&self,
 		opts: SourceFileParseOptions,
 		parse: &dyn Fn(SourceFileParseOptions) -> Option<P<SourceFile>>,
-	) -> Option<P<SourceFile>>;
+	) -> Option<P<SourceFile>> {
+		parse(opts)
+	}
 
 	/// The loader regions every program sharing the cache parses into, which must outlive the
 	/// cache's entries. `None` keeps the parses in the thread arenas.
@@ -854,8 +861,10 @@ impl CompilerHost for CachingHost {
 	}
 
 	fn get_source_file(&self, opts: SourceFileParseOptions) -> Option<P<SourceFile>> {
-		self.cache
-			.get_source_file(opts, &|opts| self.inner.get_source_file(opts))
+		self.cache.lookup(&opts, self.inner.fs()).or_else(|| {
+			self.cache
+				.get_source_file(opts, &|opts| self.inner.get_source_file(opts))
+		})
 	}
 
 	fn get_content_mapped_source_files(

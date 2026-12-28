@@ -201,6 +201,8 @@ pub struct ProjectOptions {
 	pub(crate) defer_rojo_cache_persist: bool,
 	/// The drain's shared parse cache.
 	pub(crate) compile_cache: Option<Arc<crate::solution_cache::SolutionCompileCache>>,
+	/// The first load of a single-project watch session.
+	pub(crate) watch_cache: Option<Arc<crate::watch_cache::WatchCache>>,
 	/// Set only by a solution census: the solution-wide overlay matches.
 	pub(crate) solution_overlays: Option<Arc<crate::census_solution::SolutionOverlayMatches>>,
 	/// The one-shot CLI build's parallel transformer token.
@@ -278,6 +280,11 @@ pub struct ProjectOptions {
 }
 
 impl ProjectOptions {
+	/// Reuse the initial project's unchanged parses for the lifetime of this watch session.
+	pub fn enable_watch_cache(&mut self) {
+		self.watch_cache = Some(Arc::default());
+	}
+
 	/// Seeds pre-parsed `rbxts` options for `config_path` so
 	/// [`crate::output::build_project_with_options`] does not re-read `tsconfig.json` during setup.
 	pub fn set_preloaded_rbxts_options(&mut self, config_path: &str, options: Option<RbxtsOptions>) {
@@ -333,7 +340,15 @@ pub fn new_project_program_with_options(
 		Arc::new(crate::solution_cache::ProjectParseCache::new(Arc::clone(cache), skip))
 			as Arc<dyn rotor_tsrs::project::SourceFileCache>
 	});
+	let watch = opts
+		.watch_cache
+		.as_ref()
+		.filter(|_| cache.is_none() && opts.overlays.is_empty());
+	let cache = cache.or_else(|| watch.map(|cache| Arc::clone(cache) as Arc<dyn rotor_tsrs::project::SourceFileCache>));
 	let program = load_program_cached(&dir, &config_path, &load_options, cache, opts.read_tracker.as_ref())?;
+	if let Some(watch) = watch {
+		watch.remember(program);
+	}
 	if opts.overlays.is_empty() {
 		return Ok((dir, program));
 	}

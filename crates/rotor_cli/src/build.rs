@@ -409,7 +409,26 @@ fn run_watch(
 	let options = project_compile_options(ts_config_path, &opts);
 	let include_dir = crate::options::include_dir(&dir, &opts);
 	let stop = crate::watch::Stop::default();
-	let watcher: Arc<dyn crate::fswatch::Watcher> = Arc::new(crate::fswatch::NotifyWatcher::new(opts.use_polling));
+	let native = cfg!(target_os = "linux") && !args.build && !opts.use_polling;
+	let watcher: Arc<dyn crate::fswatch::Watcher> = if native {
+		Arc::new(crate::fswatch::NotifyWatcher::source_wakeups())
+	} else {
+		Arc::new(crate::fswatch::NotifyWatcher::new(opts.use_polling))
+	};
+	let source_events = native.then_some(watcher.as_ref());
+	let run_single = |reporter: &mut (dyn crate::watch::BuildWatchReporter + Send)| {
+		rotor_tsrs::with_large_stack(|| {
+			crate::watch::run_build_watch_loop(
+				&stop,
+				&dir,
+				ts_config_path,
+				&options,
+				&include_dir,
+				reporter,
+				source_events,
+			);
+		});
+	};
 	let reload = reload_options(ts_config_path, args);
 	let unsupported =
 		"--write-transformed-files is not supported by sloptor (rbxtsc transformer-plugin debug output); ignoring it";
@@ -435,9 +454,7 @@ fn run_watch(
 			);
 			return if code == 0 { Ok(()) } else { Err(Failure::Reported) };
 		}
-		rotor_tsrs::with_large_stack(|| {
-			crate::watch::run_build_watch_loop(&stop, &dir, ts_config_path, &options, &include_dir, &mut reporter);
-		});
+		run_single(&mut reporter);
 		return Ok(());
 	}
 
@@ -480,9 +497,7 @@ fn run_watch(
 		);
 		return if code == 0 { Ok(()) } else { Err(Failure::Reported) };
 	}
-	rotor_tsrs::with_large_stack(|| {
-		crate::watch::run_build_watch_loop(&stop, &dir, ts_config_path, &options, &include_dir, &mut reporter);
-	});
+	run_single(&mut reporter);
 	Ok(())
 }
 

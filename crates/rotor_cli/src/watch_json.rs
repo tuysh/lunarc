@@ -350,7 +350,7 @@ mod tests {
 				let options = project_compile_options(&ts_config_path, &opts);
 				let include = include_dir(&dir, &opts);
 				let mut reporter = JsonBuildReporter(WatchEventWriter::new(out, &dir));
-				run_build_watch_loop(stop, &dir, &ts_config_path, &options, &include, &mut reporter);
+				run_build_watch_loop(stop, &dir, &ts_config_path, &options, &include, &mut reporter, None);
 			})
 		}
 

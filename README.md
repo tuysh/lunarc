@@ -1,4 +1,19 @@
-<h1 align="center">sloptor</h1>
+# Lunarc para Linux
+
+Este fork de Sloptor compila TypeScript a Luau y coordina el desarrollo con Rojo. El nombre Lunarc es provisional. Mantén `rbxtsc` disponible mientras validas el juego y el lobby en Studio.
+
+```bash
+./lunarc setup
+./lunarc dev /ruta/a/una/copia-del-proyecto game 34881
+```
+
+El segundo comando usa `game.project.json` de tu proyecto. Consulta la [guía de Lunarc](docs/lunarc.md) para usar Distrobox, generar lugares por separado, conectar Windows por SSH y comparar el rendimiento sin modificar el proyecto de referencia.
+
+## Proyecto original
+
+La información que sigue corresponde a Sloptor y a sus propias mediciones.
+
+<h2 align="center">sloptor</h2>
 
 <p align="center"><em>TypeScript to Luau, at native speed.</em></p>
 

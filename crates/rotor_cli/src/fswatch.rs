@@ -8,7 +8,8 @@
 //! - **Coalescing** (`event.go`): per watched directory, events are keyed by path; a create after
 //!   a delete is an update, and a create then delete in one batch cancels out.
 //! - **Debounce** (`debounce.go`): one debouncer per watcher. The first event after 500 ms of quiet
-//!   fires at once; later ones wait for 50 ms without a new event.
+//!   fires at once; later ones wait for 50 ms without a new event. Single-project source
+//!   wakeups use the snapshot loop's own quiet timer instead.
 //! - **Errors**: an overflow (`notify`'s rescan flag) keeps the watch; a removed root or a backend
 //!   error terminates it, delivering the error once and dropping its callbacks.
 //! - **File watches** see only their own path. When their parent is missing, they watch a
@@ -302,7 +303,7 @@ impl Debounce {
 	}
 
 	/// The debounce loop: returns once closed.
-	fn run(&self, fire: &dyn Fn()) {
+	fn run(&self, debounce: bool, fire: &dyn Fn()) {
 		loop {
 			let mut state = lock(&self.state);
 			while !state.notified && !state.closed {
@@ -313,7 +314,7 @@ impl Debounce {
 			}
 			// `notifyIfReady`
 			let quiet = state.last_fire.is_none_or(|last| last.elapsed() > MAX_WAIT);
-			if !quiet {
+			if debounce && !quiet {
 				// `coalesceWait`: a new trigger restarts the wait.
 				let generation = state.generation;
 				let (next, timeout) = self
@@ -357,6 +358,16 @@ impl NotifyWatcher {
 	/// The platform's recommended backend, or polling.
 	#[must_use]
 	pub fn new(polling: bool) -> Self {
+		Self::start(polling, true)
+	}
+
+	/// Wake a snapshot loop that already handles bursts, including saves during a build.
+	#[must_use]
+	pub fn source_wakeups() -> Self {
+		Self::start(false, false)
+	}
+
+	fn start(polling: bool, debounce: bool) -> Self {
 		let shared = Arc::new(Shared {
 			watches: Mutex::new(HashMap::new()),
 			next_id: Mutex::new(0),
@@ -380,7 +391,7 @@ impl NotifyWatcher {
 					}
 				};
 				// The loop holds the shared state until the watcher's drop closes it.
-				shared.debounce.run(&fire);
+				shared.debounce.run(debounce, &fire);
 			});
 		drop(spawned);
 		Self { shared }

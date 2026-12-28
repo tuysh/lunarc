@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Linux entry point. The Rust binary keeps its upstream CLI and package name.
+set -euo pipefail
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+export PATH="$root/target/lunarc/bin:$PATH"
+
+usage() {
+	cat <<'EOF'
+Uso desde Linux
+  lunarc setup [--distrobox NOMBRE]       Prepara el compilador, Rojo y Lune en target/
+  lunarc dev PROYECTO LUGAR [PUERTO]      Compila al guardar y sincroniza con Rojo
+  lunarc build PROYECTO [LUGAR ...]       Compila una vez y empaqueta los lugares indicados
+  lunarc watch PROYECTO [OPCIONES ...]    Compila al guardar
+  lunarc serve PROYECTO LUGAR [PUERTO]    Sincroniza con Rojo en localhost
+  lunarc compare REFERENCIA CANDIDATO     Compara los scripts de dos archivos de lugar
+  lunarc bench PROYECTO CASO.json [--runs 10] [--report archivo.json]
+
+PROYECTO es la carpeta que contiene tsconfig.json.
+LUGAR es el nombre base de un archivo .project.json de esa carpeta.
+Usa LUNARC_BIN para elegir otra compilación local del fork.
+EOF
+}
+
+case "${1:-}" in
+	-h|--help|help|'') usage; exit 0 ;;
+	setup) shift; cd "$root"; exec bash scripts/lunarc/setup.sh "$@" ;;
+	compare)
+		if [[ $# != 3 || ! -f "$2" || ! -f "$3" ]]; then usage >&2; exit 2; fi
+		exec lune run "$root/scripts/lunarc/compare.luau" "$2" "$3"
+		;;
+	dev|build|watch|serve|bench) ;;
+	*) usage >&2; exit 2 ;;
+esac
+if [[ $# -lt 2 || ! -f "$2/tsconfig.json" ]]; then
+	echo "Se necesita una carpeta con tsconfig.json." >&2
+	exit 2
+fi
+command=$1
+project=$2
+shift 2
+
+if [[ "$command" != serve ]]; then
+	compiler=${LUNARC_BIN:-"$root/target/fastrel/sloptor"}
+	if [[ ! -x "$compiler" ]]; then
+		echo "Falta $compiler. Ejecuta ./lunarc setup desde $root." >&2
+		exit 1
+	fi
+	export LUNARC_BIN
+	LUNARC_BIN=$(realpath -- "$compiler")
+fi
+if [[ "$command" == bench ]]; then
+	exec node "$root/scripts/lunarc/bench.js" "$project" "$@"
+fi
+cd -- "$project"
+if [[ "$command" == watch ]]; then
+	exec "$LUNARC_BIN" build . --watch "$@"
+fi
+
+check_place() {
+	if [[ ! "$1" =~ ^[[:alnum:]_][[:alnum:]_.-]*$ || ! -f "$1.project.json" ]]; then
+		echo "Lugar inválido o inexistente en el proyecto: $1.project.json" >&2
+		exit 2
+	fi
+}
+
+if [[ "$command" == serve || "$command" == dev ]]; then
+	if [[ $# -lt 1 || $# -gt 2 ]]; then usage >&2; exit 2; fi
+	check_place "$1"
+	serve=(rojo serve "$1.project.json" --address 127.0.0.1)
+	if [[ $# == 2 ]]; then serve+=(--port "$2"); fi
+	if [[ "$command" == serve ]]; then exec "${serve[@]}"; fi
+
+	# The Rojo tree can reference files that only exist after the first successful build.
+	"$LUNARC_BIN" build .
+	children=()
+	stop_session() {
+		if (( ${#children[@]} )); then
+			kill -TERM "${children[@]}" 2>/dev/null || true
+			wait || true
+		fi
+	}
+	trap stop_session EXIT
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
+	"$LUNARC_BIN" build . --watch --no-clear &
+	children+=("$!")
+	"${serve[@]}" &
+	children+=("$!")
+	wait -n "${children[@]}"
+	exit $?
+fi
+for place in "$@"; do check_place "$place"; done
+"$LUNARC_BIN" build .
+for place in "$@"; do
+	rojo build "$place.project.json" -o "$place.rbxlx"
+done

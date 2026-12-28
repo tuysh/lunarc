@@ -88,7 +88,7 @@ External transformer-plugin support uses the bundled Node sidecar. Builds that r
 
 Notes and current caveats are on the [roadmap](/sloptor/roadmap/):
 
-- `build -w` reuses the manifest-backed changed-file selection of sloptor and runs a debounced, pruned polling watcher. It never walks `node_modules`, dot-directories, or the build-written `out` and `include` trees. Editor write bursts such as "save all" settle into one rebuild. Edits made _during_ a build aren't lost, and editor junk files never trigger rebuilds. The poll adapts to the walk cost, with a floor of 100 ms, so idle watch CPU stays near zero even on big projects. Native file-system events are a possible future refinement.
+- `build -w` selects affected files using the incremental manifest. Its adaptive polling loop skips dependency trees, dot-directories and build outputs. On Linux, native events from TypeScript source directories can wake the loop early. Use `--use-polling` to disable these notifications. On Linux the single-project watcher also keeps the initial parse in memory and reuses files when their text and parse options match. Edits made during a build are checked on the next pass.
 - Declaration emit works for declaration-enabled builds. Declaration-path alias rewriting still has the Phase 4 limitation described in the roadmap.
 - Native Flamework follows the v1.3.2 transformer reference through native parity tests.
 - External transformer plugins run through the Node sidecar that the sloptor binary **embeds**. Sloptor extracts it on the first plugin build. The worker uses your project's own `typescript` install, the same instance that plugins `require`, and stays warm across builds and watch rebuilds.

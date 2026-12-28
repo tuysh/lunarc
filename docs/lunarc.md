@@ -1,0 +1,145 @@
+# Lunarc en Linux
+
+Lunarc es el nombre provisional del fork de Sloptor. El compilador en Rust lee el `tsconfig.json` del proyecto y produce Luau. El comando `./lunarc` coordina el compilador y Rojo desde Linux. El ejecutable de Rust conserva el nombre `sloptor` para seguir recibiendo cambios del proyecto original sin renombrar paquetes ni alterar el protocolo de los editores.
+
+## Preparar el entorno
+
+Desde la raíz del fork, con Bash, Rust 1.100, un enlazador de C, curl, unzip y las utilidades GNU instaladas, ejecuta una de estas opciones.
+
+```bash
+./lunarc setup                    # Rust instalado en el equipo
+./lunarc setup --distrobox rust   # Rust dentro de un contenedor existente
+```
+
+El segundo comando usa el contenedor indicado solo para Cargo. La carpeta del fork debe estar disponible en el mismo directorio dentro del contenedor. El perfil `fastrel` compila con optimizaciones y sin LTO. El instalador utiliza tres trabajos de Cargo por defecto. Puedes cambiarlo con `CARGO_BUILD_JOBS`.
+
+En Linux x86_64 o aarch64, el instalador descarga los archivos de Rojo 7.8.1 y Lune 0.11.2 desde sus repositorios oficiales, verifica sus sumas SHA-256 y deja las herramientas en `target/lunarc/bin`. La compilación queda en `target/fastrel/sloptor`. Si borras `target/`, repite el comando. Para probar otro binario, usa `LUNARC_BIN=/ruta/al/sloptor`.
+
+El proyecto del juego debe tener instaladas sus dependencias. Conserva `roblox-ts@3.0.0` y sus comandos habituales. Usa una **copia de trabajo** para el desarrollo con Lunarc. Tanto Lunarc como rbxtsc escriben en las rutas de salida de ese proyecto. Evita ejecutar dos compiladores sobre la misma carpeta.
+
+## Editar y probar
+
+En estos ejemplos, la copia de trabajo tiene `tsconfig.json`, un `default.project.json` que asigna los módulos del compilador y dos archivos de Rojo, `game.project.json` y `lobby.project.json`. Los nombres son parámetros. Cada proyecto puede elegir los suyos.
+
+```bash
+proyecto=/ruta/a/tu/copia
+./lunarc dev "$proyecto" game 34881
+```
+
+`dev` hace una compilación inicial antes de abrir Rojo para que existan las rutas que necesita. Arranca el modo `watch` y mantiene Rojo en `127.0.0.1`. Si termina uno de los procesos, cierra el otro. Detén la sesión con Ctrl+C.
+
+Para conectar también el lobby, abre otra terminal y usa el mismo árbol de Luau ya generado.
+
+```bash
+./lunarc serve "$proyecto" lobby 34880
+```
+
+Si solo necesitas archivos o diagnósticos, puedes ejecutar cada operación por separado.
+
+| Comando | Resultado |
+| --- | --- |
+| `./lunarc build "$proyecto"` | Genera Luau y el runtime usando la configuración existente. |
+| `./lunarc build "$proyecto" game` | Compila y genera solo `game.rbxlx`. |
+| `./lunarc build "$proyecto" lobby` | Compila y genera solo `lobby.rbxlx`. |
+| `./lunarc build "$proyecto" game lobby` | Una compilación y dos tareas de Rojo. |
+| `./lunarc watch "$proyecto" --checkers 2` | Prueba dos verificadores de tipos. |
+| `./lunarc watch "$proyecto" --use-polling` | Usa sondeo sin avisos nativos, por ejemplo en carpetas compartidas. |
+
+Para el empaquetado, los nombres de lugar se refieren a archivos `NOMBRE.project.json` en la raíz del proyecto. Si falla el compilador, el comando se detiene antes de llamar a Rojo.
+
+### Revisar los lugares antes de abrir Studio
+
+Si tienes dos copias compiladas del mismo proyecto, una con rbxtsc y otra con Lunarc, puedes comprobar lo que empaquetó Rojo.
+
+```bash
+./lunarc compare /ruta/referencia/game.rbxlx /ruta/candidato/game.rbxlx
+./lunarc compare /ruta/referencia/lobby.rbxlx /ruta/candidato/lobby.rbxlx
+```
+
+Lune carga el código de cada script sin ejecutarlo. El comando compara rutas, clases de los scripts y sus contenedores, contexto de ejecución y estado de activación. Una diferencia en el inventario o un error de sintaxis detienen la comprobación. Dos programas pueden pasarla y comportarse de forma distinta durante la partida.
+
+## Conectar Studio desde Windows
+
+Con las dos sesiones anteriores activas y acceso SSH al equipo Linux, puedes abrir los dos puertos desde PowerShell en Windows. Sustituye el usuario y el host por los de tu equipo.
+
+```powershell
+ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:34881:127.0.0.1:34881 -L 127.0.0.1:34880:127.0.0.1:34880 usuario@equipo-linux
+```
+
+Para probar un solo lugar, conserva únicamente su opción `-L`. Deja la terminal abierta. En Studio abre una copia local del lugar, conecta el plugin de Rojo a `localhost` con el puerto correspondiente y revisa los cambios propuestos. Comprueba el arranque en Play y la salida de cliente y servidor. Repite una edición local y una compartida en el juego y el lobby. Anota cualquier diferencia frente a rbxtsc antes de sustituir el flujo habitual. La comprobación local de los puertos y las pruebas de Lune cubren solo parte de este recorrido.
+
+## Comparar el fork con rbxtsc
+
+El medidor requiere Linux con `/proc`, GNU time en `/usr/bin/time`, Node.js 22.12 o posterior y las dependencias del juego instaladas. La configuración del caso de prueba está separada del compilador.
+
+```bash
+./lunarc bench ../objetos-perdidos benchmarks/lunarc/objetos-perdidos.json
+```
+
+El resultado por defecto se guarda en un archivo nuevo `target/lunarc/bench-*.json`. Usa `--report ruta.json` para elegir un archivo nuevo o `--runs 1` para una prueba rápida. La comparación de referencia emplea diez rondas.
+
+- Se copian una vez los archivos de entrada y las dependencias instaladas. Cada compilador recibe una copia nueva para la compilación limpia y otra para `watch` en cada ronda. El orden se alterna. Las copias y la validación quedan fuera de los tiempos.
+- La medición limpia abarca el proceso del compilador hasta su salida. El pico RSS se toma en KiB con GNU time. Se excluyen las salidas anteriores y las cachés del proyecto. La caché del sistema operativo se mantiene. Las tareas de Rojo se cronometran por separado. `totalMs` mide el tiempo de la compilación y todas las tareas de Rojo en la misma ronda.
+- En `watch`, el tiempo local va desde guardar el TypeScript hasta observar el nuevo texto en el archivo Luau. La edición posterior cambia solo un tipo compartido y se mide hasta que terminan los diagnósticos. El RSS se lee 300 ms después de cada fase. El contador del fork indica archivos procesados. Solo la edición local exige una escritura observable.
+- En la primera ronda se ejecuta cada comprobación de importaciones y cada prueba de Lune por separado, sobre la salida de su propio compilador. El medidor verifica que los módulos y los lugares conserven su contenido. También introduce un tipo incompatible, exige un diagnóstico en un consumidor concreto y revierte el error. Nunca invoca `npm test` ni los scripts de compilación del juego.
+- El informe incluye las muestras, las medianas, las versiones, las revisiones de Git, las huellas del binario y de las entradas y las diferencias de archivos sin la cabecera del compilador. Un cambio textual requiere revisión y puede ser compatible en ejecución. Las pruebas fallidas y las rutas faltantes o adicionales producen un estado de salida distinto de cero.
+
+### Resultados iniciales con Objetos Perdidos
+
+El 27 de diciembre de 2026 se hicieron diez rondas por compilador en elementary OS 8, Intel Core Ultra 5 225U, 14 procesadores lógicos y 7,24 GiB de RAM. Se usaron Sloptor 3.0.3 con los cambios de Lunarc (`6ccd4d3c`, Rust 1.100.1, perfil `fastrel`, `--no-fast`) y Objetos Perdidos (`bbde9cad`). Ambos árboles tenían cambios locales. Las herramientas fueron Node.js 26.14.0, TypeScript 5.5.3, Rojo 7.8.1 y Lune 0.11.2.
+
+| Mediana | rbxtsc 3.0.0 | Lunarc |
+| --- | ---: | ---: |
+| Compilación limpia | 11 510,62 ms | 814,66 ms |
+| Pico de RAM durante la compilación | 591,42 MiB | 256,15 MiB |
+| Rojo, juego | 113,62 ms | 113,91 ms |
+| Rojo, lobby | 34,10 ms | 34,70 ms |
+| Proceso completo con ambos lugares | 11 657,72 ms | 975,31 ms |
+| Guardado local hasta la escritura de Luau | 1 609,03 ms | 95,22 ms |
+| Tipo compartido hasta terminar los diagnósticos | 7 794,50 ms | 528,85 ms |
+| RAM en espera al iniciar | 588,90 MiB | 151,29 MiB |
+| RAM en espera tras editar un archivo | 797,98 MiB | 105,85 MiB |
+| RAM en espera tras editar el tipo compartido | 1 127,00 MiB | 120,89 MiB |
+
+El tiempo de compilación bajó un 92,9 % y el pico de RAM un 56,7 %. Siete de diez ediciones locales tardaron menos de 100 ms, con un intervalo de 87,21 a 125,40 ms. Lunarc procesó un archivo por edición local y 278 por cambio compartido. Una prueba adicional de 30 guardados consecutivos, alternando escritura directa y reemplazo del archivo, registró entre 103 y 106 MiB en espera.
+
+Los dos compiladores pasaron las 22 comprobaciones del proyecto y detectaron el error de tipo en un consumidor. Coincidieron las rutas de los 616 módulos. En 210 cambió el texto aun omitiendo la cabecera. Entre las diferencias hay llamadas a métodos privados, bucles, desestructuración y paso de argumentos variables. El comando `compare` pudo cargar los scripts de los lugares empaquetados y verificó sus ubicaciones, clases y opciones de ejecución en ambas versiones (610 scripts en el juego y 65 en el lobby).
+
+Tras corregir los avisos de Clippy, se repitió la validación con el binario final. Produjo los mismos 616 módulos y ambos archivos de lugar, byte por byte, que la versión de Lunarc de la tabla. Pasó las 22 pruebas. En diez sesiones adicionales de `watch` de Lunarc, la mediana local fue de 94,27 ms y ocho guardados quedaron por debajo de 100 ms. Esta serie se contabilizó por separado.
+
+**Decisión provisional.** Mantener rbxtsc como referencia. Queda comprobar la sincronización por SSH desde Windows con el servidor en Fedora y revisar el comportamiento en Studio, especialmente el flujo de entrada desde el lobby, los eventos entre cliente y servidor y los cambios de escena.
+
+### Usar otro proyecto
+
+Copia [el ejemplo](../benchmarks/lunarc/objetos-perdidos.json) y adapta estos campos. Usa proyectos de confianza porque los compiladores y las pruebas ejecutan código local.
+
+| Campo | Cómo elegirlo |
+| --- | --- |
+| `inputs` | Nombres de primer nivel necesarios para compilar y validar, incluidos `node_modules` y los archivos de configuración. Omite salidas y cachés. Los enlaces deben ser relativos y resolverse dentro de la copia. |
+| `outDir` y `places` | Directorio de salida de primer nivel y nombres base de los proyectos de Rojo. |
+| `validationScripts` | Nombres de scripts simples de `package.json` con comandos directos `node archivo.mjs` o `lune run ruta` separados por `&&`. |
+| `local` | Fuente, reemplazo único, archivo generado y marcador nuevo visible en Luau. |
+| `shared` | Cambio válido en un tipo que consuman otros módulos. |
+| `negative` | Cambio inválido, archivo dependiente y código de diagnóstico esperado. Es opcional y se aplica después de la edición compartida. |
+| `checkers` | Número opcional de verificadores. Omítelo para usar la configuración del compilador. |
+
+## Alcance del fork
+
+El modo de proyecto único en Linux observa los directorios de fuentes TypeScript con el sistema de notificaciones que ya usaban las soluciones de Sloptor. Espera 6 ms tras el último evento antes de recorrer el árbol. Si otra escritura llega durante el recorrido, lo repite. El límite para agrupar cambios es de 500 ms. El sondeo adaptativo sigue cubriendo directorios nuevos, externos o sin permisos de vigilancia, con 50 ms de espera tras detectar un cambio. La comparación de archivos determina qué se procesa.
+
+La caché de la sesión conserva los árboles sintácticos vinculados de la primera carga. Se verifica el texto mediante el sistema de archivos del compilador y se comparan las opciones de análisis antes de reutilizar un archivo. Los tipos y los diagnósticos se vuelven a calcular para los archivos seleccionados. Las versiones editadas se liberan al acabar cada compilación. El coste es conservar en memoria la primera carga durante toda la sesión.
+
+Se mantiene la [licencia MIT](../LICENSE) de Sloptor y la atribución a sus autores. El código incorporado de [tsrs](../third_party/tsrs/MIRROR.md) conserva su licencia Apache-2.0 y sus avisos. No se ha modificado el espejo generado. El principal coste de mantenimiento del fork es comprobar que las actualizaciones de tsrs respeten la duración de los datos que almacena la caché.
+
+### Comprobaciones del entorno
+
+```bash
+node --test test/lunarc.test.js
+cargo test --locked --profile fastrel -p rotor_cli --bin sloptor
+TSRS_ARENA_POISON=1 cargo test --locked --profile fastrel -p rotor_compile --lib watch_cache
+cargo test --locked --profile fastrel -p rotor_compile --lib -- tests::incremental:: tests::solution_cache::
+npm ci --prefix testdata/diff/project --ignore-scripts
+cargo test --locked --profile fastrel -p rotor_transformer --test diff
+```
+
+Las metas provisionales son reducir al menos un 80 % la mediana de compilación limpia y un 50 % su pico de RAM, escribir el Luau de una edición local en menos de 100 ms y mantener todas las pruebas que pasan con rbxtsc. La decisión de adopción requiere además verificar el juego y el lobby en Studio.
