@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Writes GitHub release notes into CHANGELOG.md and
+// Writes GitHub release notes into docs/sloptor-changelog.md and
 // documentation/src/content/releases/.
 //
 // Usage:
-// node scripts/sync-release-notes.ts             Rebuild CHANGELOG.md and every
+// node scripts/sync-release-notes.ts             Rebuild docs/sloptor-changelog.md and every
 // release file. node scripts/sync-release-notes.ts --tag vX.Y.Z Write one release
-// file and insert or replace that release in CHANGELOG.md.
+// file and insert or replace that release in docs/sloptor-changelog.md.
 //
 // Options:
 // --repo owner/name   Repository to read releases from (default:
@@ -49,7 +49,7 @@ interface ParsedChangelog {
 }
 
 const ROOT_DIRECTORY = nodePath.join(import.meta.dirname, "..");
-const CHANGELOG_PATH = nodePath.join(ROOT_DIRECTORY, "CHANGELOG.md");
+const CHANGELOG_PATH = nodePath.join(ROOT_DIRECTORY, "docs/sloptor-changelog.md");
 const RELEASES_DIRECTORY = nodePath.join(ROOT_DIRECTORY, "documentation/src/content/releases");
 const CHANGELOG_HEADER = "All notable changes to sloptor are documented here.\n";
 const FULL_CHANGELOG_PATTERN = /^\*\*Full Changelog\*\*:.*$/gmu;
@@ -211,7 +211,7 @@ async function syncAllAsync(): Promise<void> {
 	);
 
 	await writeFile(CHANGELOG_PATH, renderChangelog(sections, references));
-	console.log(`Wrote CHANGELOG.md and ${releases.length} release files.`);
+	console.log(`Wrote docs/sloptor-changelog.md and ${releases.length} release files.`);
 }
 
 async function syncTagAsync(tag: string): Promise<void> {
@@ -246,7 +246,7 @@ async function syncTagAsync(tag: string): Promise<void> {
 			references,
 		),
 	);
-	console.log(`Wrote ${tag} to CHANGELOG.md and documentation/src/content/releases/${tag}.md.`);
+	console.log(`Wrote ${tag} to docs/sloptor-changelog.md and documentation/src/content/releases/${tag}.md.`);
 }
 
 // oxlint-disable-next-line unicorn/prefer-ternary -- no.

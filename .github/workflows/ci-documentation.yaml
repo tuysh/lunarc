@@ -44,6 +44,7 @@ jobs:
               - .github/workflows/ci-documentation.yaml
               - crates/rotor_cli/**
               - documentation/**
+              - docs/sloptor-changelog.md
               - mise.lock
               - mise.toml
               - package.json

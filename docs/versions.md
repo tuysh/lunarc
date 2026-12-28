@@ -1,15 +1,13 @@
 # Versiones de Lunarc
 
-Lunarc usa [Versionado Semántico 2.0.0](https://semver.org/lang/es/). Las etiquetas empiezan por `v` y coinciden con `lunarc --version`. El compilador conserva su versión propia y su [historial de Sloptor](../CHANGELOG.md).
+Consulta el [historial de cambios](../CHANGELOG.md) para saber qué incluye cada versión y qué está en desarrollo. El compilador conserva su [historial independiente de Sloptor](sloptor-changelog.md).
 
-La interfaz pública de Lunarc comprende los comandos del lanzador Linux, las opciones de `lunarc.toml` y los campos documentados de las salidas JSON. Durante la serie `0.x`, las novedades se agrupan en versiones menores y las correcciones compatibles en versiones de parche.
+Lunarc usa [Versionado Semántico 2.0.0](https://semver.org/lang/es/). La interfaz pública comprende los comandos del lanzador Linux, las opciones de `lunarc.toml` y los campos documentados de las salidas JSON.
 
-## [v0.1.0](https://github.com/tuysh/lunarc/tree/v0.1.0) · 28 de diciembre de 2026
+- La serie `0.x` indica desarrollo inicial. Las novedades se agrupan en versiones menores y las correcciones compatibles en versiones de parche. Los cambios que requieren adaptar un proyecto se indican en el historial.
+- La rama `dev` reúne los cambios en curso. Las versiones verificadas en `main` tienen una etiqueta `vX.Y.Z` que coincide con el número de `lunarc --version`.
+- Para actualizar un clon de `main`, ejecuta `git pull --ff-only` y `./lunarc setup` en la carpeta de Lunarc. El enlace existente en `~/.local/bin` seguirá funcionando.
 
-- Creación interactiva y por parámetros de juegos TypeScript de uno o dos lugares, con cliente, servidor, módulos compartidos y configuración de editor.
-- Importación de proyectos existentes sin sobrescribir su configuración y coordinación de varios mapas desde `lunarc.toml`.
-- Integración opcional con el MCP de Studio mediante Vinegar, TuxBlox o SSH. Incluye configuración local de clientes, una prueba de conexión y túneles para Rojo.
-- Instalación de herramientas en Linux con enlace opcional en `~/.local/bin`, diagnóstico de dependencias y puertos, comprobación de tipos al guardar y salida JSON para herramientas.
-- Compilación, sincronización local con Rojo, empaquetado de lugares, comparación de scripts con Lune y medición de rendimiento frente a rbxtsc.
+## Al preparar una versión
 
-Revisa la [guía de Linux](lunarc.md) y la [configuración de Studio](studio.md) para empezar.
+Documenta cada cambio que afecte a los usuarios en la sección **Sin publicar** del [historial](../CHANGELOG.md). Al estabilizar una versión, agrupa esas entradas bajo su etiqueta y la fecha de publicación, actualiza los enlaces de comparación y comprueba que la versión de `crates/lunarc/Cargo.toml` coincide con la etiqueta. Conserva las etiquetas publicadas para poder reproducir instalaciones anteriores.

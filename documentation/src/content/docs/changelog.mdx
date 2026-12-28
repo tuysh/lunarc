@@ -4,15 +4,15 @@ description: "Release history for sloptor."
 ---
 
 import { CardGrid, LinkCard } from "@astrojs/starlight/components";
-import { Content as RootChangelog } from "../../../../CHANGELOG.md";
+import { Content as SloptorChangelog } from "../../../../docs/sloptor-changelog.md";
 
-<RootChangelog />
+<SloptorChangelog />
 
 ## How releases work
 
 sloptor uses [bumpp](https://github.com/antfu-collective/bumpp) for versioning. Pushing a `vX.Y.Z` tag triggers a release, which cross-builds the binaries, smoke-tests them on every platform, and publishes the archives as a GitHub release.
 
-`communique` writes the release notes. The release workflow then adds them to `CHANGELOG.md` and to this page.
+`communique` writes the release notes. The release workflow then adds them to `docs/sloptor-changelog.md` and to this page.
 
 <CardGrid>
 	<LinkCard

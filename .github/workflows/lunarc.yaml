@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/lunarc.yaml"
       - "Cargo.*"
+      - "CHANGELOG.md"
       - "crates/lunarc/**"
       - "crates/rotor_cli/**"
       - "lunarc"
@@ -54,6 +55,10 @@ jobs:
           version=$(./lunarc --version)
           if [[ "$GITHUB_REF_TYPE" == tag && "v${version#lunarc }" != "$GITHUB_REF_NAME" ]]; then
             echo "La etiqueta $GITHUB_REF_NAME no coincide con $version" >&2
+            exit 1
+          fi
+          if [[ "$GITHUB_REF_TYPE" == tag ]] && ! grep -Fq "## [$GITHUB_REF_NAME] - " CHANGELOG.md; then
+            echo "Falta la entrada de $GITHUB_REF_NAME en CHANGELOG.md" >&2
             exit 1
           fi
 
