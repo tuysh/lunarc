@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.5.0] - 2026-12-28
+
+Para probar el recorrido completo, crea un juego con `lunarc new saltos --language luau --template tutorial --yes`, entra en su carpeta y ejecuta `lunarc verify`. Para actualizar Lunarc, usa `git pull --ff-only` y repite `./lunarc setup` con las opciones de tu instalación.
+
 ### Añadido
 
 - `lunarc new --template tutorial` crea una misión de saltos en Luau o TypeScript. Incluye tres islas, progreso por jugador, una guía para ajustar la separación y pruebas locales de las reglas del recorrido.
@@ -11,6 +15,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 - `lunarc inspect --summary` muestra totales sin enumerar cada script y permite limitar el informe JSON a las cantidades agregadas.
 - `lunarc test --seed 921 --repeat 20 --fail-fast` prueba semillas consecutivas y permite reproducir la que falló. La misión incluye un ejemplo con contactos aleatorios.
 - `lunarc trace` localiza los scripts de una traza de Studio. La instalación completa traduce las posiciones a TypeScript con mapas V3. Las plantillas nuevas activan `sourceMap` y la configuración de VS Code permite pegar una línea de Output.
+
+### Proyectos existentes
+
+Puedes mantener tu configuración actual. Para ver ubicaciones de TypeScript activa `"sourceMap": true` en `compilerOptions` y vuelve a compilar. Los mapas pueden incluir el código fuente completo, así que evita publicar la carpeta de salida. Si tu juego todavía no tiene pruebas, puedes usar `lunarc verify --skip-tests`. Para revisar las nuevas tareas sin sobrescribir tu configuración, usa `lunarc editor vscode --print`.
 
 ## [v0.4.0] - 2026-12-28
 
@@ -78,7 +86,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.4.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.5.0...dev
+[v0.5.0]: https://github.com/tuysh/lunarc/compare/v0.4.0...v0.5.0
 [v0.4.0]: https://github.com/tuysh/lunarc/compare/v0.3.0...v0.4.0
 [v0.3.0]: https://github.com/tuysh/lunarc/compare/v0.2.0...v0.3.0
 [v0.2.0]: https://github.com/tuysh/lunarc/compare/v0.1.0...v0.2.0

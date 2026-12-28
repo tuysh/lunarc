@@ -8,7 +8,7 @@ En `v0.3.0` puedes probar la [instalación ligera](lunarc.md#preparar-el-entorno
 
 Desde `v0.4.0` puedes [previsualizar la importación](lunarc.md#importar-un-juego), [comparar inventarios y fijar límites de bytes](lunarc.md#revisar-los-lugares-antes-de-abrir-studio) y [revisar los cambios guardados en Studio](lunarc.md#revisar-cambios-guardados-en-studio). Las pruebas de `syncback` comparan el contenido de las carpetas antes y después de una vista previa.
 
-En desarrollo puedes crear una [primera misión](lunarc.md#tu-primera-misión) en Luau o TypeScript. Las pruebas simulan contactos de dos jugadores en las tres plataformas y comprueban el contador leyendo los scripts del lugar empaquetado. Hay que validar los saltos y la presentación de la interfaz en Play.
+Desde `v0.5.0` puedes crear una [primera misión](lunarc.md#tu-primera-misión) en Luau o TypeScript. Las pruebas simulan contactos de dos jugadores en las tres plataformas y comprueban el contador leyendo los scripts del lugar empaquetado. Hay que validar los saltos y la presentación de la interfaz en Play.
 
 También puedes [ir de una traza a la línea original](lunarc.md#ir-de-output-a-la-línea-original), con pruebas para nombres ambiguos y mapas de fuentes desactualizados.
 
