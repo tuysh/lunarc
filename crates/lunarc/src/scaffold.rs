@@ -273,7 +273,8 @@ fn package_json(name: &str) -> Result<String> {
 		"name": name, "private": true, "version": "0.1.0",
 		"scripts": {
 			"build": "lunarc build", "check": "lunarc check",
-			"dev": "lunarc dev", "watch": "lunarc watch", "test": "lunarc test"
+			"dev": "lunarc dev", "watch": "lunarc watch", "test": "lunarc test",
+			"verify": "lunarc verify"
 		},
 		"devDependencies": {
 			"@rbxts/compiler-types": "3.0.0-types.0", "@rbxts/types": "1.0.966",

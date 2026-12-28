@@ -37,13 +37,13 @@ pub struct Tests {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Outcome {
-	code: u8,
-	duration_ms: u128,
-	output: String,
+pub struct Outcome {
+	pub code: u8,
+	pub duration_ms: u128,
+	pub output: String,
 }
 
-fn execute(mut command: Command, timeout: Option<Duration>, capture: bool) -> Result<Outcome> {
+pub fn execute(mut command: Command, timeout: Option<Duration>, capture: bool) -> Result<Outcome> {
 	let log = if capture {
 		let file = tempfile::tempfile()?;
 		command.stdout(file.try_clone()?).stderr(file.try_clone()?);
@@ -76,27 +76,32 @@ fn read_output(mut file: File) -> io::Result<String> {
 	Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-impl Tests {
-	fn files(&self) -> Result<Vec<PathBuf>> {
-		let root = Path::new("tests");
-		if !root.is_dir() {
-			return Err("No hay carpeta tests. Crea tests/ejemplo.test.luau para empezar.".into());
-		}
-		let mut files = luau::scripts(root)?;
-		files.retain(|path| {
-			let name = path.to_string_lossy();
-			(name.ends_with(".test.luau") || name.ends_with(".test.lua"))
-				&& self.filter.as_deref().is_none_or(|filter| name.contains(filter))
-		});
-		if files.is_empty() {
-			return Err("No se encontraron pruebas. Comprueba --filter y los archivos tests/*.test.luau.".into());
-		}
-		Ok(files)
+pub fn files(filter: Option<&str>) -> Result<Vec<PathBuf>> {
+	let root = Path::new("tests");
+	if !root.is_dir() {
+		return Err("No hay carpeta tests. Crea tests/ejemplo.test.luau para empezar.".into());
 	}
+	let mut files = luau::scripts(root)?;
+	files.retain(|path| {
+		let name = path.to_string_lossy();
+		(name.ends_with(".test.luau") || name.ends_with(".test.lua")) && filter.is_none_or(|text| name.contains(text))
+	});
+	if files.is_empty() {
+		return Err("No se encontraron pruebas. Comprueba --filter y los archivos tests/*.test.luau.".into());
+	}
+	Ok(files)
+}
 
+pub fn command(path: &Path) -> Command {
+	let mut command = Command::new("lune");
+	command.arg("run").arg(path);
+	command
+}
+
+impl Tests {
 	pub fn run(&self) -> Result<u8> {
 		env::set_current_dir(self.project.root()?)?;
-		let files = self.files()?;
+		let files = files(self.filter.as_deref())?;
 		if self.list {
 			if self.json {
 				writeln!(io::stdout(), "{}", json!({"files":files}))?;
@@ -129,9 +134,7 @@ impl Tests {
 		let mut tests = Vec::new();
 		let timeout = (self.timeout != 0).then(|| Duration::from_secs(u64::from(self.timeout)));
 		for path in files {
-			let mut command = Command::new("lune");
-			command.arg("run").arg(path);
-			let result = execute(command, timeout, self.json)?;
+			let result = execute(command(path), timeout, self.json)?;
 			if INTERRUPTED.load(Ordering::Relaxed) {
 				return Ok(130);
 			}

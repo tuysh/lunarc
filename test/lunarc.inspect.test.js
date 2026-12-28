@@ -39,6 +39,11 @@ test("inspect reads XML and binary Rojo places, groups scripts and traces a one-
 		assert.equal(result.status, 1);
 		assert.doesNotMatch(text + result.stdout + result.stderr, /never show this secret/);
 		const { changes, summary } = JSON.parse(result.stdout);
+		const brief = JSON.parse(ok([...args, "--summary", "--json"], options));
+		assert.deepEqual(brief, { ok: true, summary });
+		const textSummary = ok([...args, "--summary"], options);
+		assert.match(textSummary, /1 cambio ·/);
+		assert.doesNotMatch(textSummary, /ReplicatedStorage/);
 		assert.equal(summary.changes, 1);
 		const [change] = changes;
 		assert.equal(change.kind, "modified");

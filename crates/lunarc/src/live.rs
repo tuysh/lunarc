@@ -126,7 +126,7 @@ impl Session {
 		let mut inputs = Inputs::default();
 		let mut commands = Vec::new();
 		for (place, &local) in places.iter().zip(&ports) {
-			commands.push(inputs.rojo_task(&config, place, Some(local))?);
+			commands.push(inputs.rojo_task(&config, place, crate::inputs::RojoTask::Serve(local))?);
 		}
 		let build = matches!(mode, Mode::Build | Mode::Open(_));
 		if !matches!(mode, Mode::Serve) {

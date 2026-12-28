@@ -9,6 +9,7 @@ local usage = [[Uso: lunarc inspect LUGAR.rbxlx [opciones]
   --diff REFERENCIA   Compara un lugar anterior con el archivo actual
   --fail-on-change    Devuelve código 1 si --diff encuentra diferencias
   --shared            Limita el informe a contenedores replicados habituales
+  --summary           Resume totales sin enumerar el inventario
   --max-bytes N       Limita los bytes de código de los scripts seleccionados
   --json              Imprime un informe sin incluir el código fuente
 
@@ -27,7 +28,7 @@ local function args()
 		if key == "--help" or key == "-h" then
 			print(usage)
 			process.exit(0)
-		elseif key == "--json" or key == "--shared" or key == "--fail-on-change" then
+		elseif key == "--json" or key == "--shared" or key == "--summary" or key == "--fail-on-change" then
 			options[key] = true
 		elseif key == "--diff" or key == "--max-bytes" then
 			i += 1
@@ -150,19 +151,32 @@ if options["--json"] then
 	local fields = {
 		`"ok":{tostring(ok)}`,
 		`"summary":{serde.encode("json", totals)}`,
-		`"scripts":{array(scripts)}`,
 	}
-	if changes then
-		table.insert(fields, `"changes":{array(changes)}`)
+	if not options["--summary"] then
+		table.insert(fields, `"scripts":{array(scripts)}`)
+		if changes then
+			table.insert(fields, `"changes":{array(changes)}`)
+		end
 	end
 	if maxBytes then
 		table.insert(fields, `"maxBytes":{maxBytes}`)
 	end
 	print("{" .. table.concat(fields, ",") .. "}")
 else
-	print(`{totals.scripts} scripts · {totals.sourceBytes} B de código · {totals.syntaxErrors} errores de sintaxis`)
+	local unit = if totals.scripts == 1 then "script" else "scripts"
+	local errors = if totals.syntaxErrors == 1 then "error" else "errores"
+	print(`{totals.scripts} {unit} · {totals.sourceBytes} B de código · {totals.syntaxErrors} {errors} de sintaxis`)
 	if changes then
-		print(`{#changes} cambios · diferencia de {totals.deltaBytes} B`)
+		local change = if #changes == 1 then "cambio" else "cambios"
+		print(`{#changes} {change} · diferencia de {totals.deltaBytes} B`)
+	end
+	if options["--summary"] then
+		for _, entry in scripts do
+			if not entry.syntaxOk then
+				print(describe(entry))
+			end
+		end
+	elseif changes then
 		for _, change in changes do
 			show(change)
 		end

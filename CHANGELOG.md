@@ -7,6 +7,8 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 ### Añadido
 
 - `lunarc new --template tutorial` crea una misión de saltos en Luau o TypeScript. Incluye tres islas, progreso por jugador, una guía para ajustar la separación y pruebas locales de las reglas del recorrido.
+- `lunarc verify` reúne tipos, pruebas y revisión de cada lugar en una carpeta temporal. Incluye un informe JSON para CI, una tarea de VS Code y un script de npm en las plantillas de TypeScript.
+- `lunarc inspect --summary` muestra totales sin enumerar cada script y permite limitar el informe JSON a las cantidades agregadas.
 
 ## [v0.4.0] - 2026-12-28
 

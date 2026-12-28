@@ -16,6 +16,7 @@ mod scaffold;
 mod sourcemap;
 mod studio;
 mod syncback;
+mod verify;
 mod why;
 
 use std::env;
@@ -62,6 +63,7 @@ fn execute() -> Result<u8> {
 			| "tunnel"
 			| "doctor"
 			| "test"
+			| "verify"
 			| "sourcemap"
 			| "analyze"
 			| "why"
@@ -124,7 +126,7 @@ fn run_project(config: &Config, action: &str, args: &[String]) -> Result<u8> {
 fn package(config: &Config, places: &[&Place], inputs: &mut Inputs) -> Result<u8> {
 	let mut tasks = Vec::new();
 	for place in places {
-		tasks.push(inputs.rojo_task(config, place, None)?);
+		tasks.push(inputs.rojo_task(config, place, inputs::RojoTask::Build(&place.output))?);
 	}
 	for place in places {
 		if let Some(parent) = place.output.parent() {

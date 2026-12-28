@@ -144,7 +144,7 @@ Con `--project CARPETA` la ruta del archivo parte de esa carpeta. `--json` devue
 
 ## Probar módulos sin abrir Studio
 
-Las dos plantillas incluyen `tests/config.test.luau`. Lune ejecuta cada archivo `.test.luau` o `.test.lua` de `tests/` y sus subcarpetas en un proceso separado. Los archivos se ordenan por ruta. Se omiten enlaces simbólicos.
+Todas las plantillas incluyen `tests/config.test.luau`. Lune ejecuta cada archivo `.test.luau` o `.test.lua` de `tests/` y sus subcarpetas en un proceso separado. Los archivos se ordenan por ruta. Se omiten enlaces simbólicos.
 
 ```bash
 lunarc test --list             # Ver qué se ejecutaría
@@ -158,6 +158,22 @@ En TypeScript, `test` compila una vez y utiliza el Luau generado. Si ya tienes `
 El tiempo límite predeterminado es de 30 segundos por archivo. Usa `--timeout 0` para desactivarlo. En JSON, `passed` y `failed` resumen la ejecución y `tests` detalla la ruta, el resultado, la duración y hasta 64 KiB de salida por archivo. Las pruebas que agotan el tiempo devuelven el código 124 en el informe. Un fallo de compilación impide ejecutar las pruebas.
 
 **Ejecuta pruebas solo en proyectos de confianza.** Un script de Lune puede acceder a los archivos y a la red del equipo. `--list` permite revisar la selección sin ejecutar el proyecto. Reserva las verificaciones del personaje, la física y la replicación para Play en Studio.
+
+## Verificar antes de compartir
+
+Ejecuta `lunarc verify` en un proyecto de confianza. En Luau comprueba la sintaxis de las fuentes y analiza los tipos de Roblox por mapa. En TypeScript comprueba los tipos y compila una vez para todos los mapas. Después ejecuta las pruebas de Lune y, si pasan, empaqueta e inspecciona cada lugar en una carpeta temporal. Los archivos de salida de Studio quedan intactos. En TypeScript se actualizan el Luau generado y la caché de compilación.
+
+```bash
+lunarc verify
+lunarc verify --timeout 15 --max-bytes 200000 --json
+lunarc verify --skip-tests  # Para un proyecto que aún no tiene pruebas
+```
+
+El comando exige al menos una prueba salvo que indiques `--skip-tests`. Usa `--timeout` en segundos por prueba, con 30 por defecto y 0 para desactivar el límite. `--max-bytes` limita los bytes de código **por lugar**, incluidas las dependencias. El comando falla si una fase devuelve errores. Para conservar los lugares, ejecuta `lunarc build` cuando quieras actualizar tus salidas.
+
+En JSON, `ok`, `code` y `durationMs` resumen la ejecución. En `steps` cada entrada identifica la operación con `kind` y el proyecto, archivo o mapa con `target`. Las entradas de `inspect` incluyen `summary`, con las mismas cantidades que `lunarc inspect --summary --json`. Revisa `output` y `error` antes de publicar el informe. Pueden contener mensajes de las herramientas y de tus pruebas.
+
+La configuración nueva de VS Code incluye **Lunarc · Verificar juego**. En los proyectos nuevos de TypeScript también puedes usar `npm run verify`.
 
 ## Conectar Studio
 
@@ -323,7 +339,7 @@ lunarc inspect dist/game.rbxlx --diff anterior.rbxlx
 lunarc inspect dist/game.rbxlx --shared --max-bytes 150000 --json
 ```
 
-En JSON, `scripts` conserva cada ruta por segmentos, las clases de los contenedores, el tipo de script, su estado de ejecución cuando procede, la sintaxis, los bytes y una huella SHA-256 del código. El informe omite el texto del código fuente. Las rutas incluyen nombres de instancias. `summary` agrupa las cantidades por clase y servicio.
+En JSON, `scripts` conserva cada ruta por segmentos, las clases de los contenedores, el tipo de script, su estado de ejecución cuando procede, la sintaxis, los bytes y una huella SHA-256 del código. El informe omite el texto del código fuente. Las rutas incluyen nombres de instancias. `summary` agrupa las cantidades por clase y servicio. Con `--summary` se omiten las listas de scripts y cambios en el JSON.
 
 Con `--diff`, el primer archivo es el actual y la referencia es el anterior. El campo `changes` contiene altas, bajas, ediciones y posibles movimientos. El orden de los hermanos puede cambiar sin alterar el resultado. Solo se infiere un movimiento si una misma huella, clase y configuración de ejecución aparecen una sola vez en cada inventario. Si hay copias ambiguas, se muestran como altas y bajas. Separa las ediciones de código de los cambios de nombre para facilitar la revisión.
 

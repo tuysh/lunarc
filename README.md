@@ -32,6 +32,8 @@ Para [abrir el lugar local](docs/studio.md#abrir-un-lugar-local) desde la termin
 
 **VS Code.** Con `lunarc editor vscode` puedes [preparar el editor](docs/lunarc.md#configurar-vs-code) para iniciar cada lugar, consultar dónde aparece el archivo activo y ejecutar las pruebas desde la paleta de comandos.
 
+**Antes de compartir.** En proyectos de confianza, [`lunarc verify`](docs/lunarc.md#verificar-antes-de-compartir) comprueba tipos y pruebas, genera lugares temporales y revisa sus scripts sin sustituir los archivos de Studio.
+
 **Revisar el lugar.** [`lunarc inspect dist/main.rbxlx`](docs/lunarc.md#revisar-los-lugares-antes-de-abrir-studio) muestra los scripts empaquetados y su tamaño. Añade `--diff anterior.rbxlx` para localizar los cambios desde la última compilación.
 
 **Volver de Studio.** Guarda una copia con otro nombre y ejecuta [`lunarc syncback --input copia.rbxl`](docs/lunarc.md#revisar-cambios-guardados-en-studio) para revisar los cambios propuestos sin aplicarlos.

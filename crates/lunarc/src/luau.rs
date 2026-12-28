@@ -89,18 +89,17 @@ fn compile(files: &[PathBuf]) -> Result<Vec<Diagnostic>> {
 	Ok(diagnostics)
 }
 
-fn pass(source: &Path, as_json: bool, changes: Option<&BTreeSet<PathBuf>>) -> Result<u8> {
+pub fn pass(source: &Path, as_json: bool, changes: Option<&BTreeSet<PathBuf>>, mut out: impl Write) -> Result<u8> {
 	let start = Instant::now();
 	let version = env!("CARGO_PKG_VERSION");
 	if as_json && let Some(files) = changes {
 		let event =
 			json!({"event":"buildStart", "at":jiff::Timestamp::now().to_string(), "version":version, "changed":files});
-		writeln!(io::stdout(), "{event}")?;
+		writeln!(out, "{event}")?;
 	}
 	let files = scripts(source)?;
 	let diagnostics = compile(&files)?;
 	let ok = diagnostics.is_empty();
-	let mut out = io::stdout().lock();
 	if as_json {
 		let mut result = json!({
 			"version":version, "ok":ok, "files":files.len(),
@@ -143,7 +142,7 @@ pub fn check(source: &Path, args: &[String], mut watch: bool) -> Result<u8> {
 		}
 	}
 	if !watch {
-		return pass(source, as_json, None);
+		return pass(source, as_json, None, io::stdout().lock());
 	}
 	let (tx, rx) = mpsc::channel();
 	let mut watcher = RecommendedWatcher::new(
@@ -157,7 +156,7 @@ pub fn check(source: &Path, args: &[String], mut watch: bool) -> Result<u8> {
 	let root = std::env::current_dir()?;
 	watcher.watch(&root.join(source), RecursiveMode::Recursive)?;
 	let mut changes = BTreeSet::new();
-	pass(source, as_json, Some(&changes))?;
+	pass(source, as_json, Some(&changes), io::stdout().lock())?;
 	let mut first = Instant::now();
 	while !INTERRUPTED.load(Ordering::Relaxed) {
 		match rx.recv_timeout(Duration::from_millis(50)) {
@@ -182,7 +181,7 @@ pub fn check(source: &Path, args: &[String], mut watch: bool) -> Result<u8> {
 			Err(RecvTimeoutError::Disconnected) => return Err("Se interrumpió la vigilancia de archivos.".into()),
 		}
 		if !changes.is_empty() {
-			pass(source, as_json, Some(&changes))?;
+			pass(source, as_json, Some(&changes), io::stdout().lock())?;
 			changes.clear();
 		}
 	}

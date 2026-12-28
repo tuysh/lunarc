@@ -18,6 +18,12 @@ pub struct Inputs {
 	files: Vec<TempPath>,
 }
 
+#[derive(Clone, Copy)]
+pub enum RojoTask<'a> {
+	Build(&'a Path),
+	Serve(u16),
+}
+
 impl Inputs {
 	// Compiler cache keys include both config filenames. Keep them stable across
 	// invocations and never replace a user file or another live session's inputs.
@@ -145,18 +151,17 @@ impl Inputs {
 		Ok(command)
 	}
 
-	pub fn rojo_task(&mut self, config: &Config, place: &Place, port: Option<u16>) -> Result<Command> {
+	pub fn rojo_task(&mut self, config: &Config, place: &Place, task: RojoTask<'_>) -> Result<Command> {
 		let mut command = Command::new(std::env::var_os("LUNARC_ROJO").unwrap_or_else(|| "rojo".into()));
 		let file = self.rojo(config, place)?;
-		if let Some(port) = port {
-			command
+		match task {
+			RojoTask::Serve(port) => command
 				.arg("serve")
 				.arg(file)
 				.args(["--address", "127.0.0.1", "--port"])
-				.arg(port.to_string());
-		} else {
-			command.arg("build").arg(file).arg("-o").arg(&place.output);
-		}
+				.arg(port.to_string()),
+			RojoTask::Build(output) => command.arg("build").arg(file).arg("-o").arg(output),
+		};
 		Ok(command)
 	}
 

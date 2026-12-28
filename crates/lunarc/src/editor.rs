@@ -135,6 +135,7 @@ fn vscode(language: Language, aliases: &[&str]) -> [(&'static str, Value); 3] {
 		let mut build = task("Empaquetar", &["build"], &syntax);
 		build["group"] = json!({ "kind": "build", "isDefault": true });
 		tasks.push(build);
+		tasks.push(task("Verificar juego", &["verify"], &syntax));
 		tasks.push(task(
 			"Localizar archivo activo",
 			&["why", "${file}", "--no-compile"],
