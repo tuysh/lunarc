@@ -6,7 +6,7 @@ import { sandbox } from "./lunarc.fixture.js";
 
 test("new prompts for a name, folder and layout, accepts retries and never needs a TTY in CI", (t) => {
 	const { file, cli, ok, read } = sandbox(t);
-	const result = cli(["new", "--interactive", "--no-install"], { input: "Isla del Café\n\nwrong\n2\nnone\n" });
+	const result = cli(["new", "--interactive", "--no-install"], { input: "Isla del Café\n\nwrong\n2\ntypescript\nnone\n" });
 	assert.match(result.stderr, /MCP de Roblox Studio/);
 	assert.equal(result.status, 0, result.stderr);
 	assert.match(result.stderr, /Nombre del proyecto/);

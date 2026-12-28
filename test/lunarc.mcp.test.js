@@ -32,7 +32,7 @@ test("the wizard offers all Studio options, keeps the SSH destination local and 
 	const { file, cli, read, fake, ok } = studio(t);
 	fake("bin/ssh");
 	const result = cli(["new", "Islas", "--interactive", "--no-install"], {
-		input: "Viaje\n2\n4\nsetter@mi-equipo\n1\n2\n",
+		input: "Viaje\n2\n1\n4\nsetter@mi-equipo\n1\n2\n",
 	});
 	assert.equal(result.status, 0, result.stderr);
 	assert.match(result.stderr, /Vinegar.*\n.*TuxBlox.*\n.*SSH/);

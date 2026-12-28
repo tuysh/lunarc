@@ -17,17 +17,62 @@ pub const FIRST_PORT: u16 = 34872;
 #[serde(default, deny_unknown_fields)]
 struct Manifest {
 	project: Project,
-	compiler: Compiler,
+	compiler: Option<Compiler>,
 	rojo: toml::Table,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, usage_rs::ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+	#[default]
+	Typescript,
+	Luau,
 }
 
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Project {
 	pub name: Option<String>,
+	pub language: Language,
 	pub source: Option<PathBuf>,
 	pub output: Option<PathBuf>,
 	pub tsconfig: Option<PathBuf>,
+}
+
+impl Project {
+	pub fn source(&self) -> &Path {
+		self.source.as_deref().unwrap_or_else(|| Path::new("src"))
+	}
+
+	pub fn mount_root(&self) -> &Path {
+		match self.language {
+			Language::Typescript => self.output.as_deref().unwrap_or_else(|| Path::new("out")),
+			Language::Luau => self.source(),
+		}
+	}
+
+	fn validate(&self, compiler: Option<&Compiler>) -> Result<()> {
+		let source = self.source();
+		relative(source, "project.source")?;
+		let root = env::current_dir()?;
+		let src = source.canonicalize().unwrap_or_else(|_| root.join(source));
+		if self.language == Language::Luau {
+			if compiler.is_some() || self.output.is_some() || self.tsconfig.is_some() {
+				return Err(
+					"Luau usa project.source directamente. Quita project.output, project.tsconfig y [compiler].".into(),
+				);
+			}
+			if !src.starts_with(root) || source.is_symlink() {
+				return Err("project.source debe estar dentro del proyecto y sin enlaces simbólicos.".into());
+			}
+		} else {
+			let out = destination(self.mount_root(), "project.output")?;
+			if out.starts_with(&src) || src.starts_with(&out) {
+				return Err("project.source y project.output deben ser carpetas separadas".into());
+			}
+		}
+		Ok(())
+	}
 }
 
 #[derive(Default, Deserialize)]
@@ -188,12 +233,14 @@ impl Config {
 		if raw.project.name.as_deref().is_none_or(|s| s.trim().is_empty()) {
 			return Err("project.name no puede estar vacío".into());
 		}
-		if raw.compiler.threads.is_some_and(|n| !(1..=256).contains(&n)) {
+		raw.project.validate(raw.compiler.as_ref())?;
+		let compiler = raw.compiler.unwrap_or_default();
+		if compiler.threads.is_some_and(|n| !(1..=256).contains(&n)) {
 			return Err("compiler.threads debe estar entre 1 y 256".into());
 		}
 		for (key, path) in [
 			("project.tsconfig", &raw.project.tsconfig),
-			("compiler.rojo", &raw.compiler.rojo),
+			("compiler.rojo", &compiler.rojo),
 		] {
 			if let Some(path) = path {
 				relative(path, key)?;
@@ -202,14 +249,6 @@ impl Config {
 				}
 			}
 		}
-		let source = raw.project.source.as_deref().unwrap_or_else(|| Path::new("src"));
-		relative(source, "project.source")?;
-		let output = raw.project.output.as_deref().unwrap_or_else(|| Path::new("out"));
-		let out = destination(output, "project.output")?;
-		let src = source.canonicalize().unwrap_or(env::current_dir()?.join(source));
-		if out.starts_with(&src) || src.starts_with(&out) {
-			return Err("project.source y project.output deben ser carpetas separadas".into());
-		}
 		let parallel = raw
 			.rojo
 			.remove("parallel")
@@ -217,7 +256,7 @@ impl Config {
 		let places = parse_places(raw.rojo)?;
 		Ok(Self {
 			project: raw.project,
-			compiler: raw.compiler,
+			compiler,
 			parallel,
 			places,
 		})
@@ -264,8 +303,30 @@ fn parse_places(table: toml::Table) -> Result<Vec<Place>> {
 	Ok(places)
 }
 
+// Avoid putting private server code into a client-visible container when importing Luau.
+fn initial_paths(language: Language) -> toml::Table {
+	let mut paths = toml::Table::new();
+	if language == Language::Typescript {
+		paths.insert("ReplicatedStorage.TS".into(), ".".into());
+		return paths;
+	}
+	for (folder, target) in [
+		("server", "ServerScriptService.Main"),
+		("shared", "ReplicatedStorage.Shared"),
+		("client", "StarterPlayer.StarterPlayerScripts.Main"),
+	] {
+		if Path::new("src").join(folder).is_dir() {
+			paths.insert(target.into(), folder.into());
+		}
+	}
+	if paths.is_empty() {
+		paths.insert("ServerStorage.Source".into(), ".".into());
+	}
+	paths
+}
+
 /// Import the existing files by reference. Their TypeScript options stay authoritative.
-pub fn init(name: &str) -> Result<()> {
+pub fn init(name: &str, language: Language) -> Result<()> {
 	let mut names = Vec::new();
 	for entry in fs::read_dir(".")? {
 		let path = entry?.path();
@@ -280,26 +341,34 @@ pub fn init(name: &str) -> Result<()> {
 			names.push(alias.to_owned());
 		}
 	}
-	if names.len() > 1 {
+	if names.len() > 1 && language == Language::Typescript {
 		names.retain(|alias| alias != "default");
 	}
 	names.sort();
 	let mut project = toml::Table::new();
 	project.insert("name".into(), name.into());
 	let mut compiler = toml::Table::new();
-	compiler.insert("profile".into(), "balanced".into());
-	if !Path::new("tsconfig.json").is_file() {
-		project.insert("source".into(), "src".into());
-		project.insert("output".into(), "out".into());
-		compiler.insert("incremental".into(), true.into());
+	if language == Language::Luau {
+		project.insert("language".into(), "luau".into());
+		let source = if !names.is_empty() && !Path::new("src").is_dir() {
+			"."
+		} else {
+			"src"
+		};
+		project.insert("source".into(), source.into());
+	} else {
+		compiler.insert("profile".into(), "balanced".into());
+		if !Path::new("tsconfig.json").is_file() {
+			project.insert("source".into(), "src".into());
+			project.insert("output".into(), "out".into());
+			compiler.insert("incremental".into(), true.into());
+		}
 	}
 	let mut rojo = toml::Table::new();
 	rojo.insert("parallel".into(), true.into());
 	if names.is_empty() {
-		let mut paths = toml::Table::new();
-		paths.insert("ReplicatedStorage.TS".into(), ".".into());
 		let mut main = toml::Table::new();
-		main.insert("paths".into(), paths.into());
+		main.insert("paths".into(), initial_paths(language).into());
 		rojo.insert("main".into(), main.into());
 	}
 	for (i, alias) in names.into_iter().enumerate() {
@@ -315,7 +384,9 @@ pub fn init(name: &str) -> Result<()> {
 	}
 	let mut root = toml::Table::new();
 	root.insert("project".into(), project.into());
-	root.insert("compiler".into(), compiler.into());
+	if !compiler.is_empty() {
+		root.insert("compiler".into(), compiler.into());
+	}
 	root.insert("rojo".into(), rojo.into());
 	let text = toml::to_string_pretty(&root)?;
 	File::create_new(FILE)

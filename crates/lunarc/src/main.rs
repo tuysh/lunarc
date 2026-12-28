@@ -2,6 +2,7 @@
 
 mod doctor;
 mod inputs;
+mod luau;
 mod manifest;
 mod onboarding;
 mod prompt;
@@ -17,7 +18,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use inputs::Inputs;
-use manifest::{Config, Layout, Place};
+use manifest::{Config, Language, Layout, Place};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -57,6 +58,10 @@ fn execute() -> Result<u8> {
 fn run_project(config: &Config, action: &str, args: &[String]) -> Result<u8> {
 	ctrlc::set_handler(|| INTERRUPTED.store(true, Ordering::Relaxed))?;
 	let mut inputs = Inputs::default();
+	let native = config.project.language == Language::Luau;
+	if native && matches!(action, "check" | "watch" | "compile") {
+		return luau::check(config.project.source(), args, action == "watch");
+	}
 	let binary = env::var_os("LUNARC_BIN").map_or_else(|| PathBuf::from("sloptor"), PathBuf::from);
 	if action == "check" {
 		let mut check = inputs.check(config, &binary)?;
@@ -87,21 +92,22 @@ fn run_project(config: &Config, action: &str, args: &[String]) -> Result<u8> {
 	let mut tasks = Vec::new();
 	if action != "compile" {
 		for place in &places {
-			let mut command = Command::new(env::var_os("LUNARC_ROJO").unwrap_or_else(|| "rojo".into()));
-			command
-				.arg(if serve { "serve" } else { "build" })
-				.arg(inputs.rojo(config, place)?);
-			if serve {
-				command
-					.args(["--address", "127.0.0.1", "--port"])
-					.arg(port.unwrap_or(place.port).to_string());
-			} else {
-				command.arg("-o").arg(&place.output);
-			}
-			tasks.push(command);
+			let port = serve.then_some(port.unwrap_or(place.port));
+			tasks.push(inputs.rojo_task(config, place, port)?);
 		}
 	}
-	if action != "serve" {
+	if native {
+		if action == "build" {
+			let status = luau::check(config.project.source(), &[], false)?;
+			if status != 0 {
+				return Ok(status);
+			}
+		} else if action == "dev" {
+			let mut watch = Command::new(env::current_exe()?);
+			watch.args(["check", "--watch"]);
+			tasks.insert(0, watch);
+		}
+	} else if action != "serve" {
 		let mut compiler = inputs.compiler(config, &binary)?;
 		let status = run(std::slice::from_mut(&mut compiler), false)?;
 		if status != 0 || action == "compile" {

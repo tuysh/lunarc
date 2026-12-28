@@ -1,0 +1,6 @@
+--!strict
+local storage = game:GetService("ReplicatedStorage")
+local config = require(storage:WaitForChild("Shared"):WaitForChild("config") :: ModuleScript)
+local player = game:GetService("Players").LocalPlayer
+
+print(`[{config.projectName}] ¡Hola, {player.DisplayName}! Estás en __PLACE__.`)

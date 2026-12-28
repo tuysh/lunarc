@@ -12,7 +12,7 @@ Uso desde Linux
   lunarc setup [--link] [--distrobox NOMBRE]  Prepara las herramientas y permite usar ~/.local/bin
   lunarc --version                       Muestra la versión de Lunarc
   lunarc doctor [PROYECTO] [--json]       Diagnostica las herramientas, los mapas, los puertos y MCP
-  lunarc new [CARPETA] [--name NOMBRE]    Crea un juego con TypeScript, Luau y Rojo
+  lunarc new [CARPETA] [--name NOMBRE]    Crea un juego con --language typescript o luau
   lunarc init [PROYECTO] [--name NOMBRE]  Importa mapas existentes en lunarc.toml
   lunarc mcp setup [PROYECTO]             Configura Vinegar, TuxBlox o Studio por SSH
   lunarc mcp status|config|run [PROYECTO] Comprueba o inicia la conexión con Studio
@@ -22,7 +22,7 @@ Uso desde Linux
   lunarc dev PROYECTO [LUGAR [PUERTO]]    Compila al guardar y sincroniza con Rojo
   lunarc build PROYECTO [LUGAR ...]       Compila una vez y empaqueta los lugares indicados
   lunarc compile PROYECTO                 Genera solo Luau
-  lunarc check PROYECTO [--watch] [--json]  Comprueba tipos sin generar Luau
+  lunarc check PROYECTO [--watch] [--json]  Comprueba tipos de TypeScript o sintaxis de Luau
   lunarc watch PROYECTO [OPCIONES ...]    Compila al guardar
   lunarc serve PROYECTO [LUGAR [PUERTO]]  Sincroniza con Rojo en localhost
   lunarc compare REFERENCIA CANDIDATO     Compara los scripts de dos archivos de lugar

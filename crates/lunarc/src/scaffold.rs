@@ -1,4 +1,4 @@
-//! Generate a complete TypeScript game without touching an existing project's files.
+//! Generate a playable TypeScript or Luau game without touching an existing project's files.
 
 use std::fs::{self, File};
 use std::io::{self, Write};
@@ -8,7 +8,7 @@ use std::process::Command;
 use serde_json::json;
 
 use crate::Result;
-use crate::manifest::{FILE, FIRST_PORT};
+use crate::manifest::{FILE, FIRST_PORT, Language};
 use crate::prompt::{self, Interaction};
 
 #[derive(Debug, usage_rs::Args)]
@@ -22,12 +22,15 @@ pub struct New {
 	/// Un lugar o un lobby y un juego con módulos compartidos.
 	#[usage(long, choices("game", "multiplace"))]
 	template: Option<String>,
+	/// Lenguaje de las fuentes. Luau no necesita Node.js ni npm.
+	#[usage(long, value_enum)]
+	language: Option<Language>,
 	/// Primer puerto de Rojo. Los mapas siguientes usan puertos consecutivos.
 	#[usage(long)]
 	port: Option<u16>,
-	/// Perfil de compilación.
-	#[usage(long, choices("balanced", "low-memory", "performance"), default = "balanced")]
-	profile: String,
+	/// Perfil de compilación de TypeScript. Por defecto se usa balanced.
+	#[usage(long, choices("balanced", "low-memory", "performance"))]
+	profile: Option<String>,
 	/// Instala dependencias con npm sin ejecutar scripts de instalación.
 	#[usage(long, conflicts = "--no-install")]
 	install: bool,
@@ -83,6 +86,24 @@ pub fn project_name(name: Option<String>, default: Option<String>, interactive: 
 	Ok(name.to_owned())
 }
 
+pub fn language(choice: Option<Language>, interactive: bool) -> Result<Language> {
+	if let Some(language) = choice {
+		return Ok(language);
+	}
+	if interactive
+		&& prompt::select(
+			"¿En qué lenguaje vas a programar?",
+			&[
+				("typescript", "TypeScript con Sloptor y npm"),
+				("luau", "Luau directo con Rojo y Lune"),
+			],
+		)? == "luau"
+	{
+		return Ok(Language::Luau);
+	}
+	Ok(Language::Typescript)
+}
+
 impl New {
 	pub fn create(self) -> Result<u8> {
 		let interactive = self.interaction.enabled();
@@ -109,40 +130,65 @@ impl New {
 			None => "game",
 		};
 		let multiple = template == "multiplace";
+		let language = language(self.language, interactive)?;
+		if language == Language::Luau && (self.install || self.profile.is_some()) {
+			return Err("--install y --profile solo se usan con TypeScript. Luau trabaja directamente con src.".into());
+		}
 		let places: &[&str] = if multiple { &["lobby", "game"] } else { &["main"] };
 		let port = self.port.unwrap_or(FIRST_PORT);
 		if port == 0 || (multiple && port == u16::MAX) {
 			return Err("Elige un puerto entre 1 y 65535 y reserva uno más para el segundo mapa.".into());
 		}
 		let studio = self.studio.choose(interactive, false)?;
-		let install = self.install
-			|| (interactive && !self.no_install && prompt::confirm("¿Instalar las dependencias con npm?", true)?);
+		let install = language == Language::Typescript
+			&& (self.install
+				|| (interactive && !self.no_install && prompt::confirm("¿Instalar las dependencias con npm?", true)?));
 
-		let manifest = manifest(&name, &self.profile, places, port)?;
-		let package_json = package_json(&package)?;
-		let source = format!("export const projectName = {};\n", serde_json::to_string(&name)?);
+		let manifest = manifest(
+			&name,
+			language,
+			self.profile.as_deref().unwrap_or("balanced"),
+			places,
+			port,
+		)?;
+		let literal = serde_json::to_string(&name)?;
 
 		fs::create_dir_all(&folder)?;
 		write(&folder, FILE, &manifest)?;
 		write(&folder, ".gitignore", include_str!("../templates/gitignore"))?;
-		write(&folder, "package.json", &package_json)?;
-		write(
-			&folder,
-			"tsconfig.json",
-			include_str!("../templates/tsconfig.json.template"),
-		)?;
-		write(&folder, "src/shared/config.ts", &source)?;
-		for alias in places {
-			starter(&folder, alias, multiple)?;
+		match language {
+			Language::Typescript => {
+				write(&folder, "package.json", &package_json(&package)?)?;
+				write(
+					&folder,
+					"tsconfig.json",
+					include_str!("../templates/tsconfig.json.template"),
+				)?;
+				write(
+					&folder,
+					"src/shared/config.ts",
+					&format!("export const projectName = {literal};\n"),
+				)?;
+			}
+			Language::Luau => {
+				write(
+					&folder,
+					"src/shared/config.luau",
+					&format!("--!strict\nreturn {{ projectName = {literal} }}\n"),
+				)?;
+			}
 		}
-		write(&folder, "README.md", &readme(&name, places, port))?;
+		for alias in places {
+			starter(&folder, alias, multiple, language)?;
+		}
+		write(&folder, "README.md", &readme(&name, places, port, language))?;
 		writeln!(io::stdout(), "\nCreado {name} en {}", folder.canonicalize()?.display())?;
 		studio.apply(&folder)?;
 		if install {
 			install_dependencies(&folder)?;
 		}
 		writeln!(io::stdout(), "Desde la carpeta del proyecto:")?;
-		if !install {
+		if !install && language == Language::Typescript {
 			writeln!(io::stdout(), "  npm install --ignore-scripts")?;
 		}
 		writeln!(io::stdout(), "  lunarc check\n  lunarc build\n  lunarc dev")?;
@@ -186,7 +232,7 @@ fn write(root: &Path, name: &str, text: &str) -> Result<()> {
 	Ok(())
 }
 
-fn manifest(name: &str, profile: &str, places: &[&str], port: u16) -> Result<String> {
+fn manifest(name: &str, language: Language, profile: &str, places: &[&str], port: u16) -> Result<String> {
 	let mut rojo = toml::Table::new();
 	rojo.insert("parallel".to_owned(), true.into());
 	for (i, &place) in places.iter().enumerate() {
@@ -209,8 +255,15 @@ fn manifest(name: &str, profile: &str, places: &[&str], port: u16) -> Result<Str
 		rojo.insert(place.into(), map.into());
 	}
 	let mut root = toml::Table::new();
-	root.insert("project".into(), toml::toml! { name = name }.into());
-	root.insert("compiler".into(), toml::toml! { profile = profile }.into());
+	let mut project = toml::toml! { name = name };
+	if language == Language::Luau {
+		project.insert("language".into(), "luau".into());
+		project.insert("source".into(), "src".into());
+	}
+	root.insert("project".into(), project.into());
+	if language == Language::Typescript {
+		root.insert("compiler".into(), toml::toml! { profile = profile }.into());
+	}
 	root.insert("rojo".into(), rojo.into());
 	Ok(toml::to_string_pretty(&root)?)
 }
@@ -230,23 +283,42 @@ fn package_json(name: &str) -> Result<String> {
 	Ok(serde_json::to_string_pretty(&package)? + "\n")
 }
 
-fn starter(folder: &Path, alias: &str, multiple: bool) -> Result<()> {
+fn starter(folder: &Path, alias: &str, multiple: bool, language: Language) -> Result<()> {
 	let prefix = if multiple { format!("{alias}/") } else { String::new() };
 	let shared = if multiple { "../../shared" } else { "../shared" };
-	for (kind, template) in [
-		("server", include_str!("../templates/main.server.ts.template")),
-		("client", include_str!("../templates/main.client.ts.template")),
-	] {
+	let (extension, server, client) = match language {
+		Language::Typescript => (
+			"ts",
+			include_str!("../templates/main.server.ts.template"),
+			include_str!("../templates/main.client.ts.template"),
+		),
+		Language::Luau => (
+			"luau",
+			include_str!("../templates/main.server.luau.template"),
+			include_str!("../templates/main.client.luau.template"),
+		),
+	};
+	for (kind, template) in [("server", server), ("client", client)] {
 		write(
 			folder,
-			&format!("src/{prefix}{kind}/main.{kind}.ts"),
+			&format!("src/{prefix}{kind}/main.{kind}.{extension}"),
 			&template.replace("__PLACE__", alias).replace("__SHARED__", shared),
 		)?;
 	}
 	Ok(())
 }
 
-fn readme(name: &str, places: &[&str], port: u16) -> String {
+fn readme(name: &str, places: &[&str], port: u16, language: Language) -> String {
+	let (install, edit) = match language {
+		Language::Typescript => (
+			"npm install --ignore-scripts\n",
+			"Cambia `src/shared/config.ts` y vuelve a probar. Guarda los cambios en `src`, porque la compilación regenera `out`.",
+		),
+		Language::Luau => (
+			"",
+			"Cambia `src/shared/config.luau` y vuelve a probar. Rojo sincroniza las fuentes directamente.",
+		),
+	};
 	let maps = places
 		.iter()
 		.enumerate()
@@ -254,7 +326,7 @@ fn readme(name: &str, places: &[&str], port: u16) -> String {
 		.collect::<Vec<_>>()
 		.join("\n");
 	format!(
-		"# {name}\n\nCon [Lunarc](https://github.com/tuysh/lunarc) en el PATH, ejecuta estos comandos en Linux.\n\n```bash\nnpm install --ignore-scripts\nlunarc check\nlunarc build\nlunarc dev\n```\n\nAbre el archivo generado en Studio y conecta el plugin de Rojo a `127.0.0.1`. Revisa los cambios antes de sincronizar.\n\n| Lugar | Archivo | Puerto |\n| --- | --- | --- |\n{maps}\n\nPulsa Play y revisa la salida del cliente y del servidor. Cambia `src/shared/config.ts` y vuelve a probar. Guarda los cambios en `src`, porque la compilación regenera `out`. Detén la sesión con Ctrl+C.\n"
+		"# {name}\n\nCon [Lunarc](https://github.com/tuysh/lunarc) en el PATH, ejecuta estos comandos en Linux.\n\n```bash\n{install}lunarc check\nlunarc build\nlunarc dev\n```\n\nAbre el archivo generado en Studio y conecta el plugin de Rojo a `127.0.0.1`. Revisa los cambios antes de sincronizar.\n\n| Lugar | Archivo | Puerto |\n| --- | --- | --- |\n{maps}\n\nPulsa Play y revisa la salida del cliente y del servidor. {edit} Detén la sesión con Ctrl+C.\n"
 	)
 }
 

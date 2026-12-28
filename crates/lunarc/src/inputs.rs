@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use tempfile::{Builder, NamedTempFile, TempPath};
 
 use crate::Result;
-use crate::manifest::{Config, Layout, Place};
+use crate::manifest::{Config, Language, Layout, Place};
 
 /// The generated files live next to the sources so relative paths, `node_modules` and
 /// project-local settings resolve exactly as for a regular tsconfig or Rojo project.
@@ -116,6 +116,21 @@ impl Inputs {
 		Ok(command)
 	}
 
+	pub fn rojo_task(&mut self, config: &Config, place: &Place, port: Option<u16>) -> Result<Command> {
+		let mut command = Command::new(std::env::var_os("LUNARC_ROJO").unwrap_or_else(|| "rojo".into()));
+		let file = self.rojo(config, place)?;
+		if let Some(port) = port {
+			command
+				.arg("serve")
+				.arg(file)
+				.args(["--address", "127.0.0.1", "--port"])
+				.arg(port.to_string());
+		} else {
+			command.arg("build").arg(file).arg("-o").arg(&place.output);
+		}
+		Ok(command)
+	}
+
 	pub fn rojo(&mut self, config: &Config, place: &Place) -> Result<PathBuf> {
 		if let Layout::File(file) = &place.layout {
 			return Ok(file.clone());
@@ -172,16 +187,19 @@ fn mount(node: &mut Value, target: &str, path: &Path) -> Result<()> {
 
 /// Exercise the compiler's combined mapping without creating any inputs.
 pub fn validate_trees(config: &Config) -> Result<()> {
-	if config.compiler.rojo.is_none() && !Path::new("default.project.json").is_file() {
+	if config.project.language == Language::Typescript
+		&& config.compiler.rojo.is_none()
+		&& !Path::new("default.project.json").is_file()
+	{
 		tree(config, &config.places)?;
 	}
 	Ok(())
 }
 
 fn tree(config: &Config, places: &[Place]) -> Result<Value> {
-	let output = config.project.output.as_deref().unwrap_or_else(|| Path::new("out"));
+	let output = config.project.mount_root();
 	let mut root = json!({ "$className": "DataModel" });
-	if places.iter().any(|p| matches!(p.layout, Layout::Paths(_))) {
+	if config.project.language == Language::Typescript && places.iter().any(|p| matches!(p.layout, Layout::Paths(_))) {
 		root["ReplicatedStorage"] = json!({"rbxts_include": {
 			"$path": "include",
 			"node_modules": { "$className": "Folder", "@rbxts": { "$path": "node_modules/@rbxts" } }

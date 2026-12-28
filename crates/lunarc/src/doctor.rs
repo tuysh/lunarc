@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::manifest::{self, Config, Layout, Place};
+use crate::manifest::{self, Config, Language, Layout, Place};
 use crate::studio::profile::Profile;
 use crate::studio::transport::find;
 use crate::{Result, inputs};
@@ -50,12 +50,25 @@ struct Report {
 impl Doctor {
 	pub fn run(self) -> Result<u8> {
 		let mut report = Report::default();
-		report.program(
-			"sloptor",
-			env::var("LUNARC_BIN").as_deref().unwrap_or("sloptor"),
-			true,
-			"Ejecuta lunarc setup.",
-		);
+		let mut native = false;
+		if self.project.is_some() || Path::new(manifest::FILE).exists() {
+			let root = self.project.as_deref().unwrap_or_else(|| Path::new("."));
+			if let Err(err) = env::set_current_dir(root) {
+				report.add("project", Status::Error, format!("{}: {err}", root.display()));
+			} else {
+				native = report.project() == Language::Luau;
+			}
+		}
+		if !native {
+			report.program(
+				"sloptor",
+				env::var("LUNARC_BIN").as_deref().unwrap_or("sloptor"),
+				true,
+				"Ejecuta lunarc setup.",
+			);
+			report.program("node", "node", false, "Instala Node.js para usar npm y los benchmarks.");
+			report.program("npm", "npm", false, "Instala npm si vas a usar lunarc new --install.");
+		}
 		report.program(
 			"rojo",
 			env::var("LUNARC_ROJO").as_deref().unwrap_or("rojo"),
@@ -65,19 +78,9 @@ impl Doctor {
 		report.program(
 			"lune",
 			"lune",
-			false,
-			"Ejecuta lunarc setup para poder comparar lugares.",
+			native,
+			"Ejecuta lunarc setup para comprobar Luau y comparar lugares.",
 		);
-		report.program("node", "node", false, "Instala Node.js para usar npm y los benchmarks.");
-		report.program("npm", "npm", false, "Instala npm si vas a usar lunarc new --install.");
-		if self.project.is_some() || Path::new(manifest::FILE).exists() {
-			let root = self.project.as_deref().unwrap_or_else(|| Path::new("."));
-			if let Err(err) = env::set_current_dir(root) {
-				report.add("project", Status::Error, format!("{}: {err}", root.display()));
-			} else {
-				report.project();
-			}
-		}
 		report.print(self.json, self.strict)
 	}
 }
@@ -100,9 +103,11 @@ impl Report {
 		}
 	}
 
-	fn project(&mut self) {
+	fn project(&mut self) -> Language {
+		let mut language = Language::default();
 		match Config::load() {
 			Ok(config) => {
+				language = config.project.language;
 				self.add("project", Status::Ok, config.summary());
 				self.sources(&config);
 				self.places(&config);
@@ -121,7 +126,9 @@ impl Report {
 			}
 			Err(err) => self.add("project", Status::Error, format!("Revisa lunarc.toml. {err}")),
 		}
-		self.packages();
+		if language == Language::Typescript {
+			self.packages();
+		}
 		let result = Profile::load(Path::new(".")).and_then(|profile| {
 			if matches!(profile, Profile::None) {
 				return Ok("Desactivado. Opcional con lunarc mcp setup.".to_owned());
@@ -133,12 +140,16 @@ impl Report {
 			Ok(message) => self.add("mcp", Status::Ok, message),
 			Err(err) => self.add("mcp", Status::Warning, err.to_string()),
 		}
+		language
 	}
 
 	fn sources(&mut self, config: &Config) {
 		// Let TypeScript resolve custom rootDirs, extends and JSONC.
 		let project = &config.project;
-		if project.source.is_none() && (project.tsconfig.is_some() || Path::new("tsconfig.json").is_file()) {
+		if project.language == Language::Typescript
+			&& project.source.is_none()
+			&& (project.tsconfig.is_some() || Path::new("tsconfig.json").is_file())
+		{
 			let path = project
 				.tsconfig
 				.as_deref()
@@ -149,7 +160,7 @@ impl Report {
 				format!("{}. Comprueba los tipos con lunarc check.", path.display()),
 			);
 		} else {
-			let source = project.source.as_deref().unwrap_or_else(|| Path::new("src"));
+			let source = project.source();
 			if source.is_dir() {
 				self.add("source", Status::Ok, source.display().to_string());
 			} else {
@@ -159,6 +170,9 @@ impl Report {
 					format!("Falta {}. Revisa project.source.", source.display()),
 				);
 			}
+		}
+		if project.language == Language::Luau {
+			return;
 		}
 		for file in [".lunarc.tsconfig.json", ".lunarc-compiler.project.json"] {
 			if Path::new(file).exists() {
@@ -184,6 +198,20 @@ impl Report {
 			self.add("rojo.tree", Status::Error, err.to_string());
 		}
 		for place in &config.places {
+			if let Layout::Paths(paths) = &place.layout
+				&& config.project.language == Language::Luau
+			{
+				for (mount, path) in paths {
+					let file = config.project.source().join(path);
+					if !file.exists() {
+						self.add(
+							&format!("rojo.{}.paths", place.alias),
+							Status::Error,
+							format!("Falta {} para {mount}.", file.display()),
+						);
+					}
+				}
+			}
 			if let Layout::File(file) = &place.layout {
 				let id = format!("rojo.{}.project", place.alias);
 				match fs::read(file)

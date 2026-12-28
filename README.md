@@ -1,10 +1,10 @@
 # Lunarc para Linux
 
-Lunarc crea proyectos de Roblox en Linux, compila TypeScript a Luau con este fork de Sloptor y sincroniza uno o varios lugares con Rojo. Puedes conectar el [MCP de Studio](docs/studio.md) con Vinegar, TuxBlox o un equipo remoto por SSH.
+Lunarc crea proyectos de Roblox en Linux y sincroniza uno o varios lugares con Rojo. Puedes trabajar en Luau directamente o compilar TypeScript con este fork de Sloptor. Conecta el [MCP de Studio](docs/studio.md) con Vinegar, TuxBlox o un equipo remoto por SSH.
 
 ## Crear un juego
 
-Con [los requisitos de Linux](docs/lunarc.md#preparar-el-entorno), Node.js y npm instalados, ejecuta lo siguiente desde el repositorio. `--link` crea un enlace en `~/.local/bin`. Añade esa carpeta al `PATH` si hace falta.
+Con [los requisitos de Linux](docs/lunarc.md#preparar-el-entorno), ejecuta lo siguiente desde el repositorio. `--link` crea un enlace en `~/.local/bin`. Añade esa carpeta al `PATH` si hace falta. Instala Node.js y npm si vas a usar TypeScript.
 
 ```bash
 ./lunarc setup --link
@@ -12,7 +12,9 @@ cd ..
 lunarc new
 ```
 
-El asistente te pide el nombre, la carpeta y la plantilla. Puedes crear un juego o separar el lobby y el juego con módulos compartidos. También puedes elegir cómo conectar Studio e instalar las dependencias. Desde la carpeta nueva, ejecuta `lunarc check`, `lunarc build` y `lunarc dev`. Abre el archivo de `dist/` en Studio y conecta el plugin de Rojo al puerto que muestra `lunarc list`.
+El asistente te pide el nombre, la carpeta, la plantilla, el lenguaje y la conexión con Studio. Puedes crear un juego o separar el lobby y el juego con módulos compartidos. Desde la carpeta nueva, ejecuta `lunarc check`, `lunarc build` y `lunarc dev`. Abre el archivo de `dist/` en Studio y conecta el plugin de Rojo al puerto que muestra `lunarc list`.
+
+Para empezar sin conexión tras instalar las herramientas, usa `lunarc new isla --language luau --yes`. Consulta el [flujo de Luau](docs/lunarc.md#programar-en-luau) para comprobar la sintaxis y sincronizar el código al guardar.
 
 ## Usar un proyecto existente
 

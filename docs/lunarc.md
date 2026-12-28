@@ -20,7 +20,9 @@ En Linux x86_64 o aarch64, el instalador descarga los archivos de Rojo 7.8.1 y L
 
 ## Crear un juego
 
-Con Node.js y npm instalados, ejecuta `lunarc new` en la carpeta que guardará tus proyectos. El asistente pide el nombre, sugiere una carpeta y ofrece un juego de un lugar o un lobby y un juego con módulos compartidos. Puedes instalar las dependencias en ese momento o hacerlo después con `npm install --ignore-scripts`. Para repetir el proceso desde un script, especifica las opciones.
+Ejecuta `lunarc new` en la carpeta que guardará tus proyectos. El asistente pide el nombre, sugiere una carpeta y ofrece un juego de un lugar o un lobby y un juego con módulos compartidos. Después podrás elegir entre TypeScript y Luau.
+
+Para TypeScript, instala Node.js y npm. Puedes instalar las dependencias del proyecto en el asistente o hacerlo después con `npm install --ignore-scripts`. Para repetir el proceso desde un script, especifica las opciones.
 
 ```bash
 lunarc new islas --name "Islas del Sur" --template multiplace --install --yes
@@ -34,6 +36,27 @@ lunarc dev
 Abre `dist/lobby.rbxlx` o `dist/game.rbxlx` en Studio. Conecta el plugin de Rojo al puerto indicado por `lunarc list` y pulsa Play. Aparecerá una plataforma y verás el saludo del servidor y el del cliente en Output. Cambia `src/shared/config.ts` y comprueba el resultado en ambos lugares. Para concentrarte en uno, usa `lunarc dev lobby`.
 
 La plantilla predeterminada `game` crea el mapa `main` en `dist/main.rbxlx`. `--port` selecciona el primer puerto y `--profile` ajusta el compilador. El asistente admite `--interactive` con entrada redirigida. Con `--yes` o sin terminal, Lunarc solo instala paquetes si indicas `--install`. Para crear los archivos sin acceso a la red usa `--no-install`. La carpeta de destino debe estar vacía, salvo por un posible `.git`.
+
+## Programar en Luau
+
+Con las herramientas de `lunarc setup` instaladas, puedes crear, revisar y empaquetar un juego de Luau sin acceso a la red ni dependencias de Node.js.
+
+```bash
+lunarc new islas --name "Islas del Sur" --language luau --template multiplace --yes
+cd islas
+lunarc doctor
+lunarc check
+lunarc build
+lunarc dev lobby
+```
+
+Abre `dist/lobby.rbxlx` en Studio y conecta Rojo. Al modificar `src/shared/config.luau`, ambos lugares usan el mismo módulo. Con `language = "luau"`, las rutas de cada tabla `paths` parten de `project.source`, que vale `src` por defecto. Rojo lee los archivos directamente. Omite `project.tsconfig`, `project.output` y la tabla `[compiler]`.
+
+- `check` y `compile` usan el compilador de Lune para revisar la sintaxis de `.lua` y `.luau` sin ejecutarlos. Se omiten declaraciones `.d.luau`, enlaces simbólicos y carpetas de herramientas. Para comprobar tipos de Roblox, usa el editor o Studio.
+- `check --watch` y `watch` revisan cambios al guardar. Con `--json` emiten eventos `buildStart`, `buildEnd` y `watching`, uno por línea. Un diagnóstico incluye archivo, línea y mensaje. La columna se indica como 1 porque Lune solo informa de la línea.
+- `build` comprueba la sintaxis antes de empaquetar. `dev` mantiene Rojo y el diagnóstico en vivo. Rojo sincroniza incluso los cambios con errores durante la sesión. `serve` abre solo Rojo.
+- Para importar Luau existente, usa `lunarc init --language luau`. Se conservan todos los proyectos de Rojo de la raíz, incluido `default.project.json`. Si tienes un proyecto de Rojo sin carpeta `src`, la comprobación parte de `.`. Ajusta `project.source` para limitar su alcance.
+- Sin proyectos de Rojo, `init` reconoce `src/server`, `src/client` y `src/shared`. Si faltan los tres, monta `src` en `ServerStorage.Source`. Revisa las rutas antes de sincronizar para mantener privado el código del servidor.
 
 ## Conectar Studio
 
@@ -54,7 +77,7 @@ Un puerto ocupado produce un aviso en `doctor`, algo esperable si ya tienes `dev
 
 ## Importar un juego
 
-El proyecto del juego debe tener instaladas sus dependencias. Conserva `roblox-ts@3.0.0` y sus comandos habituales. Usa una **copia de trabajo** para el desarrollo con Lunarc. Tanto Lunarc como rbxtsc escriben en las rutas de salida de ese proyecto. Evita ejecutar dos compiladores sobre la misma carpeta.
+Para importar TypeScript, instala primero las dependencias. Conserva `roblox-ts@3.0.0` y sus comandos habituales. Usa una **copia de trabajo** para el desarrollo con Lunarc. Tanto Lunarc como rbxtsc escriben en las rutas de salida de ese proyecto. Evita ejecutar dos compiladores sobre la misma carpeta.
 
 ## Un archivo para todos los mapas
 
@@ -128,7 +151,7 @@ port = 34873
 "StarterPlayer.StarterPlayerScripts.Isla" = "isla/client"
 ```
 
-La izquierda es la ruta dentro de Studio. La derecha se resuelve desde `project.output`, que por defecto es `out`. Por ejemplo, los módulos de `src/isla/server` se compilan en `out/isla/server` y se montan en `ServerScriptService.Isla`. Lunarc incorpora `include` y los paquetes de `node_modules/@rbxts` al árbol de Rojo. Si necesitas propiedades de servicios o recursos adicionales, apunta al `.project.json` correspondiente.
+La izquierda es la ruta dentro de Studio. En TypeScript la derecha se resuelve desde `project.output`, que por defecto es `out`. Por ejemplo, los módulos de `src/isla/server` se compilan en `out/isla/server` y se montan en `ServerScriptService.Isla`. Lunarc incorpora `include` y los paquetes de `node_modules/@rbxts` al árbol de Rojo de TypeScript. Si necesitas propiedades de servicios o recursos adicionales, apunta al `.project.json` correspondiente.
 
 ### Valores por defecto y compatibilidad
 

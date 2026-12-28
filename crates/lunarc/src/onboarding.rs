@@ -18,7 +18,7 @@ struct Cli {
 enum Action {
 	/// Crea un proyecto nuevo de Roblox.
 	New(scaffold::New),
-	/// Importa el TypeScript y los proyectos de Rojo de una carpeta existente.
+	/// Importa el código y los proyectos de Rojo de una carpeta existente.
 	Init(Import),
 	/// Configura la conexión con Roblox Studio.
 	Mcp(studio::Mcp),
@@ -36,6 +36,9 @@ struct Import {
 	/// Nombre visible en Studio.
 	#[usage(long, short = 'n', value_name = "NOMBRE")]
 	name: Option<String>,
+	/// Lenguaje de las fuentes. Por defecto se usa TypeScript.
+	#[usage(long, value_enum)]
+	language: Option<manifest::Language>,
 	#[usage(flatten)]
 	studio: studio::Options,
 	#[usage(flatten)]
@@ -49,8 +52,9 @@ impl Import {
 			return Err("Ya hay un lunarc.toml en esta carpeta. Consulta lunarc list.".into());
 		}
 		let name = scaffold::project_name(self.name, Some(manifest::folder_name()?), self.interaction.enabled())?;
+		let language = scaffold::language(self.language, self.interaction.enabled())?;
 		let studio = self.studio.choose(self.interaction.enabled(), false)?;
-		manifest::init(&name)?;
+		manifest::init(&name, language)?;
 		studio.apply(&env::current_dir()?)?;
 		writeln!(
 			io::stdout(),
