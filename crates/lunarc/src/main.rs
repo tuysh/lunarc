@@ -2,6 +2,7 @@
 
 mod analyze;
 mod cli;
+mod contract;
 mod doctor;
 mod editor;
 mod import;
@@ -71,6 +72,7 @@ fn execute() -> Result<u8> {
 				| "doctor"
 				| "test"
 				| "verify"
+				| "contract"
 				| "sourcemap"
 				| "analyze"
 				| "why"

@@ -1,0 +1,16 @@
+
+# Comprueba la estructura del lugar antes de Play con lunarc verify.
+[[contract.require]]
+path = ["ServerScriptService", "Main", "main"]
+class = "Script"
+enabled = true
+private = true
+
+[[contract.require]]
+path = ["StarterPlayer", "StarterPlayerScripts", "Main", "main"]
+class = "LocalScript"
+enabled = true
+
+[[contract.require]]
+path = ["ReplicatedStorage", "Shared", "config"]
+class = "ModuleScript"

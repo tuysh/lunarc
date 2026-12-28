@@ -12,10 +12,11 @@ Desde `v0.5.0` puedes crear una [primera misión](lunarc.md#tu-primera-misión) 
 
 También puedes [ir de una traza a la línea original](lunarc.md#ir-de-output-a-la-línea-original), con pruebas para nombres ambiguos y mapas de fuentes desactualizados.
 
+Las [reglas para lugares empaquetados](lunarc.md#reglas-para-el-lugar-empaquetado) permiten comprobar clases, rutas, scripts privados y límites de bytes. Las pruebas mueven y duplican un módulo fuera del servidor y validan archivos guardados con nombres de instancia repetidos. La [reparación del cliente MCP](studio.md#si-cambias-el-proyecto-o-lunarc-de-carpeta) cubre los cambios de ruta sin reutilizar conexiones SSH.
+
 ## Entender un juego sin abrir Studio
 
-- **Contratos de publicación.** Declarar qué módulos y eventos deben estar en cada contenedor. Mover un módulo privado a `ReplicatedStorage` en un lugar de prueba y comprobar que la revisión falla antes de publicar. Las instancias creadas durante la partida requieren pruebas en Studio.
-- **Presupuesto por lugar.** Detectar dependencias duplicadas entre mapas y atribuir un aumento de bytes al módulo correcto. Medir el rendimiento y la memoria en Play por separado.
+- **Atribución de tamaño.** Detectar dependencias duplicadas entre mapas y atribuir un aumento de bytes al módulo correcto. Medir el rendimiento y la memoria en Play por separado.
 - **Volver a jugar una partida a partir de datos.** Combinar [las semillas de las pruebas](lunarc.md#reproducir-una-secuencia-de-prueba) con un reloj virtual y eventos grabados. Introducir una recompensa duplicada y verificar que la misma secuencia reproduce el fallo en Lune.
 - **Ensayo de redes inestables.** Inyectar retrasos, duplicados y desconexiones en una interfaz de transporte de prueba. Confirmar que una compra simulada se registra una sola vez. Contrastar después los resultados con el comportamiento de Roblox.
 

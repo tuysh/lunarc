@@ -8,3 +8,7 @@
 5. Prueba una distancia de 12 y ejecuta las pruebas de nuevo. `tests/route.test.luau` detectará que saliste del intervalo de 1 a 8 studs elegido para este ejercicio. Vuelve a 4 para dejar las pruebas en verde.
 
 El servidor crea las islas y comprueba los contactos en orden. El cliente solo muestra el progreso de su jugador. Las pruebas verifican las reglas y las distancias. Comprueba en Play qué saltos son cómodos con tu avatar y tu dispositivo.
+
+## Un error que puedes detectar antes de Play
+
+Ejecuta `lunarc verify`. Las tres reglas de `lunarc.toml` revisan el script del servidor, el del jugador y el módulo compartido en el lugar empaquetado. Para ver el aviso de una ruta equivocada, cambia solo `"config"` por `"configX"` en la última regla y repite la verificación. Devuelve el nombre a `"config"` y comprueba que pasa. Para revisar una copia de Studio, ejecuta `lunarc contract --input copia.rbxlx`.

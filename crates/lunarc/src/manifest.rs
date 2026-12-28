@@ -52,6 +52,7 @@ struct Manifest {
 	project: Project,
 	compiler: Option<Compiler>,
 	rojo: toml::Table,
+	contract: crate::contract::Rules,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, usage_rs::ValueEnum)]
@@ -165,6 +166,7 @@ pub struct Config {
 	pub compiler: Compiler,
 	pub parallel: bool,
 	pub places: Vec<Place>,
+	pub contract: crate::contract::Rules,
 }
 
 pub fn folder_name() -> Result<String> {
@@ -298,7 +300,9 @@ impl Config {
 			.remove("parallel")
 			.map_or(Ok(false), |v| v.as_bool().ok_or("rojo.parallel debe ser true o false"))?;
 		let places = parse_places(raw.rojo)?;
+		raw.contract.validate(&places)?;
 		Ok(Self {
+			contract: raw.contract,
 			project: raw.project,
 			compiler,
 			parallel,

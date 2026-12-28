@@ -57,11 +57,7 @@ local function args()
 	return options
 end
 
-local containers = {
-	ServerScriptService = "server", ServerStorage = "server",
-	ReplicatedStorage = "shared", ReplicatedFirst = "shared", StarterPlayer = "shared",
-	StarterGui = "shared", StarterPack = "shared", Workspace = "shared",
-}
+local containers = require("./containers")
 
 local function read(file, shared)
 	local entries = {}

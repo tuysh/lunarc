@@ -237,6 +237,53 @@ En JSON, `ok`, `code` y `durationMs` resumen la ejecución. En `steps` cada entr
 
 La configuración nueva de VS Code incluye **Lunarc · Verificar juego**. En los proyectos nuevos de TypeScript también puedes usar `npm run verify`.
 
+### Reglas para el lugar empaquetado
+
+Puedes declarar en `lunarc.toml` qué debe existir en el archivo que recibirá Studio. `lunarc verify` aplica las reglas después de inspeccionar el lugar temporal. Para probarlo en la plantilla `tutorial`, cambia `"config"` por `"configX"` en la última regla, comprueba el aviso de instancia ausente y recupera el nombre original.
+
+Este ejemplo se puede añadir al final del manifiesto de la plantilla `multiplace`.
+
+```toml
+[[contract.require]]
+path = ["ReplicatedStorage", "Shared", "config"]
+class = "ModuleScript"
+
+[[contract.require]]
+place = "game"
+path = ["ServerScriptService", "Game", "main"]
+class = "Script"
+private = true
+enabled = true
+
+[[contract.forbid]]
+place = "lobby"
+path = ["ServerScriptService", "Game"]
+
+[[contract.budget]]
+place = "lobby"
+max_bytes = 500000
+max_shared_bytes = 250000
+```
+
+Cada regla se aplica a todos los mapas salvo que declares `place`. Un alias desconocido produce un error al leer el manifiesto. Las rutas contienen los nombres exactos desde el servicio, sin el prefijo `game`. Por ejemplo, `["ReplicatedStorage", "Chat.v2", "Enviar"]` identifica tres instancias, incluso si el nombre del segundo elemento contiene un punto.
+
+- `require` pide una ruta única. Puedes comprobar cualquier clase con `class`, por ejemplo `"RemoteEvent"`. Con `enabled` compruebas si un `Script` o `LocalScript` está activado.
+- `private = true` exige un script en `ServerScriptService` o `ServerStorage`. Falla también si el mismo lugar contiene una copia exacta de su código no vacío fuera de esos servicios, aunque se llame de otra forma. Esta comprobación no detecta código modificado ni copias en otros mapas. Mantén las credenciales fuera de los scripts.
+- `forbid` comprueba que la ruta no exista en ninguna rama, incluso con hermanos del mismo nombre.
+- `budget` admite uno o ambos límites en bytes de código. `max_bytes` incluye las dependencias y `max_shared_bytes` usa los mismos contenedores que [`inspect --shared`](#revisar-los-lugares-antes-de-abrir-studio). Comprueba tiempos y memoria por separado en Play.
+
+Para revisar una copia guardada desde Studio, usa el archivo directamente. `contract` solo lee el manifiesto y el lugar. No ejecuta los scripts ni las pruebas y conserva la copia. Si hay varios mapas, indica cuál corresponde al archivo. La ruta de `--input` se interpreta desde tu terminal.
+
+```bash
+lunarc verify
+lunarc contract --place game --input "copia de Studio.rbxlx"
+lunarc contract --place lobby --input dist/lobby.rbxlx --json
+```
+
+En JSON, `summary` agrupa las cantidades y `issues` indica la sección, el número de regla desde 1 y el motivo. Si hay demasiados detalles, `summary.truncated` vale `true` y `summary.violations` conserva el total. En `verify --json` busca los pasos `contract` de cada mapa con reglas. Un incumplimiento devuelve código 1. Si faltan reglas para el mapa elegido en `lunarc contract`, el comando avisa y devuelve código 2.
+
+Estas reglas describen las instancias guardadas. Para las que se crean al iniciar la partida, usa Play en Studio.
+
 ## Conectar Studio
 
 Tanto `new` como `init` ofrecen usar el servidor MCP integrado de Roblox Studio con Vinegar, TuxBlox o un equipo remoto por SSH. Puedes omitir la conexión y configurarla luego con `lunarc mcp setup`. La [guía de Studio](studio.md) explica cómo preparar cada entorno, conectar Codex, Claude Code, Cursor o VS Code y reenviar los puertos de Rojo.

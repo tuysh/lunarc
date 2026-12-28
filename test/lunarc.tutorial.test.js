@@ -38,6 +38,10 @@ for (const language of ["luau", "typescript"]) {
 		const packed = JSON.parse(ok(["inspect", "dist/main.rbxlx", "--json"], { cwd }));
 		assert(packed.scripts.some((s) => s.className === "LocalScript"));
 		assert(packed.scripts.some((s) => s.className === "Script"));
+		const contract = JSON.parse(ok(["contract", "--input", "dist/main.rbxlx", "--json"], { cwd }));
+		assert.equal(contract.summary.rules, 3);
+		assert.equal(contract.summary.sourceBytes, packed.summary.sourceBytes);
+		assert.deepEqual(contract.issues, []);
 		const lune = path.resolve(import.meta.dirname, "../target/lunarc/bin/lune");
 		const fixture = path.join(import.meta.dirname, "lunarc.tutorial.luau");
 		const simulation = spawnSync(lune, ["run", fixture], { cwd, encoding: "utf8", timeout: 10000 });

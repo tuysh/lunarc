@@ -37,8 +37,10 @@ enum Action {
 	Doctor(crate::doctor::Doctor),
 	/// Ejecuta las pruebas locales de tests/ con Lune. Usa solo proyectos de confianza.
 	Test(crate::runner::Tests),
-	/// Verifica tipos, pruebas y lugares temporales. Usa solo proyectos de confianza.
+	/// Verifica tipos, pruebas, lugares temporales y contratos. Usa solo proyectos de confianza.
 	Verify(crate::verify::Verify),
+	/// Comprueba las reglas de [contract] sobre un lugar guardado sin ejecutar sus scripts.
+	Contract(crate::contract::Check),
 	/// Genera el árbol de instancias de Rojo para Luau Language Server.
 	Sourcemap(crate::sourcemap::Sourcemap),
 	/// Comprueba tipos y avisos de Luau con las definiciones de Roblox por mapa.
@@ -80,6 +82,7 @@ pub fn execute() -> Result<u8> {
 		Action::Doctor(doctor) => doctor.run(),
 		Action::Test(tests) => tests.run(),
 		Action::Verify(verify) => verify.run(),
+		Action::Contract(check) => check.run(),
 		Action::Sourcemap(map) => map.run(),
 		Action::Analyze(analysis) => analysis.run(),
 		Action::Why(why) => why.run(),

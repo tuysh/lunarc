@@ -39,6 +39,8 @@ struct Step {
 	target: String,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	summary: Option<serde_json::Value>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	issues: Option<serde_json::Value>,
 	#[serde(flatten)]
 	result: Outcome,
 }
@@ -52,9 +54,11 @@ impl Report {
 	fn record(&mut self, kind: &'static str, target: &str, mut result: Outcome) -> Result<u8> {
 		let code = result.code;
 		if self.json {
-			let summary = if kind == "inspect" && code <= 1 {
+			let mut issues = None;
+			let summary = if matches!(kind, "inspect" | "contract") && code <= 1 {
 				let data: serde_json::Value = serde_json::from_str(&result.output)
-					.map_err(|e| format!("Informe de inspect para {target} inválido. {e}"))?;
+					.map_err(|e| format!("Informe de {kind} para {target} inválido. {e}"))?;
+				issues = data.get("issues").cloned();
 				result.output.clear();
 				Some(data["summary"].clone())
 			} else {
@@ -64,6 +68,7 @@ impl Report {
 				kind,
 				target: target.into(),
 				summary,
+				issues,
 				result,
 			});
 		} else {
@@ -152,6 +157,13 @@ impl Report {
 			if code != 0 {
 				return Ok(code);
 			}
+			if config.contract.applies(&place.alias) {
+				let (command, _rules) = config.contract.command(&place.alias, &output, self.json)?;
+				let code = self.command("contract", &place.alias, command, None)?;
+				if code != 0 {
+					return Ok(code);
+				}
+			}
 			std::fs::remove_file(output)?;
 		}
 		Ok(0)
@@ -169,11 +181,7 @@ impl Verify {
 		if config.places.is_empty() {
 			return Err("Define al menos un mapa de Rojo para verificar el juego.".into());
 		}
-		let inspector = env::var_os("LUNARC_LAUNCHER")
-			.map(PathBuf::from)
-			.map(|p| p.with_file_name("scripts").join("lunarc/inspect.luau"))
-			.filter(|p| p.is_file())
-			.ok_or("Usa el lanzador lunarc del repositorio para encontrar inspect.luau.")?;
+		let inspector = crate::contract::script("inspect.luau")?;
 		let files = if self.skip_tests {
 			Vec::new()
 		} else {

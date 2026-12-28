@@ -36,3 +36,12 @@ port = 34873
 # project = "taller.project.json"
 # output = "mapas/Taller.rbxlx"
 # port = 34874
+
+# Reglas opcionales para lunarc verify y lunarc contract.
+# [[contract.require]]
+# path = ["ReplicatedStorage", "Shared"]
+# class = "Folder"
+#
+# [[contract.budget]]
+# place = "puerto"
+# max_shared_bytes = 250000

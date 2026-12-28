@@ -156,13 +156,16 @@ impl New {
 			&& (self.install
 				|| (interactive && !self.no_install && prompt::confirm("¿Instalar las dependencias con npm?", true)?));
 
-		let manifest = manifest(
+		let mut manifest = manifest(
 			&name,
 			language,
 			self.profile.as_deref().unwrap_or("balanced"),
 			places,
 			port,
 		)?;
+		if tutorial {
+			manifest.push_str(include_str!("../templates/tutorial/contract.toml.template"));
+		}
 
 		fs::create_dir_all(&folder)?;
 		write(&folder, FILE, &manifest)?;
