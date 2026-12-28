@@ -14,6 +14,7 @@ Uso desde Linux
   lunarc doctor [PROYECTO] [--live] [--json]  Diagnostica el equipo y comprueba Rojo en vivo
   lunarc new [CARPETA] [--name NOMBRE]    Crea un juego con --language typescript o luau
   lunarc init [PROYECTO] [--name NOMBRE]  Importa mapas existentes en lunarc.toml
+  lunarc editor vscode [PROYECTO] [--print] Prepara tareas y ajustes para VS Code
   lunarc mcp setup [PROYECTO]             Configura Vinegar, TuxBlox o Studio por SSH
   lunarc mcp status|config|run [PROYECTO] Comprueba o inicia la conexión con Studio
   lunarc mcp test [PROYECTO] [--json]     Consulta el servidor sin ejecutar herramientas
@@ -52,7 +53,7 @@ case "${1:-}" in
 		if [[ $# != 3 || ! -f "$2" || ! -f "$3" ]]; then usage >&2; exit 2; fi
 		exec lune run "$root/scripts/lunarc/compare.luau" "$2" "$3"
 		;;
-	new|init|mcp|tunnel|doctor|test|sourcemap|analyze|why|list|check|compile|dev|build|watch|serve|bench) ;;
+	new|init|editor|mcp|tunnel|doctor|test|sourcemap|analyze|why|list|check|compile|dev|build|watch|serve|bench) ;;
 	*) usage >&2; exit 2 ;;
 esac
 command=$1
@@ -75,7 +76,7 @@ manager() {
 }
 
 case "$command" in
-	new|init|mcp|tunnel|doctor|test|sourcemap|analyze|why) manager "$@" ;;
+	new|init|editor|mcp|tunnel|doctor|test|sourcemap|analyze|why) manager "$@" ;;
 esac
 project=${1:-.}
 if [[ "$command" != bench ]]; then

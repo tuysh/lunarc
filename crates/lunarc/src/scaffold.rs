@@ -25,6 +25,9 @@ pub struct New {
 	/// Lenguaje de las fuentes. Luau no necesita Node.js ni npm.
 	#[usage(long, value_enum)]
 	language: Option<Language>,
+	/// Genera tareas y ajustes para el editor elegido.
+	#[usage(long, value_enum)]
+	editor: Option<crate::editor::Kind>,
 	/// Primer puerto de Rojo. Los mapas siguientes usan puertos consecutivos.
 	#[usage(long)]
 	port: Option<u16>,
@@ -166,6 +169,9 @@ impl New {
 		write(&folder, "README.md", &readme(&name, places, port, language))?;
 		writeln!(io::stdout(), "\nCreado {name} en {}", folder.canonicalize()?.display())?;
 		studio.apply(&folder)?;
+		if let Some(editor) = self.editor {
+			editor.configure(&folder, language, places, false)?;
+		}
 		if install {
 			install_dependencies(&folder)?;
 		}

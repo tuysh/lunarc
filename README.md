@@ -26,6 +26,8 @@ Las [pruebas locales con Lune](docs/lunarc.md#probar-módulos-sin-abrir-studio) 
 
 **Instalación ligera.** Si solo necesitas Luau, usa `./lunarc setup --luau-only --link`. Después puedes crear un juego sin conexión con `lunarc new isla --language luau --yes`. Consulta el [flujo de Luau](docs/lunarc.md#programar-en-luau) para comprobar la sintaxis y sincronizar el código al guardar.
 
+**VS Code.** Con `lunarc editor vscode` puedes [preparar el editor](docs/lunarc.md#configurar-vs-code) para iniciar cada lugar, consultar dónde aparece el archivo activo y ejecutar las pruebas desde la paleta de comandos.
+
 ## Usar un proyecto existente
 
 Mantén `rbxtsc` disponible mientras validas tu juego en Studio. Desde el repositorio ejecuta lo siguiente.

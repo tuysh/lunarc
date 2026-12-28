@@ -3,6 +3,7 @@
 mod analyze;
 mod cli;
 mod doctor;
+mod editor;
 mod inputs;
 mod live;
 mod luau;
@@ -50,7 +51,18 @@ fn execute() -> Result<u8> {
 	}
 	if matches!(
 		action.as_str(),
-		"new" | "init" | "mcp" | "tunnel" | "doctor" | "test" | "sourcemap" | "analyze" | "why" | "dev" | "serve"
+		"new"
+			| "init"
+			| "editor"
+			| "mcp"
+			| "tunnel"
+			| "doctor"
+			| "test"
+			| "sourcemap"
+			| "analyze"
+			| "why"
+			| "dev"
+			| "serve"
 	) {
 		return cli::execute();
 	}

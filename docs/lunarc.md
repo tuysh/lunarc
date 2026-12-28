@@ -93,6 +93,23 @@ lunarc sourcemap --place lobby --write --watch # Repite cuando cambia el árbol
 
 Si solo hay un lugar, puedes omitir `--place`. Los archivos se expresan desde la raíz del juego. El editor puede leer `.lunarc/sourcemap.json` directamente. Excluye `.lunarc/` de Git al importar un proyecto. En TypeScript, el mapa describe los archivos Luau generados. Añade `--no-compile` si ya tienes el compilador activo en otra terminal. El modo `--watch` de este comando vigila el árbol de Rojo. Mantén `lunarc dev` o `lunarc watch` para recompilar los cambios de TypeScript.
 
+### Configurar VS Code
+
+Con `lunarc` en el `PATH` del editor, abre la carpeta que contiene `lunarc.toml`. Para incluir la configuración al crear un juego, usa `lunarc new isla --language luau --editor vscode`. En un proyecto existente puedes revisar la propuesta antes de crear los archivos.
+
+```bash
+lunarc editor vscode --print       # Imprime JSON sin escribir archivos
+lunarc editor vscode               # Crea los archivos que falten en .vscode/
+```
+
+En la paleta de VS Code busca **Tareas → Ejecutar tarea** y elige una opción de Lunarc.
+
+- **Desarrollar** empaqueta el lugar elegido, mantiene Rojo y actualiza el mapa del editor. Con **Mapa del editor** puedes generar el mapa una sola vez. Si cambias de lugar, termina la sesión anterior antes de iniciar otra.
+- **Comprobar** y, en Luau, **Analizar tipos de Roblox** envían diagnósticos al panel de problemas. **Localizar archivo activo** muestra sus rutas en Roblox. En TypeScript, primero genera el Luau con una compilación o una sesión de desarrollo.
+- **Empaquetar** y **Pruebas** son las tareas predeterminadas de compilación y pruebas. Revisa los scripts de un proyecto importado antes de ejecutar las pruebas.
+
+Puedes compartir `.vscode/tasks.json`, `.vscode/settings.json` y `.vscode/extensions.json`. Las extensiones recomendadas son [Luau Language Server](https://marketplace.visualstudio.com/items?itemName=JohnnyMorganz.luau-lsp) y [Rojo](https://marketplace.visualstudio.com/items?itemName=evaera.vscode-rojo). Las tareas usan `lunarc` y se inician a petición. Si ya tienes archivos personalizados o añades mapas al TOML, integra manualmente los cambios que muestre `--print`. La opción independiente [`--client vscode`](studio.md) crea el archivo local de conexión MCP, que contiene rutas de tu equipo.
+
 ### Averiguar dónde aparece un archivo
 
 ```bash

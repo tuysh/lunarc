@@ -12,6 +12,7 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 - `lunarc why` muestra qué lugares montan un archivo de Luau o TypeScript. Con `--instance` permite buscar el archivo de una instancia de Studio.
 - `lunarc doctor --live` identifica los servidores locales de Rojo. `lunarc tunnel --host EQUIPO` permite sincronizar con otro equipo sin activar MCP.
 - `lunarc dev --build` genera el lugar inicial y muestra qué archivo abrir en Studio. Con `--sourcemap` actualiza el árbol del editor, con `--auto-port` resuelve conflictos locales y con `--tunnel` mantiene SSH en la misma terminal.
+- Con `lunarc new --editor vscode` o `lunarc editor vscode` puedes generar tareas de VS Code, sugerencias de extensiones y ajustes de Luau LSP. Se conservan tus archivos existentes.
 
 ### Cambiado
 

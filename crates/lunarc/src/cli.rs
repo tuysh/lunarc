@@ -20,6 +20,8 @@ enum Action {
 	New(scaffold::New),
 	/// Importa el código y los proyectos de Rojo de una carpeta existente.
 	Init(Import),
+	/// Prepara tareas y ajustes del editor sin reemplazar archivos existentes.
+	Editor(crate::editor::Editor),
 	/// Configura la conexión con Roblox Studio.
 	Mcp(studio::Mcp),
 	/// Reenvía los puertos de Rojo al equipo de Studio por SSH.
@@ -85,6 +87,7 @@ pub fn execute() -> Result<u8> {
 	match Cli::parse().command {
 		Action::New(new) => new.create(),
 		Action::Init(import) => import.import(),
+		Action::Editor(editor) => editor.run(),
 		Action::Mcp(mcp) => mcp.execute(),
 		Action::Tunnel(tunnel) => tunnel.execute(),
 		Action::Dev(dev) => dev.execute(),
