@@ -20,6 +20,12 @@ pub struct Dev {
 	/// Empaqueta los lugares seleccionados una vez antes de abrir Rojo.
 	#[usage(long)]
 	build: bool,
+	/// Empaqueta un mapa y abre Studio local cuando Rojo esté listo.
+	#[usage(long)]
+	open: bool,
+	/// Aplicación local para --open. Por defecto se usa el proveedor local del perfil MCP.
+	#[usage(long, value_enum, requires = "--open")]
+	launcher: Option<studio::open::Launcher>,
 }
 
 #[derive(Debug, usage_rs::Args)]
@@ -43,18 +49,33 @@ pub struct Session {
 	target: studio::Target,
 }
 
+#[derive(Clone, Copy)]
+enum Mode {
+	Serve,
+	Watch,
+	Build,
+	Open(Option<studio::open::Launcher>),
+}
+
 impl Dev {
 	pub fn execute(self) -> Result<u8> {
-		self.session.launch(true, self.build)
+		let mode = if self.open {
+			Mode::Open(self.launcher)
+		} else if self.build {
+			Mode::Build
+		} else {
+			Mode::Watch
+		};
+		self.session.launch(mode)
 	}
 }
 
 impl Session {
 	pub fn serve(self) -> Result<u8> {
-		self.launch(false, false)
+		self.launch(Mode::Serve)
 	}
 
-	fn launch(self, dev: bool, build: bool) -> Result<u8> {
+	fn launch(self, mode: Mode) -> Result<u8> {
 		if !self.tunnel && self.target.is_explicit() {
 			return Err("Usa --tunnel junto con --host para iniciar SSH.".into());
 		}
@@ -73,6 +94,14 @@ impl Session {
 		if self.sourcemap && places.len() != 1 {
 			return Err("Selecciona un solo mapa para --sourcemap. Consulta lunarc list.".into());
 		}
+		let launch = if let Mode::Open(launcher) = mode {
+			let [place] = places.as_slice() else {
+				return Err("Selecciona un solo mapa para --open. Consulta lunarc list.".into());
+			};
+			Some(studio::open::plan(&root, place, launcher, false)?)
+		} else {
+			None
+		};
 
 		// Reserve all preferred ports first. An ephemeral port must never displace
 		// another map whose preferred port was available.
@@ -99,7 +128,8 @@ impl Session {
 		for (place, &local) in places.iter().zip(&ports) {
 			commands.push(inputs.rojo_task(&config, place, Some(local))?);
 		}
-		if dev {
+		let build = matches!(mode, Mode::Build | Mode::Open(_));
+		if !matches!(mode, Mode::Serve) {
 			let status = prepare(&config, &mut inputs, &mut commands, build)?;
 			if status != 0 {
 				return Ok(status);
@@ -128,7 +158,7 @@ impl Session {
 			}
 			children.start(command)?;
 		}
-		supervise(&config, &places, &ports, &mut children, watch.as_ref(), tunnel)
+		supervise(&config, &places, &ports, &mut children, watch.as_ref(), tunnel, launch)
 	}
 }
 
@@ -167,6 +197,7 @@ fn supervise(
 	children: &mut Processes,
 	watch: Option<&sourcemap::Watch<'_>>,
 	mut tunnel: Option<Command>,
+	mut launch: Option<Command>,
 ) -> Result<u8> {
 	let start = Instant::now();
 	let mut pending: Vec<_> = places.iter().copied().zip(ports.iter().copied()).collect();
@@ -197,9 +228,12 @@ fn supervise(
 					writeln!(io::stderr(), "Abriendo el túnel SSH para Rojo en los mismos puertos…")?;
 					ssh.start(command)?;
 				}
+				if let Some(command) = launch.as_mut() {
+					studio::open::start(command)?;
+				}
 				writeln!(
 					io::stderr(),
-					"Conecta el plugin de Rojo en Studio. Ctrl+C detiene toda la sesión."
+					"Conecta el plugin de Rojo en Studio. Ctrl+C detiene los procesos de desarrollo."
 				)?;
 			}
 		}

@@ -26,6 +26,8 @@ Las [pruebas locales con Lune](docs/lunarc.md#probar-módulos-sin-abrir-studio) 
 
 Si todavía necesitas el [plugin de Rojo](docs/studio.md#preparar-el-plugin-de-rojo), ejecuta `lunarc studio plugin` para localizar la copia verificada incluida en la instalación.
 
+Para [abrir el lugar local](docs/studio.md#abrir-un-lugar-local) desde la terminal, prueba `lunarc dev main --open --launcher vinegar` o `lunarc dev main --open --launcher tuxblox`.
+
 **Instalación ligera.** Si solo necesitas Luau, usa `./lunarc setup --luau-only --link`. Después puedes crear un juego sin conexión con `lunarc new isla --language luau --yes`. Consulta el [flujo de Luau](docs/lunarc.md#programar-en-luau) para comprobar la sintaxis y sincronizar el código al guardar.
 
 **VS Code.** Con `lunarc editor vscode` puedes [preparar el editor](docs/lunarc.md#configurar-vs-code) para iniciar cada lugar, consultar dónde aparece el archivo activo y ejecutar las pruebas desde la paleta de comandos.

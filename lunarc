@@ -17,6 +17,7 @@ Uso desde Linux
   lunarc init [PROYECTO] [--dry-run]      Previsualiza o importa mapas existentes en lunarc.toml
   lunarc editor vscode [PROYECTO] [--print] Prepara tareas y ajustes para VS Code
   lunarc studio plugin [--dir CARPETA]    Localiza el plugin de Rojo. Usa --install para copiarlo
+  lunarc studio open [PROYECTO] [--place MAPA]  Abre un lugar. Admite --launcher y --dry-run
   lunarc mcp setup [PROYECTO]             Configura Vinegar, TuxBlox o Studio por SSH
   lunarc mcp status|config|run [PROYECTO] Comprueba o inicia la conexión con Studio
   lunarc mcp test [PROYECTO] [--json]     Consulta el servidor sin ejecutar herramientas
@@ -24,7 +25,7 @@ Uso desde Linux
   lunarc tunnel [PROYECTO] [--host EQUIPO] Reenvía Rojo al equipo remoto de Studio
   lunarc list [PROYECTO] [--json]         Muestra los mapas, salidas y puertos declarados
   lunarc dev [PROYECTO] [LUGAR [PUERTO]]  Compila al guardar y sincroniza con Rojo
-    --build --sourcemap --auto-port --tunnel [--host EQUIPO]   Consulta lunarc dev --help
+    --build --open --sourcemap --auto-port --tunnel [--host EQUIPO]   Consulta lunarc dev --help
   lunarc build PROYECTO [LUGAR ...]       Compila una vez y empaqueta los lugares indicados
   lunarc compile PROYECTO                 Genera solo Luau
   lunarc check PROYECTO [--watch] [--json]  Comprueba tipos de TypeScript o sintaxis de Luau

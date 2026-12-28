@@ -1,6 +1,7 @@
 //! Configure the built-in Roblox Studio MCP server and connect over stdio.
 
 mod client;
+pub mod open;
 mod paths;
 mod plugin;
 mod probe;
@@ -40,6 +41,8 @@ pub struct Studio {
 
 #[derive(Debug, usage_rs::Subcommands)]
 enum StudioAction {
+	/// Abre un lugar ya empaquetado en una instalación local de Studio.
+	Open(open::Open),
 	/// Localiza el plugin de Rojo e instálalo solo en la carpeta que elijas.
 	Plugin(plugin::Plugin),
 }
@@ -47,6 +50,7 @@ enum StudioAction {
 impl Studio {
 	pub fn execute(self) -> Result<u8> {
 		match self.command {
+			StudioAction::Open(open) => open.run(),
 			StudioAction::Plugin(plugin) => plugin.run(),
 		}
 	}

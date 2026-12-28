@@ -75,11 +75,12 @@ lunarc dev lobby 45001 --tunnel --host estudio
 Ejecuta una de las líneas y detén la sesión con Ctrl+C. Sin alias, `dev` abre todos los lugares.
 
 - `--build` comprueba y empaqueta cada lugar seleccionado antes de arrancar los servidores. Muestra la ruta absoluta del archivo que debes abrir en Studio. El lugar en disco es una instantánea inicial. Para actualizarlo, repite el empaquetado al terminar la sesión.
+- `--open` incluye el empaquetado y [abre un lugar en Studio local](studio.md#abrir-un-lugar-local). Por ejemplo, `lunarc dev lobby --open --launcher tuxblox`.
 - `--sourcemap` actualiza `.lunarc/sourcemap.json` al cambiar el árbol. Selecciona un único lugar para el editor.
 - `--auto-port` elige puertos temporales solo para los que ya estén ocupados en Linux. Usa los puertos que muestra la sesión. `lunarc list` y `doctor --live` siguen consultando el TOML original. Puedes trabajar así en dos copias del juego.
 - `--tunnel` espera a que cada mapa de Rojo responda antes de iniciar SSH. Si se interrumpe el túnel, también se detienen el compilador y los servidores. Consulta la [guía de Studio remoto](studio.md#studio-en-otro-equipo).
 
-`serve` admite las mismas opciones salvo `--build` y utiliza los archivos existentes sin arrancar el compilador.
+`serve` admite las mismas opciones salvo `--build`, `--open` y `--launcher`. Utiliza los archivos existentes sin arrancar el compilador.
 
 ## Tipos de Roblox y mapas del editor
 

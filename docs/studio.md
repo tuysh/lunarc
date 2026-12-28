@@ -18,6 +18,27 @@ lunarc studio plugin --dir "$plugins" --install
 
 La copia se comprueba de nuevo antes de instalarla. Una versión local distinta, varios archivos de Rojo o un enlace en el destino impiden la instalación. Se conserva el archivo existente. Si usas Studio en otro equipo, puedes transferir tú mismo el `Rojo.rbxm` indicado por `lunarc studio plugin` a la carpeta local de plugins de ese equipo.
 
+## Abrir un lugar local
+
+Una vez completada la configuración inicial del lanzador, puedes probar qué archivo se abriría y qué comando se usaría. Ninguno de estos comandos necesita un cliente de IA. Elige la variante de tu instalación.
+
+```bash
+lunarc studio open --place lobby --launcher vinegar --dry-run
+lunarc studio open --place lobby --launcher tuxblox
+lunarc dev lobby --open --sourcemap --launcher vinegar-flatpak
+```
+
+Con `studio open` elige un archivo de salida ya generado. Si solo tienes un lugar, omite `--place`. Con `--dry-run --json` puedes consultar la ruta, su existencia, el puerto configurado y el comando sin abrir nada. `dev --open` genera el lugar inicial y abre Studio una vez que Rojo responde. Al detener `dev` con Ctrl+C, la ventana del lanzador se mantiene independiente. En Studio conecta el plugin a la dirección que indica la terminal. Guarda tus cambios de Studio en una copia antes de volver a empaquetar.
+
+| `--launcher` | Cómo se abre el lugar |
+| --- | --- |
+| `vinegar` | [`vinegar run`](https://github.com/vinegarhq/vinegar/blob/617dc5ffedb8e21cad57f64609bca8fcf4e4cf5e/cmd/vinegar/app.go#L166) con la ruta de Wine en la unidad `Z:` |
+| `vinegar-flatpak` | `org.vinegarhq.Vinegar` con el archivo compartido por el portal |
+| `tuxblox` | [`TuxBloxLauncher --open-file`](https://tuxblox.net/docs/advanced/command-line/launcher) con la ruta de Linux. Puedes elegir la ubicación mediante `TUXBLOX_ROOT` |
+| `tuxblox-flatpak` | `net.tuxblox.TuxBlox` con el archivo compartido por el portal |
+
+Las variantes Flatpak usan [`--file-forwarding`](https://docs.flatpak.org/en/latest/flatpak-command-reference.html#flatpak-run) para compartir el archivo seleccionado con lectura y escritura temporales. Se necesita un portal de documentos funcional. Si el prefijo de Wine usa otra unidad o el portal falla, abre una copia desde Studio. En una instalación local de Vinegar o TuxBlox ya configurada con `lunarc mcp setup`, puedes omitir `--launcher`. Un perfil remoto requiere abrir el lugar en el otro equipo.
+
 ## Elegir la conexión
 
 En una terminal, `lunarc new` e `init` ofrecen las cuatro opciones. Para cambiar la elección entra en la carpeta de tu proyecto y ejecuta `lunarc mcp setup`. Si trabajas desde el fork, también puedes usar `./lunarc mcp setup /ruta/al/proyecto`. Ninguno de estos pasos inicia Studio ni abre una sesión SSH.
