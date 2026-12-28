@@ -162,3 +162,56 @@ test("import and reconfiguration never replace existing MCP client files or foll
 	ok(["mcp", "setup", "old", "--mcp", "vinegar", "--client", "vscode"]);
 	assert.equal(read("old/.vscode/mcp.json"), ok(["mcp", "config", "old", "--format", "vscode"]));
 });
+
+test("mcp test negotiates stdio, responds to ping and reads all tools without invoking any", (t) => {
+	const { ok, write, read } = studio(t);
+	write("home/.tuxblox/studio-mcp", `#!/usr/bin/env node
+const fs = require("node:fs");
+const rl = require("node:readline").createInterface({input:process.stdin});
+function send(message) { console.log(JSON.stringify({jsonrpc:"2.0", ...message})); }
+rl.on("line", line => {
+ const {id, method, params, result} = JSON.parse(line);
+ fs.appendFileSync(process.env.RECORD, (method ?? "response") + "\\n");
+ if (method === "initialize") {
+  if (!params.clientInfo?.version || params.clientInfo.name !== "lunarc") process.exit(7);
+  send({method: "ping", id:10});
+ } else if (id === 10 && result) {
+  send({id:1, result:{protocolVersion:"2024-11-05", capabilities:{tools:{}}, serverInfo:{name:"Studio test",version:"1.0"}}});
+ } else if (method === "tools/list") {
+  send({method:"notifications/tools/list_changed"});
+  send({id, result:params.cursor === "two" ? {tools:[{name:"inspect"}]} : {nextCursor:"two", tools:[{name:"list_roblox_studios"}]}});
+ } else if (method !== "notifications/initialized") process.exit(8);
+});
+`, 0o755);
+	ok(["new", "world", "--mcp", "tuxblox", "--yes"]);
+	const report = JSON.parse(ok(["mcp", "test", "world", "--json", "--timeout", "3"]));
+	assert.equal(report.ok, true);
+	assert.equal(report.result.server, "Studio test");
+	assert.equal(report.result.protocol, "2024-11-05");
+	assert.deepEqual(report.result.tools, ["list_roblox_studios", "inspect"]);
+	assert.deepEqual(read("events").trim().split("\n"), [
+		"initialize", "response", "notifications/initialized", "tools/list", "tools/list",
+	]);
+});
+
+test("mcp test handles interruption, malformed replies and timeouts without leaving its child running", (t) => {
+	const { cli, ok, read, write } = studio(t);
+	ok(["new", "world", "--mcp", "tuxblox", "--yes"]);
+	for (const [behavior, expected] of [
+		["process.exit(5);", /cerró/],
+		["console.log('unexpected output');", /JSON-RPC/],
+		['console.log(JSON.stringify({id:1,jsonrpc:"2.0",error:{code:-1,message:"no studio"}}));', /no studio/],
+		["setInterval(() => {}, 200);", /Sin respuesta/],
+	]) {
+		write("home/.tuxblox/studio-mcp", `#!/usr/bin/env node
+require("node:fs").writeFileSync(process.env.RECORD, String(process.pid));
+${behavior}
+`, 0o755);
+		const result = cli(["mcp", "test", "world", "--timeout", "1", "--json"], { timeout: 5000 });
+		assert.equal(result.status, 1, result.stderr);
+		const report = JSON.parse(result.stdout);
+		assert.equal(report.ok, false);
+		assert.match(report.error, expected);
+		assert.throws(() => process.kill(Number(read("events")), 0), { code: "ESRCH" });
+	}
+});

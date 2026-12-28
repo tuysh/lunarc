@@ -15,6 +15,7 @@ Uso desde Linux
   lunarc init [PROYECTO] [--name NOMBRE]  Importa mapas existentes en lunarc.toml
   lunarc mcp setup [PROYECTO]             Configura Vinegar, TuxBlox o Studio por SSH
   lunarc mcp status|config|run [PROYECTO] Comprueba o inicia la conexión con Studio
+  lunarc mcp test [PROYECTO] [--json]     Consulta el servidor sin ejecutar herramientas
   lunarc tunnel [PROYECTO] [--place MAPA] Reenvía Rojo al equipo remoto de Studio
   lunarc list [PROYECTO] [--json]         Muestra los mapas, salidas y puertos declarados
   lunarc dev PROYECTO [LUGAR [PUERTO]]    Compila al guardar y sincroniza con Rojo

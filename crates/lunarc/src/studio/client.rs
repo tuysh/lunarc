@@ -106,7 +106,7 @@ impl Setup {
 		}
 		writeln!(
 			io::stdout(),
-			"En Studio activa Assistant → Manage MCP Servers → Enable Studio as MCP server. Comprueba el entorno con lunarc mcp status."
+			"En Studio activa Assistant → Manage MCP Servers → Enable Studio as MCP server. Prueba la conexión con lunarc mcp test."
 		)?;
 		Ok(())
 	}

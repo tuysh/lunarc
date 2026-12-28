@@ -1,6 +1,7 @@
 //! Configure the built-in Roblox Studio MCP server and connect over stdio.
 
 mod client;
+mod probe;
 pub mod profile;
 pub mod transport;
 
@@ -29,6 +30,8 @@ enum Action {
 	Setup(Configure),
 	/// Comprueba la configuración y los ejecutables locales sin iniciar Studio.
 	Status(Status),
+	/// Inicia una conexión y enumera herramientas sin ejecutarlas.
+	Test(probe::Test),
 	/// Imprime la entrada de configuración para un cliente MCP.
 	Config(Client),
 	/// Inicia el transporte MCP por entrada y salida estándar.
@@ -91,6 +94,7 @@ impl Mcp {
 				setup.options.choose(setup.interaction.enabled(), true)?.apply(&root)?;
 			}
 			Action::Status(options) => return status(&options.project.root()?, options.json),
+			Action::Test(test) => return test.run(),
 			Action::Config(client) => {
 				let root = client.project.root()?;
 				write!(io::stdout(), "{}", client::config(&root, &client.format)?)?;
@@ -110,7 +114,7 @@ fn status(root: &Path, json: bool) -> Result<u8> {
 			Ok(command) => (
 				true,
 				format!(
-					"Ejecutable disponible: {}. Conexión sin probar.",
+					"Ejecutable disponible: {}. Prueba la conexión con lunarc mcp test.",
 					command.get_program().to_string_lossy()
 				),
 			),

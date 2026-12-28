@@ -24,6 +24,12 @@ lunarc mcp status
 
 **En Studio**, abre un lugar de prueba y ve a Assistant → … → Manage MCP Servers → Enable Studio as MCP server. Usa solo clientes y proyectos de confianza. Un cliente con acceso a Studio puede cambiar objetos y ejecutar código. Revisa los permisos, las ediciones y las propuestas de sincronización de Rojo.
 
+Antes de abrir el cliente, puedes ejecutar `lunarc mcp test` para probar la conexión durante un máximo de 15 segundos. Lunarc inicia el transporte configurado, negocia el protocolo, consulta la lista de herramientas y cierra la sesión. La prueba no ejecuta herramientas ni modifica el lugar. Una respuesta correcta confirma que el servidor ofrece herramientas. Verifica en Studio que la ventana activa sea la adecuada.
+
+```bash
+lunarc mcp test --timeout 30 --json
+```
+
 ## Conectar el cliente
 
 En el asistente puedes crear el archivo del cliente o elegir la configuración manual. `--client` solo crea archivos nuevos. Si el archivo ya existe, copia únicamente la entrada `roblox-studio` que muestra `lunarc mcp config` dentro de la sección correspondiente. Conserva los demás servidores.
