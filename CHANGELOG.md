@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.4.0] - 2026-12-28
+
+Esta versión permite revisar lo que entra y sale de Studio. Para actualizar el entorno y descargar el plugin de Rojo, ejecuta `git pull --ff-only` y `./lunarc setup` en el repositorio. Si solo usas Luau, ejecuta `./lunarc setup --luau-only`. La instalación del plugin en Studio es opcional.
+
 ### Añadido
 
 - `lunarc inspect` revisa los scripts de un lugar sin ejecutarlos ni incluir su código fuente en el informe. Puedes comparar dos archivos con `--diff`, filtrar contenedores compartidos y fijar un límite de bytes.
@@ -66,7 +70,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.3.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.4.0...dev
+[v0.4.0]: https://github.com/tuysh/lunarc/compare/v0.3.0...v0.4.0
 [v0.3.0]: https://github.com/tuysh/lunarc/compare/v0.2.0...v0.3.0
 [v0.2.0]: https://github.com/tuysh/lunarc/compare/v0.1.0...v0.2.0
 [v0.1.0]: https://github.com/tuysh/lunarc/tree/v0.1.0
