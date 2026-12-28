@@ -79,3 +79,48 @@ test("test refuses a linked tests root and explains how to add tests to an impor
 	fs.symlinkSync("../external", file("old/tests"));
 	assert.match(cli(["test", "old"]).stderr, /enlaces/);
 });
+
+test("test replays a failing seed with the same random sequence and stops early on request", (t) => {
+	const { cli, ok, write, file } = sandbox(t);
+	ok(["new", "course", "--template", "tutorial", "--language", "luau", "--yes"]);
+	const cwd = file("course");
+	const body = [
+		'local seed = tonumber(require("@lune/process").env.LUNARC_SEED)',
+		'math.randomseed(seed)',
+		'print(seed, math.random(), math.random())',
+		'assert(seed ~= 922, "duplicate reward")',
+	].join("\n");
+	write("course/tests/reward.test.luau", body);
+	const args = ["test", "--filter", "reward", "--seed", "921", "--repeat", "3"];
+	const plan = JSON.parse(ok([...args, "--list", "--json"], { cwd }));
+	assert.deepEqual(plan, { files: ["tests/reward.test.luau"], repeat: 3, seed: 921 });
+	const execution = cli([...args, "--json"], { cwd });
+	assert.equal(execution.status, 1, execution.stderr);
+	const report = JSON.parse(execution.stdout);
+	assert.equal(report.stoppedEarly, false);
+	assert.equal(report.failed, 1);
+	assert.equal(report.passed, 2);
+	assert.deepEqual(report.tests.map((r) => [r.seed, r.iteration, r.ok]), [[921, 1, true], [922, 2, false], [923, 3, true]]);
+	const replay = cli(["test", "--filter", "reward", "--seed", "922", "--json"], { cwd });
+	assert.equal(replay.status, 1);
+	assert.equal(JSON.parse(replay.stdout).tests[0].result.output, report.tests[1].result.output);
+	const stop = JSON.parse(cli([...args, "--fail-fast", "--json"], { cwd }).stdout);
+	assert(stop.stoppedEarly);
+	assert.equal(stop.tests.length, 2);
+	assert.match(cli([...args, "--fail-fast"], { cwd }).stderr, /lunarc test --seed 922/);
+	const consecutive = JSON.parse(ok(["test", "--repeat", "2", "--filter", "route", "--json"], { cwd }));
+	assert.deepEqual(consecutive.tests.map((r) => r.seed), [1, 2]);
+});
+
+test("test validates repeat counts before compiling and supports the full unsigned seed range", (t) => {
+	const { ok, cli, file } = sandbox(t);
+	ok(["new", "game", "--language", "luau", "--yes"]);
+	const cwd = file("game");
+	for (const seed of ["0", "4294967295"]) {
+		const result = JSON.parse(ok(["test", "--seed", seed, "--json"], { cwd }));
+		assert.equal(result.tests[0].seed, Number(seed));
+	}
+	for (const args of [["--repeat", "0"], ["--seed", "-1"], ["--seed", "4294967295", "--repeat", "2"]]) {
+		assert.notEqual(cli(["test", ...args], { cwd }).status, 0);
+	}
+});

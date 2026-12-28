@@ -15,12 +15,27 @@ use crate::manifest::{Config, Language, ProjectDir};
 use crate::{INTERRUPTED, Inputs, Result, luau, run_for};
 
 #[derive(Debug, usage_rs::Args)]
+struct Trials {
+	/// Expone esta semilla a las pruebas mediante `LUNARC_SEED`.
+	#[usage(long, value_name = "N")]
+	seed: Option<u32>,
+	/// Repite la selección con semillas consecutivas, empezando en --seed o 1.
+	#[usage(long, value_name = "VECES")]
+	repeat: Option<u32>,
+	/// Detiene la ejecución tras el primer fallo.
+	#[usage(long)]
+	fail_fast: bool,
+}
+
+#[derive(Debug, usage_rs::Args)]
 pub struct Tests {
 	#[usage(flatten)]
 	project: ProjectDir,
 	/// Selecciona solo archivos cuya ruta contiene este texto.
 	#[usage(long, short = 'f', value_name = "TEXTO")]
 	filter: Option<String>,
+	#[usage(flatten)]
+	trials: Trials,
 	/// Muestra los archivos seleccionados sin compilar ni ejecutar el proyecto.
 	#[usage(long)]
 	list: bool,
@@ -102,9 +117,14 @@ impl Tests {
 	pub fn run(&self) -> Result<u8> {
 		env::set_current_dir(self.project.root()?)?;
 		let files = files(self.filter.as_deref())?;
+		let count = self.trials.repeat.unwrap_or(1);
+		let first = self.trials.seed.or_else(|| self.trials.repeat.map(|_| 1));
+		if count == 0 || first.is_some_and(|seed| seed.checked_add(count - 1).is_none()) {
+			return Err("Usa --repeat mayor que cero y semillas entre 0 y 4294967295.".into());
+		}
 		if self.list {
 			if self.json {
-				writeln!(io::stdout(), "{}", json!({"files":files}))?;
+				writeln!(io::stdout(), "{}", json!({"files":files, "repeat":count, "seed":first}))?;
 			} else {
 				for file in files {
 					writeln!(io::stdout(), "{}", file.display())?;
@@ -126,44 +146,79 @@ impl Tests {
 				return Ok(result.code);
 			}
 		}
-		self.run_files(&files)
+		self.run_files(&files, count, first)
 	}
 
-	fn run_files(&self, files: &[PathBuf]) -> Result<u8> {
-		let mut passed = 0;
-		let mut tests = Vec::new();
+	fn run_files(&self, files: &[PathBuf], count: u32, first: Option<u32>) -> Result<u8> {
+		let mut passed = 0u64;
+		let mut failed = 0u64;
+		// Spool JSON instead of retaining every trial's output in memory.
+		let mut tests = self.json.then(tempfile::tempfile).transpose()?;
 		let timeout = (self.timeout != 0).then(|| Duration::from_secs(u64::from(self.timeout)));
-		for path in files {
-			let result = execute(command(path), timeout, self.json)?;
-			if INTERRUPTED.load(Ordering::Relaxed) {
-				return Ok(130);
-			}
-			let status = match result.code {
-				0 => {
-					passed += 1;
-					"OK"
+		'trials: for trial in 0..count {
+			let seed = first.map(|n| n + trial);
+			for path in files {
+				let mut task = command(path);
+				if let Some(value) = seed {
+					task.env("LUNARC_SEED", value.to_string());
 				}
-				124 => "TIEMPO AGOTADO",
-				_ => "ERROR",
-			};
-			if self.json {
-				tests.push(json!({"file":path, "ok":result.code == 0, "result":result}));
-			} else {
-				writeln!(
-					io::stdout(),
-					"{status} · {} · {} ms",
-					path.display(),
-					result.duration_ms
-				)?;
+				let result = execute(task, timeout, self.json)?;
+				if INTERRUPTED.load(Ordering::Relaxed) {
+					return Ok(130);
+				}
+				let ok = result.code == 0;
+				if let Some(log) = &mut tests {
+					if passed + failed > 0 {
+						log.write_all(b",")?;
+					}
+					serde_json::to_writer(
+						log,
+						&json!({
+							"file":path, "ok":ok, "result":result, "seed":seed, "iteration":trial+1
+						}),
+					)?;
+				} else {
+					let status = match result.code {
+						0 => "OK",
+						124 => "TIEMPO AGOTADO",
+						_ => "ERROR",
+					};
+					let suffix = seed.map_or_else(String::new, |n| format!(" · semilla {n}"));
+					writeln!(
+						io::stdout(),
+						"{status} · {} · {} ms{suffix}",
+						path.display(),
+						result.duration_ms
+					)?;
+					if !ok && let Some(n) = seed {
+						writeln!(
+							io::stderr(),
+							"Para reproducir la semilla ejecuta lunarc test --seed {n}"
+						)?;
+					}
+				}
+				if ok {
+					passed += 1;
+				} else {
+					failed += 1;
+					if self.trials.fail_fast {
+						break 'trials;
+					}
+				}
 			}
 		}
-		let failed = files.len() - passed;
-		if self.json {
-			writeln!(
-				io::stdout(),
-				"{}",
-				json!({"ok":failed == 0, "passed":passed, "failed":failed, "tests":tests})
+		if let Some(mut log) = tests {
+			let planned = u64::try_from(files.len())? * u64::from(count);
+			let stopped = passed + failed < planned;
+			let mut out = io::stdout().lock();
+			write!(
+				out,
+				r#"{{"ok":{},"passed":{passed},"failed":{failed},"stoppedEarly":{stopped},"tests":["#,
+				failed == 0
 			)?;
+			log.rewind()?;
+			io::copy(&mut log, &mut out)?;
+			writeln!(out, "]}}")?;
 		} else {
 			writeln!(io::stdout(), "Pruebas · {passed} correctas · {failed} fallidas")?;
 		}

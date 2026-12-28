@@ -12,3 +12,15 @@ assert(config.advance(0, 1) == 1, "El primer salto debe contar")
 assert(config.advance(1, 1) == 1, "Un contacto duplicado no suma puntos")
 assert(config.advance(1, 2) == 2, "La meta debe completar la misión")
 assert(config.advance(2, 0) == 0, "Volver al inicio debe reiniciar la misión")
+
+-- Prueba más secuencias con lunarc test --seed 921 --repeat 20.
+local process = require("@lune/process")
+math.randomseed(tonumber(process.env.LUNARC_SEED) or 1)
+local current = 0
+for _ = 1, 100 do
+	local contact = math.random(0, 2)
+	local nextStage = config.advance(current, contact)
+	assert(nextStage == current or nextStage == 0 or nextStage == current + 1, "Se saltó una etapa")
+	assert(config.advance(nextStage, contact) == nextStage, "Un contacto repetido cambió el resultado")
+	current = nextStage
+end

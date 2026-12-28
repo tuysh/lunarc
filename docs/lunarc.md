@@ -157,6 +157,26 @@ En TypeScript, `test` compila una vez y utiliza el Luau generado. Si ya tienes `
 
 El tiempo límite predeterminado es de 30 segundos por archivo. Usa `--timeout 0` para desactivarlo. En JSON, `passed` y `failed` resumen la ejecución y `tests` detalla la ruta, el resultado, la duración y hasta 64 KiB de salida por archivo. Las pruebas que agotan el tiempo devuelven el código 124 en el informe. Un fallo de compilación impide ejecutar las pruebas.
 
+### Reproducir una secuencia de prueba
+
+Con `--repeat` se ejecuta la selección una vez por semilla, en procesos nuevos. La primera semilla vale 1 si omites `--seed`. Con TypeScript se compila una sola vez para todas las repeticiones.
+
+```bash
+lunarc test --filter route --seed 921 --repeat 20 --fail-fast
+lunarc test --filter route --seed 922
+```
+
+El primer comando prueba las semillas de 921 a 940 y se detiene en el primer fallo. Si, por ejemplo, falla la semilla 922, el segundo comando repite esa secuencia. En JSON cada entrada indica `seed` e `iteration`. El campo `stoppedEarly` indica si quedaron pruebas sin ejecutar.
+
+La prueba debe usar la variable `LUNARC_SEED`. La plantilla `tutorial` incluye un ejemplo que genera contactos con las plataformas. En tus propias pruebas puedes inicializar la secuencia con estas líneas.
+
+```luau
+local process = require("@lune/process")
+math.randomseed(tonumber(process.env.LUNARC_SEED) or 1)
+```
+
+Para repetir un caso también deben coincidir los datos, la versión de Lune y el orden de las llamadas aleatorias. Si interviene el tiempo, pasa a tu módulo un reloj de prueba.
+
 **Ejecuta pruebas solo en proyectos de confianza.** Un script de Lune puede acceder a los archivos y a la red del equipo. `--list` permite revisar la selección sin ejecutar el proyecto. Reserva las verificaciones del personaje, la física y la replicación para Play en Studio.
 
 ## Verificar antes de compartir
