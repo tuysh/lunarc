@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.3.0] - 2026-12-28
+
+Puedes llevar un lugar del editor a Studio con `lunarc dev --build --sourcemap`. Para actualizar, ejecuta `git pull --ff-only` y `./lunarc setup` en el repositorio. Si solo usas Luau, puedes elegir `./lunarc setup --luau-only`.
+
 ### Añadido
 
 - `./lunarc setup --check` comprueba los requisitos antes de compilar. Con `--luau-only` puedes instalar el entorno sin compilar Sloptor y crear juegos de Luau por defecto.
@@ -48,6 +52,7 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.2.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.3.0...dev
+[v0.3.0]: https://github.com/tuysh/lunarc/compare/v0.2.0...v0.3.0
 [v0.2.0]: https://github.com/tuysh/lunarc/compare/v0.1.0...v0.2.0
 [v0.1.0]: https://github.com/tuysh/lunarc/tree/v0.1.0

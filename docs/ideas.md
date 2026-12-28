@@ -2,14 +2,16 @@
 
 Estas propuestas quedan abiertas a pruebas. Para consultar los comandos disponibles, revisa la [guía de uso](lunarc.md) y el [historial de cambios](../CHANGELOG.md).
 
+## Experimentos incorporados
+
+En `v0.3.0` puedes probar la [instalación ligera](lunarc.md#preparar-el-entorno), [trabajar desde una terminal](lunarc.md#trabajar-en-una-sola-terminal) y [averiguar dónde aparece un archivo](lunarc.md#averiguar-dónde-aparece-un-archivo). Las pruebas de desarrollo cubren dos copias del juego con puertos en conflicto, interrupciones de SSH y la limpieza de procesos. El [diagnóstico para compartir](lunarc.md#diagnosticar-un-proyecto) permite omitir información local al pedir ayuda.
+
 ## Del primer comando a Play
 
 | Experimento | Cómo comprobar su utilidad |
 | --- | --- |
 | Una primera misión jugable | Crear un circuito de tres plataformas. Cambiar la separación en un módulo compartido y comprobar con Lune que cada salto siga dentro del límite elegido. Validar el recorrido en Play. |
 | Vista previa de importación | Mostrar el TOML y las carpetas sin montar antes de crear archivos. Comparar el resultado con una importación real y verificar que el ensayo dejó intacto el directorio. |
-| Dos ramas abiertas a la vez | Ofrecer puertos alternativos solo para la sesión si otra copia ya usa los del manifiesto. Arrancar dos juegos a la vez, conectarse a ambos y comprobar que ningún TOML cambió. |
-| Informe de diagnóstico para compartir | Incluir versiones y estados de cada fase. Usar datos de ejemplo para comprobar que el informe excluye usuarios, hosts, rutas personales y credenciales. |
 
 ## Entender un juego sin abrir Studio
 
