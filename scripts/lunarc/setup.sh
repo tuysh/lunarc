@@ -40,7 +40,7 @@ install_tool() {
 	mv -T "$tmp/$name" "$bin/$name"
 }
 
-build=(cargo build --locked -p rotor_cli --profile fastrel --jobs "${CARGO_BUILD_JOBS:-3}")
+build=(cargo build --locked -p rotor_cli -p lunarc --profile fastrel --jobs "${CARGO_BUILD_JOBS:-3}")
 if [[ -n "$box" ]]; then
 	distrobox enter --no-tty -n "$box" -- bash -lc "$(printf '%q ' "${build[@]}")"
 else

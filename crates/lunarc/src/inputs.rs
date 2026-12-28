@@ -1,0 +1,192 @@
+//! Translate the manifest into compiler and Rojo inputs without editing user files.
+
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use serde_json::{Value, json};
+use tempfile::{Builder, NamedTempFile, TempPath};
+
+use crate::Result;
+use crate::manifest::{Config, Layout, Place};
+
+/// The generated files live next to the sources so relative paths, `node_modules` and
+/// project-local settings resolve exactly as for a regular tsconfig or Rojo project.
+#[derive(Default)]
+pub struct Inputs {
+	files: Vec<TempPath>,
+}
+
+impl Inputs {
+	// Compiler cache keys include both config filenames. Keep them stable across
+	// invocations and never replace a user file or another live session's inputs.
+	fn compiler_file(&mut self, name: &str, content: &Value) -> Result<PathBuf> {
+		let mut file = NamedTempFile::new_in(".")?;
+		file.write_all(&serde_json::to_vec_pretty(content)?)?;
+		file.persist_noclobber(name)
+			.map_err(|e| format!("No se pudo crear {name}. Comprueba si hay otra compilación activa. {e}"))?;
+		self.files.push(TempPath::try_from_path(name)?);
+		Ok(name.into())
+	}
+
+	fn tsconfig(&mut self, config: &Config) -> Result<PathBuf> {
+		let project = &config.project;
+		let base = project
+			.tsconfig
+			.as_deref()
+			.unwrap_or_else(|| Path::new("tsconfig.json"));
+		let mut value = if base.is_file() {
+			if project.output.is_none() && project.source.is_none() && config.compiler.incremental.is_none() {
+				return Ok(base.to_owned());
+			}
+			json!({ "extends": format!("./{}", base.display()), "compilerOptions": {} })
+		} else {
+			json!({
+				"compilerOptions": {
+					"noLib": true, "strict": true, "module": "commonjs", "moduleResolution": "Node",
+					"moduleDetection": "force", "target": "ESNext", "resolveJsonModule": true,
+					"allowSyntheticDefaultImports": true, "downlevelIteration": true,
+					"typeRoots": ["node_modules/@rbxts"], "rootDir": "src", "outDir": "out",
+					"incremental": true
+				},
+				"include": ["src"]
+			})
+		};
+		if let Some(source) = &project.source {
+			value["include"] = json!([source]);
+			value["compilerOptions"]["rootDir"] = json!(source);
+		}
+		let opts = &mut value["compilerOptions"];
+		if let Some(output) = &project.output {
+			opts["outDir"] = json!(output);
+		}
+		if let Some(incremental) = config.compiler.incremental {
+			opts["incremental"] = json!(incremental);
+		}
+		if opts["incremental"] == true {
+			opts["tsBuildInfoFile"] = json!(".rotor/lunarc.tsbuildinfo");
+		} else if opts["incremental"] == false {
+			// The base may specify an explicit build info path requiring incremental.
+			opts["tsBuildInfoFile"] = Value::Null;
+		}
+		self.compiler_file(".lunarc.tsconfig.json", &value)
+	}
+
+	pub fn compiler(&mut self, config: &Config, binary: &Path) -> Result<Command> {
+		let mut command = Command::new(binary);
+		command.arg("build").arg(self.tsconfig(config)?);
+		if let Some(workers) = config.compiler.workers() {
+			command
+				.env("RAYON_NUM_THREADS", workers.to_string())
+				.arg("--checkers")
+				.arg(workers.to_string());
+		}
+		if let Some(path) = &config.compiler.rojo {
+			command.arg("--rojo").arg(path);
+		} else if !Path::new("default.project.json").is_file() && !config.places.is_empty() {
+			// Resolve imports against all maps even when only packaging one.
+			let project = if let [
+				Place {
+					layout: Layout::File(path),
+					..
+				},
+			] = config.places.as_slice()
+			{
+				path.clone()
+			} else {
+				let value = tree(config, &config.places)?;
+				self.compiler_file(".lunarc-compiler.project.json", &value)?
+			};
+			command.arg("--rojo").arg(project);
+		}
+		Ok(command)
+	}
+
+	pub fn rojo(&mut self, config: &Config, place: &Place) -> Result<PathBuf> {
+		if let Layout::File(file) = &place.layout {
+			return Ok(file.clone());
+		}
+		let mut value = tree(config, std::slice::from_ref(place))?;
+		value["name"] = json!(format!("{}-{}", config.name(), place.alias));
+		let mut file = Builder::new()
+			.prefix(".lunarc-")
+			.suffix(".project.json")
+			.tempfile_in(".")?;
+		file.write_all(&serde_json::to_vec_pretty(&value)?)?;
+		let name = file.path().to_owned();
+		self.files.push(file.into_temp_path());
+		Ok(name)
+	}
+}
+
+// Only the compiler needs a combined view. Rojo always receives each original
+// project's own properties, assets and services.
+fn merge_paths(node: &mut Value, incoming: &Value, dir: &Path, target: &str) -> Result<()> {
+	let Some(fields) = incoming.as_object() else {
+		return Ok(());
+	};
+	if node.is_null() {
+		*node = json!({});
+	}
+	for (name, value) in fields {
+		match name.as_str() {
+			"$className" if node[name].is_null() => node[name] = value.clone(),
+			"$path" => {
+				let path = value
+					.as_str()
+					.or_else(|| value["optional"].as_str())
+					.ok_or("Se esperaba una ruta de Rojo")?;
+				mount(node, target, &dir.join(path))?;
+			}
+			_ if !name.starts_with('$') => merge_paths(&mut node[name], value, dir, &format!("{target}.{name}"))?,
+			_ => {}
+		}
+	}
+	Ok(())
+}
+
+fn mount(node: &mut Value, target: &str, path: &Path) -> Result<()> {
+	if let Some(old) = node["$path"].as_str()
+		&& std::path::absolute(old)? != std::path::absolute(path)?
+	{
+		return Err(format!("Rutas distintas para {target}. Usa destinos únicos o define compiler.rojo.").into());
+	}
+	node["$path"] = json!(path);
+	Ok(())
+}
+
+fn tree(config: &Config, places: &[Place]) -> Result<Value> {
+	let output = config.project.output.as_deref().unwrap_or_else(|| Path::new("out"));
+	let mut root = json!({ "$className": "DataModel" });
+	if places.iter().any(|p| matches!(p.layout, Layout::Paths(_))) {
+		root["ReplicatedStorage"] = json!({"rbxts_include": {
+			"$path": "include",
+			"node_modules": { "$className": "Folder", "@rbxts": { "$path": "node_modules/@rbxts" } }
+		}});
+	}
+	for place in places {
+		match &place.layout {
+			Layout::File(path) => {
+				let project: Value =
+					serde_json::from_slice(&fs::read(path)?).map_err(|e| format!("{}: {e}", path.display()))?;
+				merge_paths(
+					&mut root,
+					&project["tree"],
+					path.parent().unwrap_or_else(|| Path::new(".")),
+					"tree",
+				)?;
+			}
+			Layout::Paths(paths) => {
+				for (target, folder) in paths {
+					let mut child = &mut root;
+					for part in target.split('.') {
+						child = &mut child[part];
+					}
+					mount(child, target, &output.join(folder))?;
+				}
+			}
+		}
+	}
+	Ok(json!({ "name": config.name(), "tree": root }))
+}

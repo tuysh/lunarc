@@ -1,0 +1,38 @@
+# Copia este archivo como lunarc.toml en la raíz de tu proyecto.
+# Cada mapa incluye el código compartido y sus propios módulos.
+[project]
+name = "archipielago"
+source = "src"
+output = "out"
+
+[compiler]
+incremental = true
+profile = "balanced"
+threads = 4
+
+[rojo]
+parallel = true
+
+[rojo.puerto]
+output = "mapas/Puerto.rbxlx"
+port = 34872
+
+[rojo.puerto.paths]
+"ReplicatedStorage.Shared" = "shared"
+"ServerScriptService.Puerto" = "puerto/server"
+"StarterPlayer.StarterPlayerScripts.Puerto" = "puerto/client"
+
+[rojo.isla]
+output = "mapas/Isla.rbxlx"
+port = 34873
+
+[rojo.isla.paths]
+"ReplicatedStorage.Shared" = "shared"
+"ServerScriptService.Isla" = "isla/server"
+"StarterPlayer.StarterPlayerScripts.Isla" = "isla/client"
+
+# Para usar un proyecto de Rojo que ya existe, declara su archivo en lugar de paths.
+# [rojo.taller]
+# project = "taller.project.json"
+# output = "mapas/Taller.rbxlx"
+# port = 34874

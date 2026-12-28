@@ -9,15 +9,19 @@ usage() {
 	cat <<'EOF'
 Uso desde Linux
   lunarc setup [--distrobox NOMBRE]       Prepara el compilador, Rojo y Lune en target/
-  lunarc dev PROYECTO LUGAR [PUERTO]      Compila al guardar y sincroniza con Rojo
+  lunarc init [PROYECTO]                  Crea lunarc.toml a partir de los mapas existentes
+  lunarc list [PROYECTO]                  Muestra los mapas, salidas y puertos declarados
+  lunarc dev PROYECTO [LUGAR [PUERTO]]    Compila al guardar y sincroniza con Rojo
   lunarc build PROYECTO [LUGAR ...]       Compila una vez y empaqueta los lugares indicados
+  lunarc compile PROYECTO                 Genera solo Luau
   lunarc watch PROYECTO [OPCIONES ...]    Compila al guardar
-  lunarc serve PROYECTO LUGAR [PUERTO]    Sincroniza con Rojo en localhost
+  lunarc serve PROYECTO [LUGAR [PUERTO]]  Sincroniza con Rojo en localhost
   lunarc compare REFERENCIA CANDIDATO     Compara los scripts de dos archivos de lugar
   lunarc bench PROYECTO CASO.json [--runs 10] [--report archivo.json]
 
-PROYECTO es la carpeta que contiene tsconfig.json.
-LUGAR es el nombre base de un archivo .project.json de esa carpeta.
+En la carpeta que contiene lunarc.toml puedes omitir PROYECTO.
+Sin LUGAR, build, dev y serve usan todos los mapas declarados.
+Sin lunarc.toml se conserva el flujo con tsconfig.json y NOMBRE.project.json.
 Usa LUNARC_BIN para elegir otra compilación local del fork.
 EOF
 }
@@ -29,16 +33,40 @@ case "${1:-}" in
 		if [[ $# != 3 || ! -f "$2" || ! -f "$3" ]]; then usage >&2; exit 2; fi
 		exec lune run "$root/scripts/lunarc/compare.luau" "$2" "$3"
 		;;
-	dev|build|watch|serve|bench) ;;
+	init|list|compile|dev|build|watch|serve|bench) ;;
 	*) usage >&2; exit 2 ;;
 esac
-if [[ $# -lt 2 || ! -f "$2/tsconfig.json" ]]; then
+command=$1
+shift
+if [[ $# == 0 && ! -f lunarc.toml && "$command" != init && "$command" != list ]]; then
+	usage >&2
+	exit 2
+fi
+project=${1:-.}
+if [[ "$command" != bench ]]; then
+	if [[ "$command" != init && -f lunarc.toml && ! -f "$project/lunarc.toml" && ! -f "$project/tsconfig.json" ]]; then
+		project=.
+	elif [[ $# -gt 0 ]]; then
+		shift
+	fi
+	if [[ "$command" == init || "$command" == list || -f "$project/lunarc.toml" ]]; then
+		if [[ ! -x "$root/target/fastrel/lunarc" ]]; then
+			echo "Ejecuta ./lunarc setup para instalar el soporte de lunarc.toml." >&2
+			exit 1
+		fi
+		export LUNARC_BIN
+		LUNARC_BIN=$(realpath -m -- "${LUNARC_BIN:-$root/target/fastrel/sloptor}")
+		cd -- "$project"
+		exec "$root/target/fastrel/lunarc" "$command" "$@"
+	fi
+else
+	if [[ $# -gt 0 ]]; then shift; fi
+fi
+if [[ ! -f "$project/tsconfig.json" ]]; then
 	echo "Se necesita una carpeta con tsconfig.json." >&2
 	exit 2
 fi
-command=$1
-project=$2
-shift 2
+if [[ "$command" == compile && $# != 0 ]]; then usage >&2; exit 2; fi
 
 if [[ "$command" != serve ]]; then
 	compiler=${LUNARC_BIN:-"$root/target/fastrel/sloptor"}
