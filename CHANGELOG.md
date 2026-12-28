@@ -9,6 +9,7 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 - `lunarc inspect` revisa los scripts de un lugar sin ejecutarlos ni incluir su código fuente en el informe. Puedes comparar dos archivos con `--diff`, filtrar contenedores compartidos y fijar un límite de bytes.
 - `lunarc init --dry-run` permite revisar el manifiesto y las rutas detectadas antes de crear archivos o guardar preferencias de Studio.
 - El proveedor MCP de TuxBlox detecta las instalaciones de AppImage y Flatpak y respeta `TUXBLOX_ROOT`.
+- `lunarc setup` prepara el plugin oficial de Rojo 7.8.1. Con `lunarc studio plugin` puedes localizarlo e instalarlo en una carpeta elegida sin sobrescribir otras versiones.
 
 ### Cambiado
 

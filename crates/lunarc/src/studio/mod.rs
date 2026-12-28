@@ -2,6 +2,7 @@
 
 mod client;
 mod paths;
+mod plugin;
 mod probe;
 pub mod profile;
 pub mod transport;
@@ -18,6 +19,38 @@ use crate::prompt::Interaction;
 use crate::{Result, selection};
 
 pub use profile::Options;
+
+fn sha256(bytes: &[u8]) -> Result<String> {
+	use std::fmt::Write as _;
+
+	use sha2::{Digest as _, Sha256};
+
+	let mut result = String::with_capacity(64);
+	for byte in Sha256::digest(bytes) {
+		write!(result, "{byte:02x}")?;
+	}
+	Ok(result)
+}
+
+#[derive(Debug, usage_rs::Args)]
+pub struct Studio {
+	#[usage(subcommand)]
+	command: StudioAction,
+}
+
+#[derive(Debug, usage_rs::Subcommands)]
+enum StudioAction {
+	/// Localiza el plugin de Rojo e instálalo solo en la carpeta que elijas.
+	Plugin(plugin::Plugin),
+}
+
+impl Studio {
+	pub fn execute(self) -> Result<u8> {
+		match self.command {
+			StudioAction::Plugin(plugin) => plugin.run(),
+		}
+	}
+}
 
 #[derive(Debug, usage_rs::Args)]
 pub struct Mcp {

@@ -24,6 +24,8 @@ lunarc dev --build
 
 Las [pruebas locales con Lune](docs/lunarc.md#probar-módulos-sin-abrir-studio) comprueban los módulos compartidos. Para jugar, abre el archivo de `dist/` en Studio y conecta el plugin de Rojo al puerto que muestra `dev`. Con Studio en otro equipo puedes iniciar el [túnel SSH](docs/studio.md#studio-en-otro-equipo) en esa misma terminal.
 
+Si todavía necesitas el [plugin de Rojo](docs/studio.md#preparar-el-plugin-de-rojo), ejecuta `lunarc studio plugin` para localizar la copia verificada incluida en la instalación.
+
 **Instalación ligera.** Si solo necesitas Luau, usa `./lunarc setup --luau-only --link`. Después puedes crear un juego sin conexión con `lunarc new isla --language luau --yes`. Consulta el [flujo de Luau](docs/lunarc.md#programar-en-luau) para comprobar la sintaxis y sincronizar el código al guardar.
 
 **VS Code.** Con `lunarc editor vscode` puedes [preparar el editor](docs/lunarc.md#configurar-vs-code) para iniciar cada lugar, consultar dónde aparece el archivo activo y ejecutar las pruebas desde la paleta de comandos.

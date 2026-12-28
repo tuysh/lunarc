@@ -22,6 +22,8 @@ En Linux x86_64 o aarch64, el instalador descarga Rojo 7.8.1, Lune 0.11.2 y [Lua
 
 En una instalación ligera sin Sloptor, `new` propone Luau. Puedes seguir importando proyectos con `init --language luau`. Para añadir TypeScript después, ejecuta `./lunarc setup` sin `--luau-only`. Los proyectos existentes conservan su lenguaje y un modo ligero posterior mantiene cualquier instalación previa de Sloptor. Con `--distrobox`, `--check` revisa los requisitos del equipo anfitrión. Comprueba Rust, Cargo y el enlazador dentro del contenedor.
 
+El instalador también deja el plugin de Rojo en `target/lunarc/Rojo.rbxm`. Sigue la [guía del plugin para Studio](studio.md#preparar-el-plugin-de-rojo) para revisar su destino y realizar la copia.
+
 ## Crear un juego
 
 Ejecuta `lunarc new` en la carpeta que guardará tus proyectos. El asistente pide el nombre, sugiere una carpeta y ofrece un juego de un lugar o un lobby y un juego con módulos compartidos. Después podrás elegir entre TypeScript y Luau.

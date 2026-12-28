@@ -125,6 +125,14 @@ fi
 install_tool rojo-rbx/rojo rojo 7.8.1 "$rojo_sha"
 install_tool lune-org/lune lune 0.11.2 "$lune_sha"
 install_tool JohnnyMorganz/luau-lsp luau-lsp 1.71.0 "$lsp_sha" "1.71.0/luau-lsp-linux-$lsp_arch.zip"
+plugin=target/lunarc/Rojo.rbxm
+plugin_sha=$(<crates/lunarc/src/studio/rojo.sha256)
+if [[ ! -f "$plugin" ]] || ! echo "$plugin_sha  $plugin" | sha256sum --check --status; then
+	curl --fail --location --show-error --silent --retry 2 \
+		https://github.com/rojo-rbx/rojo/releases/download/v7.8.1/Rojo.rbxm -o "$tmp/Rojo.rbxm"
+	echo "$plugin_sha  $tmp/Rojo.rbxm" | sha256sum --check
+	mv -T "$tmp/Rojo.rbxm" "$plugin"
+fi
 defs=target/lunarc/globalTypes.None.d.luau
 defs_sha=cbc2c2694857635f518d4e187e4345d5832c65a9a4bfc9e91c8d67b28e556984
 if [[ ! -f "$defs" ]] || ! echo "$defs_sha  $defs" | sha256sum --check --status; then

@@ -55,6 +55,7 @@ fn execute() -> Result<u8> {
 		"new"
 			| "init"
 			| "editor"
+			| "studio"
 			| "mcp"
 			| "tunnel"
 			| "doctor"

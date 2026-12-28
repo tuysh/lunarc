@@ -1,13 +1,11 @@
 //! Keep machine-specific Studio settings out of the checkout, including untrusted clones.
 
 use std::env;
-use std::fmt::Write as _;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use sha2::{Digest as _, Sha256};
 use tempfile::NamedTempFile;
 
 use crate::Result;
@@ -187,10 +185,7 @@ pub fn xdg(variable: &str, fallback: &str) -> Result<PathBuf> {
 // A canonical path gives symlinked worktrees one profile without exposing the
 // project path or the SSH destination in a filename.
 pub fn location(root: &Path) -> Result<PathBuf> {
-	let mut id = String::with_capacity(64);
-	for byte in Sha256::digest(root.canonicalize()?.as_os_str().as_encoded_bytes()) {
-		write!(id, "{byte:02x}")?;
-	}
+	let id = super::sha256(root.canonicalize()?.as_os_str().as_encoded_bytes())?;
 	Ok(xdg("XDG_CONFIG_HOME", ".config")?
 		.join("lunarc/studio")
 		.join(format!("{id}.toml")))

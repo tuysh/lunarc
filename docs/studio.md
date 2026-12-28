@@ -2,6 +2,22 @@
 
 Rojo sincroniza el código de cada lugar. El servidor [MCP integrado en Studio](https://create.roblox.com/docs/studio/mcp) permite que un cliente de IA inspeccione y modifique el lugar abierto. Puedes usar Rojo sin MCP y decidir más tarde si quieres habilitarlo.
 
+## Preparar el plugin de Rojo
+
+`lunarc setup` descarga el [plugin oficial de Rojo 7.8.1](https://github.com/rojo-rbx/rojo/releases/tag/v7.8.1) al directorio de herramientas de Lunarc y comprueba su SHA-256. Para ver su ruta y las carpetas locales que Lunarc ha detectado, ejecuta `lunarc studio plugin`. Con `--json` puedes consultar las rutas desde otra herramienta.
+
+1. Si ya tienes Rojo en Studio, confirma la versión instalada para evitar duplicados. Lunarc solo detecta archivos locales cuyo nombre comienza por `Rojo`.
+2. En la pestaña **Plugins** de Studio abre la carpeta de plugins. Comprueba la ruta real, sobre todo en prefijos antiguos de Vinegar. Para TuxBlox suele ser `~/.tuxblox/RobloxStudio/Plugins`.
+3. Indica una carpeta existente. La primera orden comprueba el destino y la segunda copia el archivo. Reinicia Studio si estaba abierto.
+
+```bash
+plugins="$HOME/.tuxblox/RobloxStudio/Plugins"
+lunarc studio plugin --dir "$plugins"
+lunarc studio plugin --dir "$plugins" --install
+```
+
+La copia se comprueba de nuevo antes de instalarla. Una versión local distinta, varios archivos de Rojo o un enlace en el destino impiden la instalación. Se conserva el archivo existente. Si usas Studio en otro equipo, puedes transferir tú mismo el `Rojo.rbxm` indicado por `lunarc studio plugin` a la carpeta local de plugins de ese equipo.
+
 ## Elegir la conexión
 
 En una terminal, `lunarc new` e `init` ofrecen las cuatro opciones. Para cambiar la elección entra en la carpeta de tu proyecto y ejecuta `lunarc mcp setup`. Si trabajas desde el fork, también puedes usar `./lunarc mcp setup /ruta/al/proyecto`. Ninguno de estos pasos inicia Studio ni abre una sesión SSH.
