@@ -51,9 +51,12 @@ impl Doctor {
 	pub fn run(self) -> Result<u8> {
 		let mut report = Report::default();
 		let mut native = false;
-		if self.project.is_some() || Path::new(manifest::FILE).exists() {
-			let root = self.project.as_deref().unwrap_or_else(|| Path::new("."));
-			if let Err(err) = env::set_current_dir(root) {
+		let root = match self.project {
+			Some(path) => Some(path),
+			None => manifest::discover()?,
+		};
+		if let Some(root) = root {
+			if let Err(err) = env::set_current_dir(&root) {
 				report.add("project", Status::Error, format!("{}: {err}", root.display()));
 			} else {
 				native = report.project() == Language::Luau;

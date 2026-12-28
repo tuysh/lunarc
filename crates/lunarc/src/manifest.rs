@@ -13,6 +13,40 @@ use crate::Result;
 pub const FILE: &str = "lunarc.toml";
 pub const FIRST_PORT: u16 = 34872;
 
+/// An explicit path wins. Otherwise find the nearest game without crossing a repository boundary.
+pub fn discover() -> Result<Option<PathBuf>> {
+	let current = env::current_dir()?;
+	for dir in current.ancestors() {
+		if dir.join(FILE).is_file() {
+			return Ok(Some(dir.to_owned()));
+		}
+		if dir.join(".git").exists() {
+			break;
+		}
+	}
+	Ok(None)
+}
+
+#[derive(Debug, Default, usage_rs::Args)]
+pub struct ProjectDir {
+	/// Carpeta con lunarc.toml. Se busca desde la carpeta actual si se omite.
+	#[usage(arg, value_name = "PROYECTO")]
+	path: Option<PathBuf>,
+}
+
+impl ProjectDir {
+	pub fn root(&self) -> Result<PathBuf> {
+		if let Some(path) = &self.path {
+			let root = path.canonicalize().map_err(|e| format!("{}: {e}", path.display()))?;
+			if !root.join(FILE).is_file() {
+				return Err(format!("Falta {FILE} en {}. Usa lunarc new o lunarc init.", root.display()).into());
+			}
+			return Ok(root);
+		}
+		discover()?.ok_or_else(|| "Falta lunarc.toml. Indica un proyecto o usa lunarc new o lunarc init.".into())
+	}
+}
+
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Manifest {

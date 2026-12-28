@@ -134,7 +134,7 @@ port = 34873
 | `./lunarc dev "$proyecto" isla` | Arranca el compilador y solo el servidor de la isla. |
 | `./lunarc serve "$proyecto" puerto 35000` | Sirve la salida existente del puerto. Sustituye el puerto de red para esta sesión. |
 
-Desde la carpeta que contiene `lunarc.toml` puedes omitir la ruta del proyecto, por ejemplo `/ruta/al/fork/lunarc build isla`. Detén las sesiones con Ctrl+C. Reinicia el comando si modificas el TOML.
+Puedes omitir la ruta desde cualquier subcarpeta del juego. Por ejemplo, en `src/isla/server` ejecuta `lunarc build isla` o `lunarc mcp status`. Lunarc usa el `lunarc.toml` más próximo y detiene la búsqueda al llegar a un directorio con `.git`. Una carpeta explícita tiene prioridad. `new` e `init` siempre respetan el destino elegido. Detén las sesiones con Ctrl+C y reinicia el comando si modificas el TOML.
 
 ### Definir los mapas directamente en el TOML
 

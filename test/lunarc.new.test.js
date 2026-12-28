@@ -98,3 +98,24 @@ test("generated TypeScript compiles and packages isolated places using the insta
 		}
 	}
 });
+
+test("commands find the closest game from a subfolder, stop at Git boundaries and honor explicit paths", (t) => {
+	const { file, ok, cli, read, write } = sandbox(t);
+	const env = { XDG_CONFIG_HOME: file("settings") };
+	ok(["new", "outer", "--language", "luau", "--mcp", "remote", "--host", "studio", "--yes"], { env });
+	const nested = { cwd: file("outer/src/shared"), env };
+	assert.equal(JSON.parse(ok(["list", "--json"], nested)).name, "outer");
+	assert(JSON.parse(ok(["check", "--json"], nested)).ok);
+	assert.equal(JSON.parse(ok(["mcp", "status", "--json"], nested)).provider, "remote");
+	assert(JSON.parse(ok(["doctor", "--json"], nested)).checks.some((check) => check.id === "project"));
+	ok(["build", "main"], nested);
+	assert.match(read("outer/dist/main.rbxlx"), /Servidor de main/);
+	ok(["new", "outer/inner", "--language", "luau", "--yes"], { env });
+	const inner = { cwd: file("outer/inner/src/server"), env };
+	assert.equal(JSON.parse(ok(["list", "--json"], inner)).name, "inner");
+	assert.equal(JSON.parse(ok(["list", "../../..", "--json"], inner)).name, "outer");
+	write("outer/inner/src/.git", "gitdir: elsewhere");
+	assert.match(cli(["list"], inner).stderr, /Falta lunarc.toml/);
+	assert.match(cli(["mcp", "status"], inner).stderr, /Falta lunarc.toml/);
+	assert(!JSON.parse(ok(["doctor", "--json"], inner)).checks.some((check) => check.id === "project"));
+});

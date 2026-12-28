@@ -7,12 +7,12 @@ pub mod transport;
 
 use std::env;
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use profile::Profile;
 use serde_json::json;
 
-use crate::manifest;
+use crate::manifest::{self, ProjectDir as Project};
 use crate::prompt::Interaction;
 use crate::{Result, selection};
 
@@ -36,26 +36,6 @@ enum Action {
 	Config(Client),
 	/// Inicia el transporte MCP por entrada y salida estándar.
 	Run(Project),
-}
-
-#[derive(Debug, usage_rs::Args)]
-struct Project {
-	/// Carpeta que contiene lunarc.toml.
-	#[usage(arg, value_name = "PROYECTO", default = ".")]
-	path: PathBuf,
-}
-
-impl Project {
-	fn root(&self) -> Result<PathBuf> {
-		let root = self
-			.path
-			.canonicalize()
-			.map_err(|e| format!("{}: {e}", self.path.display()))?;
-		if !root.join(manifest::FILE).is_file() {
-			return Err(format!("Falta lunarc.toml en {}. Usa lunarc new o lunarc init.", root.display()).into());
-		}
-		Ok(root)
-	}
 }
 
 #[derive(Debug, usage_rs::Args)]

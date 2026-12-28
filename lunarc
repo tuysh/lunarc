@@ -28,7 +28,7 @@ Uso desde Linux
   lunarc compare REFERENCIA CANDIDATO     Compara los scripts de dos archivos de lugar
   lunarc bench PROYECTO CASO.json [--runs 10] [--report archivo.json]
 
-En la carpeta que contiene lunarc.toml puedes omitir PROYECTO.
+Dentro de un proyecto de Lunarc puedes omitir PROYECTO, incluso desde src.
 Sin LUGAR, build, dev y serve usan todos los mapas declarados.
 Sin lunarc.toml se conserva el flujo con tsconfig.json y NOMBRE.project.json.
 Usa LUNARC_BIN para elegir otra compilación local del fork.
@@ -68,23 +68,21 @@ manager() {
 case "$command" in
 	new|init|mcp|tunnel|doctor) manager "$@" ;;
 esac
-if [[ $# == 0 && ! -f lunarc.toml && "$command" != list ]]; then
-	usage >&2
-	exit 2
-fi
 project=${1:-.}
 if [[ "$command" != bench ]]; then
-	if [[ -f lunarc.toml && ! -f "$project/lunarc.toml" && ! -f "$project/tsconfig.json" ]]; then
-		project=.
-	elif [[ $# -gt 0 ]]; then
-		shift
-	fi
-	if [[ "$command" == list || -f "$project/lunarc.toml" ]]; then
+	if [[ -f "$project/lunarc.toml" ]]; then
+		if [[ $# -gt 0 ]]; then shift; fi
 		cd -- "$project"
 		manager "$@"
+	elif [[ "$command" == list || $# == 0 || ! -f "$project/tsconfig.json" ]]; then
+		# The manager locates the nearest manifest for commands run from subdirectories.
+		manager "$@"
+	else
+		shift
 	fi
 else
-	if [[ $# -gt 0 ]]; then shift; fi
+	if [[ $# == 0 ]]; then usage >&2; exit 2; fi
+	shift
 fi
 if [[ ! -f "$project/tsconfig.json" ]]; then
 	echo "Se necesita una carpeta con tsconfig.json." >&2

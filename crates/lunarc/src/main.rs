@@ -48,6 +48,7 @@ fn execute() -> Result<u8> {
 	if action == "compile" && !args.is_empty() {
 		return Err(format!("{action} no acepta más argumentos").into());
 	}
+	env::set_current_dir(manifest::ProjectDir::default().root()?)?;
 	let config = Config::load()?;
 	if action == "list" {
 		return list(&config, &args);
