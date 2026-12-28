@@ -1,6 +1,6 @@
 # Lunarc en Linux
 
-Lunarc es el nombre provisional del fork de Sloptor. El compilador en Rust lee el `tsconfig.json` del proyecto y produce Luau. El comando `./lunarc` coordina el compilador y Rojo desde Linux. El ejecutable de Rust conserva el nombre `sloptor` para seguir recibiendo cambios del proyecto original sin renombrar paquetes ni alterar el protocolo de los editores.
+Lunarc es el nombre provisional del fork de Sloptor. El comando `./lunarc` coordina el compilador de TypeScript a Luau y Rojo desde Linux. El archivo `lunarc.toml` reúne las opciones del proyecto y las de cada mapa.
 
 ## Preparar el entorno
 
@@ -13,11 +13,94 @@ Desde la raíz del fork, con Bash, Rust 1.100, un enlazador de C, curl, unzip y 
 
 El segundo comando usa el contenedor indicado solo para Cargo. La carpeta del fork debe estar disponible en el mismo directorio dentro del contenedor. El perfil `fastrel` compila con optimizaciones y sin LTO. El instalador utiliza tres trabajos de Cargo por defecto. Puedes cambiarlo con `CARGO_BUILD_JOBS`.
 
-En Linux x86_64 o aarch64, el instalador descarga los archivos de Rojo 7.8.1 y Lune 0.11.2 desde sus repositorios oficiales, verifica sus sumas SHA-256 y deja las herramientas en `target/lunarc/bin`. La compilación queda en `target/fastrel/sloptor`. Si borras `target/`, repite el comando. Para probar otro binario, usa `LUNARC_BIN=/ruta/al/sloptor`.
+En Linux x86_64 o aarch64, el instalador descarga los archivos de Rojo 7.8.1 y Lune 0.11.2 desde sus repositorios oficiales, verifica sus sumas SHA-256 y deja las herramientas en `target/lunarc/bin`. Cargo genera el gestor de proyectos `target/fastrel/lunarc` y el compilador `target/fastrel/sloptor`. Si borras `target/`, repite el comando. Para probar otro compilador, usa `LUNARC_BIN=/ruta/al/sloptor`.
 
 El proyecto del juego debe tener instaladas sus dependencias. Conserva `roblox-ts@3.0.0` y sus comandos habituales. Usa una **copia de trabajo** para el desarrollo con Lunarc. Tanto Lunarc como rbxtsc escriben en las rutas de salida de ese proyecto. Evita ejecutar dos compiladores sobre la misma carpeta.
 
-## Editar y probar
+## Un archivo para todos los mapas
+
+Desde el fork, indica la carpeta del proyecto. Si ya tienes un `lunarc.toml`, omite el paso de inicialización.
+
+```bash
+proyecto=/ruta/a/tu/copia
+./lunarc init "$proyecto"
+./lunarc list "$proyecto"
+./lunarc build "$proyecto"
+./lunarc dev "$proyecto"
+```
+
+`init` crea `lunarc.toml` sin sobrescribir un archivo existente. Detecta los archivos `*.project.json` de la raíz. Si hay varios, reserva `default.project.json` para resolver las importaciones del compilador. Si la carpeta aún no tiene proyectos de Rojo, crea un mapa inicial con los módulos en `ReplicatedStorage.TS`.
+
+### Reutilizar proyectos de Rojo
+
+Cada tabla `[rojo.nombre]` identifica un mapa. Puedes usar cualquier nombre formado por letras, números, guiones y guiones bajos. La clave `parallel` está reservada.
+
+```toml
+[project]
+name = "archipielago"
+source = "src"
+output = "out"
+
+[compiler]
+incremental = true
+profile = "balanced"
+threads = 4
+
+[rojo]
+parallel = true
+
+[rojo.puerto]
+project = "entrada.project.json"
+output = "mapas/Puerto.rbxlx"
+port = 34872
+
+[rojo.isla]
+project = "aventura.project.json"
+output = "mapas/Isla.rbxlx"
+port = 34873
+```
+
+| Comando | Resultado |
+| --- | --- |
+| `./lunarc list "$proyecto"` | Lista los mapas, las salidas y los puertos. |
+| `./lunarc build "$proyecto"` | Compila TypeScript una vez y empaqueta todos los mapas. |
+| `./lunarc build "$proyecto" isla puerto` | Empaqueta solo la selección. Con `parallel = false` sigue el orden indicado. |
+| `./lunarc compile "$proyecto"` | Genera Luau sin empaquetar lugares. |
+| `./lunarc watch "$proyecto"` | Recompila al guardar, sin abrir servidores. |
+| `./lunarc dev "$proyecto"` | Arranca un compilador en modo watch y un servidor local por mapa. |
+| `./lunarc dev "$proyecto" isla` | Arranca el compilador y solo el servidor de la isla. |
+| `./lunarc serve "$proyecto" puerto 35000` | Sirve la salida existente del puerto. Sustituye el puerto de red para esta sesión. |
+
+Desde la carpeta que contiene `lunarc.toml` puedes omitir la ruta del proyecto, por ejemplo `/ruta/al/fork/lunarc build isla`. Detén las sesiones con Ctrl+C. Reinicia el comando si modificas el TOML.
+
+### Definir los mapas directamente en el TOML
+
+El [ejemplo completo](../lunarc.example.toml) funciona sin archivos `.project.json`. En cada mapa usa `paths` o `project`. Para definir una distribución propia, sustituye la tabla de la isla del ejemplo anterior por esta.
+
+```toml
+[rojo.isla]
+output = "mapas/Isla.rbxlx"
+port = 34873
+
+[rojo.isla.paths]
+"ReplicatedStorage.Shared" = "shared"
+"ServerScriptService.Isla" = "isla/server"
+"StarterPlayer.StarterPlayerScripts.Isla" = "isla/client"
+```
+
+La izquierda es la ruta dentro de Studio. La derecha se resuelve desde `project.output`, que por defecto es `out`. Por ejemplo, los módulos de `src/isla/server` se compilan en `out/isla/server` y se montan en `ServerScriptService.Isla`. Lunarc incorpora `include` y los paquetes de `node_modules/@rbxts` al árbol de Rojo. Si necesitas propiedades de servicios o recursos adicionales, apunta al `.project.json` correspondiente.
+
+### Valores por defecto y compatibilidad
+
+- Las rutas de archivos se interpretan desde el directorio del TOML. Un mapa sin `paths` usa `nombre.project.json` por defecto. La salida predeterminada es `nombre.rbxlx`. También se admite `.rbxl`. Los puertos omitidos se asignan en el orden del archivo a partir de 34872, saltando los ya declarados. No se admiten puertos ni destinos repetidos.
+- `rojo.parallel` se aplica al empaquetado y vale `false` si se omite. Los servidores siempre se ejecutan simultáneamente en `127.0.0.1`. `dev` y `serve` sin nombre abren todos los mapas.
+- Con un `tsconfig.json` existente, omite `source`, `output` e `incremental` para mantener sus valores. Puedes indicar otro archivo con `project.tsconfig`. Si defines `source`, sustituye `rootDir` e `include`. `output` sustituye `outDir`. Para `paths` con una salida distinta de `out`, indica esa salida en el TOML.
+- Sin `tsconfig.json`, Lunarc prepara una configuración estricta para Roblox con `src`, `out` y compilación incremental. El proyecto debe tener sus paquetes instalados, incluidos los tipos de Roblox. Los JSON auxiliares se crean durante la ejecución y se retiran al terminar.
+- `compiler.profile` admite `balanced` (ajustes nativos), `low-memory` (un trabajador) y `performance` (hasta 16 según las CPU disponibles). `threads` tiene prioridad y configura tanto el grupo de análisis como el número de verificadores. Los perfiles mantienen la comprobación de tipos.
+- El compilador combina las rutas de los mapas cuando falta `default.project.json`. Si dos mapas asignan carpetas distintas al mismo destino, especifica un proyecto común con `compiler.rojo = "compilador.project.json"`. Rojo sigue empaquetando la distribución individual de cada mapa.
+- `bench` mantiene su caso de prueba independiente para comparar las mismas entradas con rbxtsc.
+
+## Proyectos sin lunarc.toml
 
 En estos ejemplos, la copia de trabajo tiene `tsconfig.json`, un `default.project.json` que asigna los módulos del compilador y dos archivos de Rojo, `game.project.json` y `lobby.project.json`. Los nombres son parámetros. Cada proyecto puede elegir los suyos.
 
@@ -134,7 +217,7 @@ Se mantiene la [licencia MIT](../LICENSE) de Sloptor y la atribución a sus auto
 ### Comprobaciones del entorno
 
 ```bash
-node --test test/lunarc.test.js
+node --test test/lunarc.test.js test/lunarc.manifest.test.js
 cargo test --locked --profile fastrel -p rotor_cli --bin sloptor
 TSRS_ARENA_POISON=1 cargo test --locked --profile fastrel -p rotor_compile --lib watch_cache
 cargo test --locked --profile fastrel -p rotor_compile --lib -- tests::incremental:: tests::solution_cache::

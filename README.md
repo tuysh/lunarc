@@ -4,10 +4,15 @@ Este fork de Sloptor compila TypeScript a Luau y coordina el desarrollo con Rojo
 
 ```bash
 ./lunarc setup
-./lunarc dev /ruta/a/una/copia-del-proyecto game 34881
+proyecto=/ruta/a/una/copia-del-proyecto
+./lunarc init "$proyecto"
+./lunarc list "$proyecto"
+./lunarc dev "$proyecto"
 ```
 
-El segundo comando usa `game.project.json` de tu proyecto. Consulta la [guía de Lunarc](docs/lunarc.md) para usar Distrobox, generar lugares por separado, conectar Windows por SSH y comparar el rendimiento sin modificar el proyecto de referencia.
+`init` crea `lunarc.toml` una sola vez. Puedes reutilizar los proyectos de Rojo existentes o definir las rutas de todos los mapas en [un solo TOML](lunarc.example.toml). `dev` comparte un compilador entre los servidores de Rojo. `./lunarc build "$proyecto"` genera todos los lugares y `./lunarc build "$proyecto" isla` genera solo el mapa llamado `isla`.
+
+La [guía de Lunarc](docs/lunarc.md) explica cómo usar Distrobox, configurar los mapas, conectar Windows por SSH y comparar el rendimiento.
 
 ## Proyecto original
 
