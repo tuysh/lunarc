@@ -1,6 +1,7 @@
 //! Configure the built-in Roblox Studio MCP server and connect over stdio.
 
 mod client;
+mod paths;
 mod probe;
 pub mod profile;
 pub mod transport;

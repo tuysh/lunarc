@@ -60,7 +60,9 @@ Busca `deployment/StudioMCP.exe` bajo el [directorio de datos de Vinegar](https:
 
 ## TuxBlox
 
-Sigue la [guía de TuxBlox](https://tuxblox.net/docs/using-tuxblox/studio-mcp) para preparar el servidor de Studio. Por defecto Lunarc usa `~/.tuxblox/studio-mcp`. Para instalaciones en otra ruta, usa **Settings → Advanced → Copy MCP Gateway Location** y pega la ruta completa entre comillas.
+Sigue la [guía de TuxBlox](https://tuxblox.net/docs/using-tuxblox/studio-mcp) para preparar el servidor de Studio. Lunarc busca el ejecutable `studio-mcp` en las [ubicaciones de TuxBlox](https://tuxblox.net/docs/advanced/files-and-folders). Comprueba primero `~/.tuxblox`, después la carpeta de datos de la AppImage (`$XDG_DATA_HOME/tuxblox` o `~/.local/share/tuxblox`) y finalmente `~/.var/app/net.tuxblox.TuxBlox/data/tuxblox` para Flatpak. Si defines `TUXBLOX_ROOT` con una ruta absoluta, limita la búsqueda a esa carpeta.
+
+Para indicar una instalación concreta, usa **Settings → Advanced → Copy MCP Gateway Location** y pega la ruta completa entre comillas. La opción `--gateway` tiene prioridad sobre la detección automática.
 
 ```bash
 lunarc mcp setup --mcp tuxblox --gateway "/ruta/a/TuxBlox/studio-mcp" --client vscode --yes

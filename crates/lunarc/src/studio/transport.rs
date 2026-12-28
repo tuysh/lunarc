@@ -5,10 +5,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use super::profile::{Profile, System, Vinegar, home, xdg};
+use super::paths;
+use super::profile::{Profile, System, Vinegar};
 use crate::Result;
-
-const FLATPAK: &str = "org.vinegarhq.Vinegar";
 
 pub fn executable(path: &Path) -> bool {
 	#[cfg(unix)]
@@ -38,9 +37,13 @@ fn program(name: &str) -> Result<Command> {
 }
 
 fn tuxblox(gateway: Option<&Path>) -> Result<Command> {
-	let path = match gateway {
-		Some(path) => path.to_owned(),
-		None => home()?.join(".tuxblox/studio-mcp"),
+	let path = if let Some(path) = gateway {
+		path.to_owned()
+	} else {
+		paths::tuxblox()?.into_iter()
+			.map(|(_, dir)| dir.join("studio-mcp"))
+			.find(|path| executable(path))
+			.ok_or("No se encontró studio-mcp. Copia la ruta en TuxBlox → Settings → Advanced → Copy MCP Gateway Location y usa lunarc mcp setup --mcp tuxblox --gateway RUTA.")?
 	};
 	if !executable(&path) {
 		return Err(format!("No se puede ejecutar {}. Copia la ruta en TuxBlox → Settings → Advanced → Copy MCP Gateway Location y usa lunarc mcp setup --mcp tuxblox --gateway RUTA.", path.display()).into());
@@ -64,9 +67,7 @@ fn studio_mcp(data: &Path) -> Option<PathBuf> {
 }
 
 fn vinegar(installation: Vinegar) -> Result<Command> {
-	let native = xdg("XDG_DATA_HOME", ".local/share")?.join("vinegar");
-	let flatpak = home()?.join(".var/app").join(FLATPAK).join("data/vinegar");
-	for (is_flatpak, dir) in [(false, native), (true, flatpak)] {
+	for (is_flatpak, dir) in paths::vinegar()? {
 		if matches!(
 			(installation, is_flatpak),
 			(Vinegar::Native, true) | (Vinegar::Flatpak, false)
@@ -83,7 +84,7 @@ fn vinegar(installation: Vinegar) -> Result<Command> {
 		};
 		let mut command = Command::new(binary);
 		if is_flatpak {
-			command.args(["run", FLATPAK]);
+			command.args(["run", paths::VINEGAR]);
 		}
 		// Vinegar's exec command loads the configured Wine and prefix, including inside Flatpak.
 		command.arg("exec").arg(exe);

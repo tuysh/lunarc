@@ -13,7 +13,7 @@ function studio(t) {
 	const { file, cli, ok, read, write, dir } = sandbox(t);
 	const env = {
 		HOME: file("home"), XDG_CONFIG_HOME: file("settings"), XDG_DATA_HOME: file("local data"),
-		PATH: file("bin") + ":" + process.env.PATH, RECORD: file("events"),
+		PATH: file("bin") + ":" + process.env.PATH, RECORD: file("events"), TUXBLOX_ROOT: "",
 	};
 	const stub = `#!/usr/bin/env node
 const fs = require("node:fs");
@@ -101,6 +101,26 @@ test("TuxBlox default and explicit gateways preserve stdio, exit code, arguments
 	assert.equal(JSON.parse(ok(["mcp", "status", "Mapa de café", "--json"])).enabled, false);
 	assert.notEqual(cli(entry.args).status, 0);
 	assert.equal(events().length, 2);
+});
+
+test("TuxBlox finds AppImage and Flatpak gateways, honors the configured root and never falls back from --gateway", (t) => {
+	const { fake, file, ok, cli, events } = studio(t);
+	const flat = "home/.var/app/net.tuxblox.TuxBlox/data/tuxblox/studio-mcp";
+	const image = "home/.local/share/tuxblox/studio-mcp";
+	const xdg = "local data/tuxblox/studio-mcp";
+	const custom = "custom/install";
+	ok(["new", "Test", "--yes", "--mcp", "tuxblox"]);
+	for (const location of [flat, image, xdg]) {
+		fake(location);
+		assert.equal(ok(["mcp", "run", "Test"], { input: request }), request);
+	}
+	fake(custom + "/studio-mcp");
+	const env = { TUXBLOX_ROOT: file(custom) };
+	ok(["mcp", "run", "Test"], { env });
+	assert.match(cli(["mcp", "run", "Test"], { env: { TUXBLOX_ROOT: "relative" } }).stderr, /absoluta/);
+	ok(["mcp", "setup", "Test", "--mcp", "tuxblox", "--gateway", file("missing"), "--yes"]);
+	assert.notEqual(cli(["mcp", "run", "Test"], { env }).status, 0);
+	assert.deepEqual(events(), [flat, image, xdg, custom + "/studio-mcp"].map((name) => [file(name)]));
 });
 
 test("SSH uses a fixed remote command, no PTY or secrets, and does not reuse a multiplexed client", (t) => {
