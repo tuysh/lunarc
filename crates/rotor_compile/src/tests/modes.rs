@@ -4,7 +4,7 @@
 #![cfg(unix)]
 
 use std::fs;
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use super::output::{build, enable_incremental_builds};
@@ -15,17 +15,12 @@ fn mode(path: &Path) -> u32 {
 	fs::metadata(path).expect("the path exists").permissions().mode() & 0o777
 }
 
-/// The process umask, read off a probe file created 0666.
+/// A directory requested as 0777 also reveals masked execute bits (e.g. umask 0077).
 fn umask(temp: &Temp) -> u32 {
 	let probe = temp.join(".umask-probe");
-	fs::OpenOptions::new()
-		.write(true)
-		.create_new(true)
-		.mode(0o666)
-		.open(&probe)
-		.expect("the probe file");
-	let umask = 0o666 & !mode(&probe);
-	fs::remove_file(&probe).expect("the probe removes");
+	fs::create_dir(&probe).expect("the probe directory");
+	let umask = 0o777 & !mode(&probe);
+	fs::remove_dir(&probe).expect("the probe removes");
 	umask
 }
 
