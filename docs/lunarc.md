@@ -190,7 +190,11 @@ proyecto=/ruta/a/tu/copia
 ./lunarc dev "$proyecto"
 ```
 
-`init` crea `lunarc.toml` sin sobrescribir un archivo existente. Detecta los archivos `*.project.json` de la raíz. Si hay varios y usas TypeScript, reserva `default.project.json` para resolver las importaciones del compilador. Sin proyectos de Rojo, detecta `src/server`, `src/client` y `src/shared` en ambos lenguajes y monta cada carpeta en su servicio. Si faltan las tres, el destino predeterminado es `ServerStorage.Source` para Luau y `ReplicatedStorage.TS` para TypeScript. Revisa los módulos privados y las rutas de salida antes de conectar Studio.
+`init` crea `lunarc.toml` sin sobrescribir un archivo existente. Detecta los archivos `*.project.json` y `*.project.jsonc` de la raíz. Si dos archivos tienen el mismo nombre de mapa, indica rutas y nombres distintos en el TOML. Si hay varios mapas y usas TypeScript, Lunarc reserva `default.project.json` o `default.project.jsonc` para resolver las importaciones del compilador.
+
+Con ambas extensiones se admiten comentarios y comas finales. En TypeScript, Lunarc crea una copia temporal en JSON estricto para el compilador cuando hace falta. Rojo lee siempre el archivo original. Si modificas el árbol durante una sesión, reinicia `dev` para regenerar la copia.
+
+Sin proyectos de Rojo, `init` detecta `src/server`, `src/client` y `src/shared` en ambos lenguajes y monta cada carpeta en su servicio. Si faltan las tres, el destino predeterminado es `ServerStorage.Source` para Luau y `ReplicatedStorage.TS` para TypeScript. Revisa los módulos privados y las rutas de salida antes de conectar Studio.
 
 ### Reutilizar proyectos de Rojo
 
@@ -254,12 +258,12 @@ La izquierda es la ruta dentro de Studio. En TypeScript la derecha se resuelve d
 
 ### Valores por defecto y compatibilidad
 
-- Las rutas de archivos se interpretan desde el directorio del TOML. Un mapa sin `paths` usa `nombre.project.json` por defecto. La salida predeterminada es `nombre.rbxlx`. También se admite `.rbxl`. Los puertos omitidos se asignan en el orden del archivo a partir de 34872, saltando los ya declarados. No se admiten puertos ni destinos repetidos.
+- Las rutas de archivos se interpretan desde el directorio del TOML. Un mapa sin `paths` ni `project` busca `nombre.project.json` y después `nombre.project.jsonc`. La salida predeterminada es `nombre.rbxlx`. También se admite `.rbxl`. Los puertos omitidos se asignan en el orden del archivo a partir de 34872, saltando los ya declarados. No se admiten puertos ni destinos repetidos.
 - `rojo.parallel` se aplica al empaquetado y vale `false` si se omite. Los servidores siempre se ejecutan simultáneamente en `127.0.0.1`. `dev` y `serve` sin nombre abren todos los mapas.
 - Con un `tsconfig.json` existente, omite `source`, `output` e `incremental` para mantener sus valores. Puedes indicar otro archivo con `project.tsconfig`. Si defines `source`, sustituye `rootDir` e `include`. `output` sustituye `outDir`. Para `paths` con una salida distinta de `out`, indica esa salida en el TOML.
 - Sin `tsconfig.json`, Lunarc prepara una configuración estricta para Roblox con `src`, `out` y compilación incremental. El proyecto debe tener sus paquetes instalados, incluidos los tipos de Roblox. Los JSON auxiliares se crean durante la ejecución y se retiran al terminar.
 - `compiler.profile` admite `balanced` (ajustes nativos), `low-memory` (un trabajador) y `performance` (hasta 16 según las CPU disponibles). `threads` tiene prioridad y configura tanto el grupo de análisis como el número de verificadores. Los perfiles mantienen la comprobación de tipos.
-- El compilador combina las rutas de los mapas cuando falta `default.project.json`. Si dos mapas asignan carpetas distintas al mismo destino, especifica un proyecto común con `compiler.rojo = "compilador.project.json"`. Rojo sigue empaquetando la distribución individual de cada mapa.
+- El compilador combina las rutas de los mapas cuando falta el proyecto `default`. Si dos mapas asignan carpetas distintas al mismo destino, especifica un proyecto común con `compiler.rojo = "compilador.project.json"`. Rojo sigue empaquetando la distribución individual de cada mapa.
 - `bench` mantiene su caso de prueba independiente para comparar las mismas entradas con rbxtsc.
 
 ## Proyectos sin lunarc.toml

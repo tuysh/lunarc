@@ -1,14 +1,27 @@
-//! A bounded, read-only query to the Rojo server on IPv4 loopback.
+//! Rojo project files and bounded, read-only queries on IPv4 loopback.
 
 use std::fs;
 use std::io::{self, Read as _, Write as _};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 
 use crate::Result;
 use crate::manifest::{Config, Layout, Place};
+
+// Rojo 7.8 accepts JSONC in both .project.json and .project.jsonc.
+pub fn read_project(file: &Path) -> Result<serde_json::Value> {
+	let text = fs::read_to_string(file).map_err(|err| format!("{}: {err}", file.display()))?;
+	parse_project(file, &text)
+}
+
+pub fn parse_project(file: &Path, text: &str) -> Result<serde_json::Value> {
+	jsonc_parser::parse_to_serde_value(text, &jsonc_parser::ParseOptions::default())
+		.map_err(|err| format!("{}: {err}", file.display()))?
+		.ok_or_else(|| format!("{} está vacío.", file.display()).into())
+}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -24,13 +37,15 @@ fn project_name(config: &Config, place: &Place) -> Result<String> {
 	match &place.layout {
 		Layout::Paths(_) => Ok(format!("{}-{}", config.name(), place.alias)),
 		Layout::File(file) => {
-			let project: serde_json::Value = serde_json::from_slice(&fs::read(file)?)?;
+			let project = read_project(file)?;
 			if let Some(name) = project["name"].as_str() {
 				return Ok(name.to_owned());
 			}
 			// Rojo uses the containing folder for unnamed default projects.
-			if file.file_name().is_some_and(|name| name == "default.project.json")
-				&& let Some(name) = std::path::absolute(file)?.parent().and_then(std::path::Path::file_name)
+			if file
+				.file_name()
+				.is_some_and(|name| name == "default.project.json" || name == "default.project.jsonc")
+				&& let Some(name) = std::path::absolute(file)?.parent().and_then(Path::file_name)
 			{
 				return Ok(name.to_string_lossy().into_owned());
 			}

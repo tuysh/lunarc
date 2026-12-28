@@ -8,8 +8,8 @@ use std::process::Command;
 use serde_json::{Value, json};
 use tempfile::{Builder, NamedTempFile, TempPath};
 
-use crate::Result;
-use crate::manifest::{Config, Language, Layout, Place};
+use crate::manifest::{Config, Language, Layout, Place, project_file};
+use crate::{Result, rojo};
 
 /// The generated files live next to the sources so relative paths, `node_modules` and
 /// project-local settings resolve exactly as for a regular tsconfig or Rojo project.
@@ -21,11 +21,15 @@ pub struct Inputs {
 impl Inputs {
 	// Compiler cache keys include both config filenames. Keep them stable across
 	// invocations and never replace a user file or another live session's inputs.
-	fn compiler_file(&mut self, name: &str, content: &Value) -> Result<PathBuf> {
+	fn compiler_file(&mut self, name: &Path, content: &Value) -> Result<PathBuf> {
 		let mut file = NamedTempFile::new_in(".")?;
 		file.write_all(&serde_json::to_vec_pretty(content)?)?;
-		file.persist_noclobber(name)
-			.map_err(|e| format!("No se pudo crear {name}. Comprueba si hay otra compilación activa. {e}"))?;
+		file.persist_noclobber(name).map_err(|e| {
+			format!(
+				"No se pudo crear {}. Comprueba si hay otra compilación activa. {e}",
+				name.display()
+			)
+		})?;
 		self.files.push(TempPath::try_from_path(name)?);
 		Ok(name.into())
 	}
@@ -74,7 +78,7 @@ impl Inputs {
 		if checking {
 			return self.temporary_json(".lunarc-check-", ".json", &value);
 		}
-		self.compiler_file(".lunarc.tsconfig.json", &value)
+		self.compiler_file(Path::new(".lunarc.tsconfig.json"), &value)
 	}
 
 	fn typescript(&mut self, config: &Config, binary: &Path, action: &str) -> Result<Command> {
@@ -93,11 +97,36 @@ impl Inputs {
 		self.typescript(config, binary, "check")
 	}
 
+	// Sloptor needs strict JSON. Keep relative $path entries valid by creating the
+	// compiler-only copy next to the original. Rojo always reads the original.
+	fn compiler_project(&mut self, path: &Path) -> Result<PathBuf> {
+		let text = fs::read_to_string(path).map_err(|err| format!("{}: {err}", path.display()))?;
+		if path.extension().is_none_or(|ext| ext != "jsonc") && serde_json::from_str::<Value>(&text).is_ok() {
+			return Ok(path.to_owned());
+		}
+		let value = rojo::parse_project(path, &text)?;
+		let name = path.with_file_name(".lunarc-compiler.project.json");
+		let parent = std::path::absolute(&name)?
+			.parent()
+			.ok_or("Falta carpeta de Rojo.")?
+			.canonicalize()?;
+		if !parent.starts_with(std::env::current_dir()?) {
+			return Err("El proyecto JSONC de Rojo debe estar dentro del juego.".into());
+		}
+		self.compiler_file(&name, &value)
+	}
+
 	pub fn compiler(&mut self, config: &Config, binary: &Path) -> Result<Command> {
 		let mut command = self.typescript(config, binary, "build")?;
+		let default = project_file("default");
 		if let Some(path) = &config.compiler.rojo {
-			command.arg("--rojo").arg(path);
-		} else if !Path::new("default.project.json").is_file() && !config.places.is_empty() {
+			command.arg("--rojo").arg(self.compiler_project(path)?);
+		} else if default.is_file() {
+			let path = self.compiler_project(&default)?;
+			if path != default {
+				command.arg("--rojo").arg(path);
+			}
+		} else if !config.places.is_empty() {
 			// Resolve imports against all maps even when only packaging one.
 			let project = if let [
 				Place {
@@ -106,10 +135,10 @@ impl Inputs {
 				},
 			] = config.places.as_slice()
 			{
-				path.clone()
+				self.compiler_project(path)?
 			} else {
 				let value = tree(config, &config.places)?;
-				self.compiler_file(".lunarc-compiler.project.json", &value)?
+				self.compiler_file(Path::new(".lunarc-compiler.project.json"), &value)?
 			};
 			command.arg("--rojo").arg(project);
 		}
@@ -189,7 +218,7 @@ fn mount(node: &mut Value, target: &str, path: &Path) -> Result<()> {
 pub fn validate_trees(config: &Config) -> Result<()> {
 	if config.project.language == Language::Typescript
 		&& config.compiler.rojo.is_none()
-		&& !Path::new("default.project.json").is_file()
+		&& !project_file("default").is_file()
 	{
 		tree(config, &config.places)?;
 	}
@@ -208,8 +237,7 @@ fn tree(config: &Config, places: &[Place]) -> Result<Value> {
 	for place in places {
 		match &place.layout {
 			Layout::File(path) => {
-				let project: Value =
-					serde_json::from_slice(&fs::read(path)?).map_err(|e| format!("{}: {e}", path.display()))?;
+				let project = rojo::read_project(path)?;
 				merge_paths(
 					&mut root,
 					&project["tree"],

@@ -251,17 +251,14 @@ impl Report {
 			}
 			if let Layout::File(file) = &place.layout {
 				let id = format!("rojo.{}.project", place.alias);
-				match fs::read(file)
-					.map_err(|e| e.to_string())
-					.and_then(|bytes| serde_json::from_slice::<Value>(&bytes).map_err(|e| e.to_string()))
-				{
+				match crate::rojo::read_project(file) {
 					Ok(project) if project["tree"].is_object() => self.add(&id, Status::Ok, file.display().to_string()),
 					Ok(_) => self.add(
 						&id,
 						Status::Error,
 						format!("{} necesita una tabla tree.", file.display()),
 					),
-					Err(err) => self.add(&id, Status::Error, format!("{}: {err}", file.display())),
+					Err(err) => self.add(&id, Status::Error, err.to_string()),
 				}
 			}
 			if live {

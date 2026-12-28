@@ -219,6 +219,16 @@ pub fn check_alias(alias: &str) -> Result<()> {
 	Ok(())
 }
 
+pub fn project_file(alias: &str) -> PathBuf {
+	let json = PathBuf::from(format!("{alias}.project.json"));
+	let jsonc = json.with_extension("jsonc");
+	if !json.is_file() && jsonc.is_file() {
+		jsonc
+	} else {
+		json
+	}
+}
+
 fn layout(alias: &str, opts: &MapOptions) -> Result<Layout> {
 	if let Some(paths) = &opts.paths {
 		if paths.is_empty() || opts.project.is_some() {
@@ -235,10 +245,7 @@ fn layout(alias: &str, opts: &MapOptions) -> Result<Layout> {
 		}
 		return Ok(Layout::Paths(paths.clone()));
 	}
-	let path = opts
-		.project
-		.clone()
-		.unwrap_or_else(|| format!("{alias}.project.json").into());
+	let path = opts.project.clone().unwrap_or_else(|| project_file(alias));
 	relative(&path, &format!("rojo.{alias}.project"))?;
 	if !path.is_file() {
 		return Err(format!("Falta el proyecto de Rojo para {alias}: {}", path.display()).into());

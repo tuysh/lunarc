@@ -1,6 +1,6 @@
 //! Preview and import existing Rojo projects without modifying their source files.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::env;
 use std::fs;
 use std::io::{self, Write};
@@ -97,24 +97,27 @@ fn initial_paths(language: Language) -> toml::Table {
 
 /// Import the existing files by reference. Their TypeScript options stay authoritative.
 fn plan(name: &str, language: Language) -> Result<String> {
-	let mut names = Vec::new();
+	let mut names = BTreeMap::new();
 	for entry in fs::read_dir(".")? {
 		let path = entry?.path();
-		if let Some(alias) = path
-			.file_name()
-			.and_then(|s| s.to_str())
-			.and_then(|s| s.strip_suffix(".project.json"))
+		if let Some(file) = path.file_name().and_then(|s| s.to_str())
+			&& let Some(alias) = file
+				.strip_suffix(".project.json")
+				.or_else(|| file.strip_suffix(".project.jsonc"))
 			&& !alias.starts_with('.')
 			&& path.is_file()
 		{
 			manifest::check_alias(alias)?;
-			names.push(alias.to_owned());
+			if let Some(other) = names.insert(alias.to_owned(), file.to_owned()) {
+				return Err(
+					format!("{file} y {other} comparten el mapa {alias}. Indica sus rutas en lunarc.toml.").into(),
+				);
+			}
 		}
 	}
 	if names.len() > 1 && language == Language::Typescript {
-		names.retain(|alias| alias != "default");
+		names.remove("default");
 	}
-	names.sort();
 	let mut project = toml::Table::new();
 	project.insert("name".into(), name.into());
 	let mut compiler = toml::Table::new();
@@ -136,19 +139,19 @@ fn plan(name: &str, language: Language) -> Result<String> {
 	}
 	let mut rojo = toml::Table::new();
 	rojo.insert("parallel".into(), true.into());
-	let reserved: HashSet<_> = names.iter().map(|alias| format!("{alias}.rbxlx")).collect();
+	let reserved: HashSet<_> = names.keys().map(|alias| format!("{alias}.rbxlx")).collect();
 	if names.is_empty() {
 		let mut main = toml::Table::new();
 		main.insert("paths".into(), initial_paths(language).into());
 		main.insert("output".into(), output("main", &reserved)?.into());
 		rojo.insert("main".into(), main.into());
 	}
-	for (i, alias) in names.into_iter().enumerate() {
+	for (i, (alias, file)) in names.into_iter().enumerate() {
 		if alias == "parallel" {
 			return Err("El nombre parallel está reservado en [rojo]".into());
 		}
 		let mut map = toml::Table::new();
-		map.insert("project".into(), format!("{alias}.project.json").into());
+		map.insert("project".into(), file.into());
 		map.insert("output".into(), output(&alias, &reserved)?.into());
 		let port = FIRST_PORT.checked_add(u16::try_from(i)?).ok_or("Demasiados mapas")?;
 		map.insert("port".into(), i64::from(port).into());
@@ -228,7 +231,7 @@ fn warnings(config: &Config) -> Result<()> {
 				}
 			}
 			Layout::File(file) => {
-				let project = serde_json::from_slice::<serde_json::Value>(&fs::read(file)?);
+				let project = crate::rojo::read_project(file);
 				if let Some(node) = project.as_ref().ok().and_then(|value| value.get("tree")) {
 					declared(node, &mut roots);
 				} else {
