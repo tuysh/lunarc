@@ -21,6 +21,8 @@ enum Action {
 	Mcp(studio::Mcp),
 	/// Prepara Roblox Studio para trabajar en Linux.
 	Studio(studio::Studio),
+	/// Muestra los cambios que propondría Rojo desde un lugar guardado. Solo vista previa.
+	Syncback(crate::syncback::Preview),
 	/// Reenvía los puertos de Rojo al equipo de Studio por SSH.
 	Tunnel(studio::Tunnel),
 	/// Compila al guardar y sirve uno o todos los mapas con Rojo.
@@ -46,6 +48,7 @@ pub fn execute() -> Result<u8> {
 		Action::Editor(editor) => editor.run(),
 		Action::Mcp(mcp) => mcp.execute(),
 		Action::Studio(studio) => studio.execute(),
+		Action::Syncback(preview) => preview.run(),
 		Action::Tunnel(tunnel) => tunnel.execute(),
 		Action::Dev(dev) => dev.execute(),
 		Action::Serve(session) => session.serve(),

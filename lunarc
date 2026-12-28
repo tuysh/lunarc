@@ -36,6 +36,7 @@ Uso desde Linux
   lunarc watch PROYECTO [OPCIONES ...]    Compila al guardar
   lunarc serve PROYECTO [LUGAR [PUERTO]]  Sincroniza con Rojo en localhost
   lunarc inspect ARCHIVO [--diff ANTERIOR] [--json]  Revisa scripts y tamaños de un lugar
+  lunarc syncback [PROYECTO] --input ARCHIVO  Previsualiza cambios de Studio sin aplicarlos
   lunarc compare REFERENCIA CANDIDATO     Compara los scripts de dos archivos de lugar
   lunarc bench PROYECTO CASO.json [--runs 10] [--report archivo.json]
 
@@ -59,7 +60,7 @@ case "${1:-}" in
 		if [[ $# != 3 || ! -f "$2" || ! -f "$3" ]]; then usage >&2; exit 2; fi
 		exec lune run "$root/scripts/lunarc/compare.luau" "$2" "$3"
 		;;
-	new|init|editor|studio|mcp|tunnel|doctor|test|sourcemap|analyze|why|list|check|compile|dev|build|watch|serve|bench) ;;
+	new|init|editor|studio|syncback|mcp|tunnel|doctor|test|sourcemap|analyze|why|list|check|compile|dev|build|watch|serve|bench) ;;
 	*) usage >&2; exit 2 ;;
 esac
 command=$1
@@ -82,7 +83,7 @@ manager() {
 }
 
 case "$command" in
-	new|init|editor|studio|mcp|tunnel|doctor|test|sourcemap|analyze|why) manager "$@" ;;
+	new|init|editor|studio|syncback|mcp|tunnel|doctor|test|sourcemap|analyze|why) manager "$@" ;;
 esac
 project=${1:-.}
 if [[ "$command" != bench ]]; then

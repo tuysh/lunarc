@@ -15,6 +15,7 @@ mod runner;
 mod scaffold;
 mod sourcemap;
 mod studio;
+mod syncback;
 mod why;
 
 use std::env;
@@ -56,6 +57,7 @@ fn execute() -> Result<u8> {
 			| "init"
 			| "editor"
 			| "studio"
+			| "syncback"
 			| "mcp"
 			| "tunnel"
 			| "doctor"

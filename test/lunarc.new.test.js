@@ -104,6 +104,11 @@ test("generated TypeScript compiles and packages isolated places using the insta
 				assert(!xml.includes(map.alias === "game" ? "Servidor de lobby" : "Servidor de game"));
 			}
 			ok(["compare", map.output, map.output], { cwd });
+			const preview = JSON.parse(ok(["syncback", "--place", map.alias, "-i", map.output, "--json"], {
+				cwd, env: { LUNARC_BIN: file("no-compiler") },
+			}));
+			assert(preview.dryRun && preview.typescript);
+			assert.equal(preview.place, map.alias);
 		}
 	}
 });

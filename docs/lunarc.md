@@ -310,6 +310,19 @@ Con `--diff`, el primer archivo es el actual y la referencia es el anterior. El 
 
 Para integración continua, un error de sintaxis en la selección actual o superar el límite de bytes devuelve código 1. Si añades `--fail-on-change` a `--diff`, también falla ante cambios. Los argumentos inválidos o un archivo ilegible devuelven código 2.
 
+### Revisar cambios guardados en Studio
+
+Guarda una copia con otro nombre en Studio antes de volver a ejecutar `build`. Si guardas encima de la salida de Rojo, la siguiente compilación puede sustituir tus cambios.
+
+```bash
+lunarc syncback --input "copias/Isla editada.rbxl" --place isla
+lunarc syncback --input "copias/Isla editada.rbxl" --place isla --json --fail-on-change
+```
+
+`syncback` ejecuta `rojo syncback --dry-run --list` y muestra qué archivos o carpetas escribiría o eliminaría Rojo. Lunarc siempre usa la vista previa. Revisa los cambios y traslada manualmente los que quieras conservar. La propuesta depende de las rutas y reglas de sincronización de Rojo. Para comparar los scripts del lugar completo, usa `inspect --diff`.
+
+Indica la ruta de la copia desde la carpeta actual. Si el proyecto tiene varios mapas, elige uno con `--place`. Las rutas de `writes` y `removals` se interpretan desde `base`, la carpeta del proyecto de Rojo relativa al juego. En TypeScript se compara con el Luau ya generado, sin volver a compilar ni traducir a TypeScript. Con `--fail-on-change`, el proceso devuelve 1 si hay cambios propuestos. Comprueba que el JSON contenga `dryRun` y `changed` para distinguir este caso de un fallo de Rojo.
+
 ### Comparar la estructura entre compiladores
 
 Si tienes dos copias compiladas del mismo proyecto, una con rbxtsc y otra con Lunarc, puedes comprobar lo que empaquetó Rojo.

@@ -11,6 +11,7 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 - El proveedor MCP de TuxBlox detecta las instalaciones de AppImage y Flatpak y respeta `TUXBLOX_ROOT`.
 - `lunarc setup` prepara el plugin oficial de Rojo 7.8.1. Con `lunarc studio plugin` puedes localizarlo e instalarlo en una carpeta elegida sin sobrescribir otras versiones.
 - `lunarc studio open` abre un lugar empaquetado en Vinegar o TuxBlox. Con `lunarc dev --open` puedes generar el archivo e iniciar Studio cuando Rojo esté listo.
+- `lunarc syncback` muestra los archivos que Rojo escribiría o quitaría al recuperar una copia guardada en Studio. La vista previa conserva las fuentes y la salida de TypeScript.
 
 ### Cambiado
 
