@@ -1,0 +1,304 @@
+//! Non-invasive project and toolchain diagnostics. Never execute project scripts or connect to Studio.
+
+use std::env;
+use std::fs;
+use std::io::{self, Write};
+use std::net::{Ipv4Addr, TcpListener};
+use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+use serde_json::{Value, json};
+
+use crate::manifest::{self, Config, Layout, Place};
+use crate::studio::profile::Profile;
+use crate::studio::transport::find;
+use crate::{Result, inputs};
+
+#[derive(Debug, usage_rs::Args)]
+pub struct Doctor {
+	/// Sin carpeta ni lunarc.toml revisa solo el equipo.
+	#[usage(arg, value_name = "PROYECTO")]
+	project: Option<PathBuf>,
+	/// Genera un informe legible desde un editor o CI.
+	#[usage(long)]
+	json: bool,
+	/// Devuelve un código de error también si hay avisos.
+	#[usage(long)]
+	strict: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Status {
+	Ok,
+	Warning,
+	Error,
+}
+
+#[derive(Serialize)]
+struct Check {
+	id: String,
+	status: Status,
+	message: String,
+}
+
+#[derive(Default)]
+struct Report {
+	checks: Vec<Check>,
+}
+
+impl Doctor {
+	pub fn run(self) -> Result<u8> {
+		let mut report = Report::default();
+		report.program(
+			"sloptor",
+			env::var("LUNARC_BIN").as_deref().unwrap_or("sloptor"),
+			true,
+			"Ejecuta lunarc setup.",
+		);
+		report.program(
+			"rojo",
+			env::var("LUNARC_ROJO").as_deref().unwrap_or("rojo"),
+			true,
+			"Ejecuta lunarc setup.",
+		);
+		report.program(
+			"lune",
+			"lune",
+			false,
+			"Ejecuta lunarc setup para poder comparar lugares.",
+		);
+		report.program("node", "node", false, "Instala Node.js para usar npm y los benchmarks.");
+		report.program("npm", "npm", false, "Instala npm si vas a usar lunarc new --install.");
+		if self.project.is_some() || Path::new(manifest::FILE).exists() {
+			let root = self.project.as_deref().unwrap_or_else(|| Path::new("."));
+			if let Err(err) = env::set_current_dir(root) {
+				report.add("project", Status::Error, format!("{}: {err}", root.display()));
+			} else {
+				report.project();
+			}
+		}
+		report.print(self.json, self.strict)
+	}
+}
+
+impl Report {
+	fn add(&mut self, id: &str, status: Status, message: impl Into<String>) {
+		self.checks.push(Check {
+			id: id.to_owned(),
+			status,
+			message: message.into(),
+		});
+	}
+
+	fn program(&mut self, id: &str, name: &str, required: bool, help: &str) {
+		if let Some(path) = find(name) {
+			self.add(id, Status::Ok, path.display().to_string());
+		} else {
+			let status = if required { Status::Error } else { Status::Warning };
+			self.add(id, status, format!("No se puede ejecutar {name}. {help}"));
+		}
+	}
+
+	fn project(&mut self) {
+		match Config::load() {
+			Ok(config) => {
+				self.add("project", Status::Ok, config.summary());
+				self.sources(&config);
+				self.places(&config);
+			}
+			Err(_) if !Path::new(manifest::FILE).exists() => {
+				let status = if Path::new("tsconfig.json").exists() {
+					Status::Warning
+				} else {
+					Status::Error
+				};
+				self.add(
+					"project",
+					status,
+					"Falta lunarc.toml. Usa lunarc init para importar el proyecto.",
+				);
+			}
+			Err(err) => self.add("project", Status::Error, format!("Revisa lunarc.toml. {err}")),
+		}
+		self.packages();
+		let result = Profile::load(Path::new(".")).and_then(|profile| {
+			if matches!(profile, Profile::None) {
+				return Ok("Desactivado. Opcional con lunarc mcp setup.".to_owned());
+			}
+			profile.command()?;
+			Ok(format!("{} · prueba la conexión con lunarc mcp test", profile.name()))
+		});
+		match result {
+			Ok(message) => self.add("mcp", Status::Ok, message),
+			Err(err) => self.add("mcp", Status::Warning, err.to_string()),
+		}
+	}
+
+	fn sources(&mut self, config: &Config) {
+		// Let TypeScript resolve custom rootDirs, extends and JSONC.
+		let project = &config.project;
+		if project.source.is_none() && (project.tsconfig.is_some() || Path::new("tsconfig.json").is_file()) {
+			let path = project
+				.tsconfig
+				.as_deref()
+				.unwrap_or_else(|| Path::new("tsconfig.json"));
+			self.add(
+				"typescript",
+				Status::Ok,
+				format!("{}. Comprueba los tipos con lunarc check.", path.display()),
+			);
+		} else {
+			let source = project.source.as_deref().unwrap_or_else(|| Path::new("src"));
+			if source.is_dir() {
+				self.add("source", Status::Ok, source.display().to_string());
+			} else {
+				self.add(
+					"source",
+					Status::Error,
+					format!("Falta {}. Revisa project.source.", source.display()),
+				);
+			}
+		}
+		for file in [".lunarc.tsconfig.json", ".lunarc-compiler.project.json"] {
+			if Path::new(file).exists() {
+				self.add(
+					"session",
+					Status::Warning,
+					format!("Existe {file}. Comprueba si hay otra sesión de compilación antes de iniciar dev."),
+				);
+			}
+		}
+	}
+
+	fn places(&mut self, config: &Config) {
+		if config.places.is_empty() {
+			self.add(
+				"rojo.maps",
+				Status::Warning,
+				"Declara al menos un mapa en [rojo] para usar lunarc dev.",
+			);
+			return;
+		}
+		if let Err(err) = inputs::validate_trees(config) {
+			self.add("rojo.tree", Status::Error, err.to_string());
+		}
+		for place in &config.places {
+			if let Layout::File(file) = &place.layout {
+				let id = format!("rojo.{}.project", place.alias);
+				match fs::read(file)
+					.map_err(|e| e.to_string())
+					.and_then(|bytes| serde_json::from_slice::<Value>(&bytes).map_err(|e| e.to_string()))
+				{
+					Ok(project) if project["tree"].is_object() => self.add(&id, Status::Ok, file.display().to_string()),
+					Ok(_) => self.add(
+						&id,
+						Status::Error,
+						format!("{} necesita una tabla tree.", file.display()),
+					),
+					Err(err) => self.add(&id, Status::Error, format!("{}: {err}", file.display())),
+				}
+			}
+			let id = format!("rojo.{}.port", place.alias);
+			match check_port(place, place.port) {
+				Ok(()) => self.add(&id, Status::Ok, format!("127.0.0.1:{} disponible", place.port)),
+				Err(err) => self.add(&id, Status::Warning, err.to_string()),
+			}
+		}
+	}
+
+	fn packages(&mut self) {
+		let path = Path::new("package.json");
+		if !path.exists() {
+			self.add(
+				"packages",
+				Status::Warning,
+				"No hay package.json. Comprueba los tipos de Roblox con lunarc check.",
+			);
+			return;
+		}
+		let package: Value = match fs::read(path)
+			.map_err(|e| e.to_string())
+			.and_then(|bytes| serde_json::from_slice(&bytes).map_err(|e| e.to_string()))
+		{
+			Ok(value) => value,
+			Err(err) => {
+				self.add("packages", Status::Error, format!("Revisa package.json. {err}"));
+				return;
+			}
+		};
+		let Some(dir) = env::current_dir().ok() else { return };
+		let missing: Vec<_> = ["@rbxts/types", "@rbxts/compiler-types"]
+			.into_iter()
+			.filter(|name| {
+				["dependencies", "devDependencies"]
+					.iter()
+					.any(|group| package[group].get(name).is_some())
+			})
+			.filter(|name| {
+				!dir.ancestors()
+					.any(|d| d.join("node_modules").join(name).join("package.json").is_file())
+			})
+			.collect();
+		if missing.is_empty() {
+			self.add(
+				"packages",
+				Status::Ok,
+				"package.json · comprueba la resolución completa con lunarc check.",
+			);
+			return;
+		}
+		let install = ["pnpm-lock.yaml", "bun.lock", "bun.lockb", "yarn.lock"]
+			.into_iter()
+			.find(|name| dir.ancestors().any(|d| d.join(name).is_file()));
+		let command = match install {
+			Some("pnpm-lock.yaml") => "pnpm install",
+			Some("bun.lock" | "bun.lockb") => "bun install",
+			Some("yarn.lock") => "yarn install",
+			_ => "npm install --ignore-scripts",
+		};
+		self.add(
+			"packages",
+			Status::Error,
+			format!("Faltan {}. Ejecuta {command}.", missing.join(", ")),
+		);
+	}
+
+	fn print(&self, as_json: bool, strict: bool) -> Result<u8> {
+		let errors = self.checks.iter().filter(|c| c.status == Status::Error).count();
+		let warnings = self.checks.iter().filter(|c| c.status == Status::Warning).count();
+		let ok = errors == 0 && (!strict || warnings == 0);
+		let mut out = io::stdout().lock();
+		if as_json {
+			writeln!(
+				out,
+				"{}",
+				json!({
+					"version": env!("CARGO_PKG_VERSION"), "ok": ok, "errors": errors, "warnings": warnings, "checks": self.checks
+				})
+			)?;
+		} else {
+			writeln!(out, "Lunarc {} · Diagnóstico\n", env!("CARGO_PKG_VERSION"))?;
+			for check in &self.checks {
+				let status = match check.status {
+					Status::Ok => "OK",
+					Status::Warning => "AVISO",
+					Status::Error => "ERROR",
+				};
+				writeln!(out, "  {status:5}  {} · {}", check.id, check.message)?;
+			}
+			writeln!(out, "\n{errors} errores · {warnings} avisos")?;
+		}
+		Ok(u8::from(!ok))
+	}
+}
+
+pub fn check_port(place: &Place, port: u16) -> Result<()> {
+	TcpListener::bind((Ipv4Addr::LOCALHOST, port)).map_err(|err| {
+		format!(
+			"{} · No se puede usar 127.0.0.1:{port} ({err}). Prueba lunarc dev {} OTRO_PUERTO.",
+			place.alias, place.alias
+		)
+	})?;
+	Ok(())
+}

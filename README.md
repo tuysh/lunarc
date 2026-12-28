@@ -28,7 +28,7 @@ proyecto=/ruta/a/una/copia-del-proyecto
 
 `init` crea `lunarc.toml` una sola vez. Puedes reutilizar los proyectos de Rojo existentes o definir las rutas de todos los mapas en [un solo TOML](lunarc.example.toml). `dev` comparte un compilador entre los servidores de Rojo. `./lunarc build "$proyecto"` genera todos los lugares y `./lunarc build "$proyecto" isla` genera solo el mapa llamado `isla`.
 
-La [guía de Lunarc](docs/lunarc.md) explica cómo usar Distrobox, configurar los mapas, conectar Windows por SSH y comparar el rendimiento.
+Usa `lunarc doctor` para encontrar dependencias ausentes, mapas mal configurados o puertos ocupados. La [guía de Lunarc](docs/lunarc.md) explica cómo usar Distrobox, configurar los mapas, conectar Windows por SSH y comparar el rendimiento. Consulta también las [versiones de Lunarc](docs/versions.md).
 
 ## Proyecto original
 

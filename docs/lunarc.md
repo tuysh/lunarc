@@ -39,6 +39,19 @@ La plantilla predeterminada `game` crea el mapa `main` en `dist/main.rbxlx`. `--
 
 Tanto `new` como `init` ofrecen usar el servidor MCP integrado de Roblox Studio con Vinegar, TuxBlox o un equipo remoto por SSH. Puedes omitir la conexión y configurarla luego con `lunarc mcp setup`. La [guía de Studio](studio.md) explica cómo preparar cada entorno, conectar Codex, Claude Code, Cursor o VS Code y reenviar los puertos de Rojo.
 
+## Diagnosticar un proyecto
+
+Usa `lunarc doctor` en la raíz de un juego o `./lunarc doctor /ruta/al/juego` desde el fork. El informe revisa la disponibilidad de las herramientas, la configuración, las declaraciones de tipos de Roblox instaladas y los puertos. Identifica problemas de MCP sin abrir una conexión. Fuera de un proyecto, `lunarc doctor` revisa el equipo.
+
+```bash
+lunarc doctor --json            # Informe para el editor o CI
+lunarc doctor --strict          # Los avisos también hacen fallar el comando
+lunarc list --json              # Alias, archivos de salida, dirección y puertos
+lunarc check --watch --json     # Diagnósticos de TypeScript al guardar
+```
+
+Un puerto ocupado produce un aviso en `doctor`, algo esperable si ya tienes `dev` abierto. Antes de arrancar otra sesión, elige un puerto libre con `lunarc dev main 45001` o detén la sesión anterior. Si faltan tipos, instala las dependencias en la raíz del juego. `doctor` no ejecuta scripts ni instala paquetes.
+
 ## Importar un juego
 
 El proyecto del juego debe tener instaladas sus dependencias. Conserva `roblox-ts@3.0.0` y sus comandos habituales. Usa una **copia de trabajo** para el desarrollo con Lunarc. Tanto Lunarc como rbxtsc escriben en las rutas de salida de ese proyecto. Evita ejecutar dos compiladores sobre la misma carpeta.

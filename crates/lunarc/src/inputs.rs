@@ -170,6 +170,14 @@ fn mount(node: &mut Value, target: &str, path: &Path) -> Result<()> {
 	Ok(())
 }
 
+/// Exercise the compiler's combined mapping without creating any inputs.
+pub fn validate_trees(config: &Config) -> Result<()> {
+	if config.compiler.rojo.is_none() && !Path::new("default.project.json").is_file() {
+		tree(config, &config.places)?;
+	}
+	Ok(())
+}
+
 fn tree(config: &Config, places: &[Place]) -> Result<Value> {
 	let output = config.project.output.as_deref().unwrap_or_else(|| Path::new("out"));
 	let mut root = json!({ "$className": "DataModel" });

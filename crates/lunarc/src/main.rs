@@ -1,5 +1,6 @@
 //! Project orchestration for the Linux launcher.
 
+mod doctor;
 mod inputs;
 mod manifest;
 mod onboarding;
@@ -40,7 +41,7 @@ fn execute() -> Result<u8> {
 		writeln!(io::stdout(), "lunarc {}", env!("CARGO_PKG_VERSION"))?;
 		return Ok(0);
 	}
-	if matches!(action.as_str(), "new" | "init" | "mcp" | "tunnel") {
+	if matches!(action.as_str(), "new" | "init" | "mcp" | "tunnel" | "doctor") {
 		return onboarding::execute();
 	}
 	if action == "compile" && !args.is_empty() {
@@ -50,26 +51,38 @@ fn execute() -> Result<u8> {
 	if action == "list" {
 		return list(&config, &args);
 	}
+	run_project(&config, &action, &args)
+}
+
+fn run_project(config: &Config, action: &str, args: &[String]) -> Result<u8> {
 	ctrlc::set_handler(|| INTERRUPTED.store(true, Ordering::Relaxed))?;
 	let mut inputs = Inputs::default();
 	let binary = env::var_os("LUNARC_BIN").map_or_else(|| PathBuf::from("sloptor"), PathBuf::from);
 	if action == "check" {
-		let mut check = inputs.check(&config, &binary)?;
+		let mut check = inputs.check(config, &binary)?;
 		check.args(args);
-		return run(&mut [check], false);
+		return run(
+			&mut [check],
+			args.iter().any(|arg| matches!(arg.as_str(), "--watch" | "-w")),
+		);
 	}
 	if action == "watch" {
-		let mut watch = inputs.compiler(&config, &binary)?;
+		let mut watch = inputs.compiler(config, &binary)?;
 		watch.arg("--watch").args(args);
 		return run(&mut [watch], true);
 	}
-	if !matches!(action.as_str(), "dev" | "build" | "compile" | "serve") {
+	if !matches!(action, "dev" | "build" | "compile" | "serve") {
 		return Err(format!("Comando desconocido: {action}").into());
 	}
-	let serve = matches!(action.as_str(), "dev" | "serve");
-	let (places, port) = selection(&config, &args, serve)?;
+	let serve = matches!(action, "dev" | "serve");
+	let (places, port) = selection(config, args, serve)?;
 	if serve && places.is_empty() {
 		return Err("No hay mapas en [rojo]".into());
+	}
+	if serve {
+		for place in &places {
+			doctor::check_port(place, port.unwrap_or(place.port))?;
+		}
 	}
 	let mut tasks = Vec::new();
 	if action != "compile" {
@@ -77,7 +90,7 @@ fn execute() -> Result<u8> {
 			let mut command = Command::new(env::var_os("LUNARC_ROJO").unwrap_or_else(|| "rojo".into()));
 			command
 				.arg(if serve { "serve" } else { "build" })
-				.arg(inputs.rojo(&config, place)?);
+				.arg(inputs.rojo(config, place)?);
 			if serve {
 				command
 					.args(["--address", "127.0.0.1", "--port"])
@@ -89,7 +102,7 @@ fn execute() -> Result<u8> {
 		}
 	}
 	if action != "serve" {
-		let mut compiler = inputs.compiler(&config, &binary)?;
+		let mut compiler = inputs.compiler(config, &binary)?;
 		let status = run(std::slice::from_mut(&mut compiler), false)?;
 		if status != 0 || action == "compile" {
 			return Ok(status);
@@ -99,7 +112,20 @@ fn execute() -> Result<u8> {
 			tasks.insert(0, compiler);
 		}
 	}
-	if !serve {
+	if serve {
+		for place in &places {
+			writeln!(
+				io::stderr(),
+				"Rojo · {} → 127.0.0.1:{}",
+				place.alias,
+				port.unwrap_or(place.port)
+			)?;
+		}
+		writeln!(
+			io::stderr(),
+			"Conecta el plugin de Rojo en Studio. Ctrl+C detiene toda la sesión."
+		)?;
+	} else {
 		for place in places {
 			if let Some(parent) = place.output.parent() {
 				fs::create_dir_all(parent)?;
@@ -140,7 +166,7 @@ fn list(config: &Config, args: &[String]) -> Result<u8> {
 	if !args.is_empty() {
 		return Err("Uso: lunarc list [PROYECTO] [--json]".into());
 	}
-	writeln!(io::stdout(), "{} · {} mapas", config.name(), config.places.len())?;
+	writeln!(io::stdout(), "{}", config.summary())?;
 	for place in &config.places {
 		let input = match &place.layout {
 			Layout::File(path) => path.display().to_string(),

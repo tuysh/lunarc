@@ -24,6 +24,8 @@ enum Action {
 	Mcp(studio::Mcp),
 	/// Reenvía los puertos de Rojo al equipo de Studio por SSH.
 	Tunnel(studio::Tunnel),
+	/// Revisa el entorno, el proyecto, sus herramientas y los puertos de Rojo.
+	Doctor(crate::doctor::Doctor),
 }
 
 #[derive(Debug, usage_rs::Args)]
@@ -65,5 +67,6 @@ pub fn execute() -> Result<u8> {
 		Action::Init(import) => import.import(),
 		Action::Mcp(mcp) => mcp.execute(),
 		Action::Tunnel(tunnel) => tunnel.execute(),
+		Action::Doctor(doctor) => doctor.run(),
 	}
 }

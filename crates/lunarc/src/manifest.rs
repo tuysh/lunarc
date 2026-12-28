@@ -169,6 +169,12 @@ fn layout(alias: &str, opts: &MapOptions) -> Result<Layout> {
 }
 
 impl Config {
+	pub fn summary(&self) -> String {
+		let count = self.places.len();
+		let unit = if count == 1 { "mapa" } else { "mapas" };
+		format!("{} · {count} {unit}", self.name())
+	}
+
 	pub fn name(&self) -> &str {
 		self.project.name.as_deref().unwrap_or("project")
 	}

@@ -11,6 +11,7 @@ usage() {
 Uso desde Linux
   lunarc setup [--link] [--distrobox NOMBRE]  Prepara las herramientas y permite usar ~/.local/bin
   lunarc --version                       Muestra la versión de Lunarc
+  lunarc doctor [PROYECTO] [--json]       Diagnostica las herramientas, los mapas, los puertos y MCP
   lunarc new [CARPETA] [--name NOMBRE]    Crea un juego con TypeScript, Luau y Rojo
   lunarc init [PROYECTO] [--name NOMBRE]  Importa mapas existentes en lunarc.toml
   lunarc mcp setup [PROYECTO]             Configura Vinegar, TuxBlox o Studio por SSH
@@ -46,7 +47,7 @@ case "${1:-}" in
 		if [[ $# != 3 || ! -f "$2" || ! -f "$3" ]]; then usage >&2; exit 2; fi
 		exec lune run "$root/scripts/lunarc/compare.luau" "$2" "$3"
 		;;
-	new|init|mcp|tunnel|list|check|compile|dev|build|watch|serve|bench) ;;
+	new|init|mcp|tunnel|doctor|list|check|compile|dev|build|watch|serve|bench) ;;
 	*) usage >&2; exit 2 ;;
 esac
 command=$1
@@ -64,9 +65,9 @@ manager() {
 	exec "$root/target/fastrel/lunarc" "$command" "$@"
 }
 
-if [[ "$command" == new || "$command" == init || "$command" == mcp || "$command" == tunnel ]]; then
-	manager "$@"
-fi
+case "$command" in
+	new|init|mcp|tunnel|doctor) manager "$@" ;;
+esac
 if [[ $# == 0 && ! -f lunarc.toml && "$command" != list ]]; then
 	usage >&2
 	exit 2
