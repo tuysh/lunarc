@@ -7,6 +7,11 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 ### Añadido
 
 - `lunarc inspect` revisa los scripts de un lugar sin ejecutarlos ni incluir su código fuente en el informe. Puedes comparar dos archivos con `--diff`, filtrar contenedores compartidos y fijar un límite de bytes.
+- `lunarc init --dry-run` permite revisar el manifiesto y las rutas detectadas antes de crear archivos o guardar preferencias de Studio.
+
+### Cambiado
+
+- Al importar, Lunarc evita elegir como salida los lugares que ya existen. Sin proyectos de Rojo, reconoce las carpetas `server`, `client` y `shared` también en TypeScript. Revisa el destino de las demás carpetas en la previsualización. Los manifiestos existentes conservan sus rutas.
 
 ## [v0.3.0] - 2026-12-28
 

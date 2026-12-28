@@ -4,6 +4,7 @@ mod analyze;
 mod cli;
 mod doctor;
 mod editor;
+mod import;
 mod inputs;
 mod live;
 mod luau;

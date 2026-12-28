@@ -2,8 +2,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 use std::env;
-use std::fs::{self, File};
-use std::io::Write;
+use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use serde::Deserialize;
@@ -211,7 +210,7 @@ fn destination(path: &Path, field: &str) -> Result<PathBuf> {
 	Ok(full)
 }
 
-fn check_alias(alias: &str) -> Result<()> {
+pub fn check_alias(alias: &str) -> Result<()> {
 	if !alias.starts_with(|c: char| c.is_alphanumeric() || c == '_')
 		|| !alias.chars().all(|c| c.is_alphanumeric() || "._-".contains(c))
 	{
@@ -260,7 +259,11 @@ impl Config {
 
 	pub fn load() -> Result<Self> {
 		let source = fs::read_to_string(FILE).map_err(|e| format!("{FILE}: {e}"))?;
-		let mut raw: Manifest = toml::from_str(&source)?;
+		Self::parse(&source)
+	}
+
+	pub fn parse(source: &str) -> Result<Self> {
+		let mut raw: Manifest = toml::from_str(source)?;
 		if raw.project.name.is_none() {
 			raw.project.name = Some(folder_name()?);
 		}
@@ -335,96 +338,4 @@ fn parse_places(table: toml::Table) -> Result<Vec<Place>> {
 		}
 	}
 	Ok(places)
-}
-
-// Avoid putting private server code into a client-visible container when importing Luau.
-fn initial_paths(language: Language) -> toml::Table {
-	let mut paths = toml::Table::new();
-	if language == Language::Typescript {
-		paths.insert("ReplicatedStorage.TS".into(), ".".into());
-		return paths;
-	}
-	for (folder, target) in [
-		("server", "ServerScriptService.Main"),
-		("shared", "ReplicatedStorage.Shared"),
-		("client", "StarterPlayer.StarterPlayerScripts.Main"),
-	] {
-		if Path::new("src").join(folder).is_dir() {
-			paths.insert(target.into(), folder.into());
-		}
-	}
-	if paths.is_empty() {
-		paths.insert("ServerStorage.Source".into(), ".".into());
-	}
-	paths
-}
-
-/// Import the existing files by reference. Their TypeScript options stay authoritative.
-pub fn init(name: &str, language: Language) -> Result<()> {
-	let mut names = Vec::new();
-	for entry in fs::read_dir(".")? {
-		let path = entry?.path();
-		if let Some(alias) = path
-			.file_name()
-			.and_then(|s| s.to_str())
-			.and_then(|s| s.strip_suffix(".project.json"))
-			&& !alias.starts_with('.')
-			&& path.is_file()
-		{
-			check_alias(alias)?;
-			names.push(alias.to_owned());
-		}
-	}
-	if names.len() > 1 && language == Language::Typescript {
-		names.retain(|alias| alias != "default");
-	}
-	names.sort();
-	let mut project = toml::Table::new();
-	project.insert("name".into(), name.into());
-	let mut compiler = toml::Table::new();
-	if language == Language::Luau {
-		project.insert("language".into(), "luau".into());
-		let source = if !names.is_empty() && !Path::new("src").is_dir() {
-			"."
-		} else {
-			"src"
-		};
-		project.insert("source".into(), source.into());
-	} else {
-		compiler.insert("profile".into(), "balanced".into());
-		if !Path::new("tsconfig.json").is_file() {
-			project.insert("source".into(), "src".into());
-			project.insert("output".into(), "out".into());
-			compiler.insert("incremental".into(), true.into());
-		}
-	}
-	let mut rojo = toml::Table::new();
-	rojo.insert("parallel".into(), true.into());
-	if names.is_empty() {
-		let mut main = toml::Table::new();
-		main.insert("paths".into(), initial_paths(language).into());
-		rojo.insert("main".into(), main.into());
-	}
-	for (i, alias) in names.into_iter().enumerate() {
-		if alias == "parallel" {
-			return Err("El nombre parallel está reservado en [rojo]".into());
-		}
-		let mut map = toml::Table::new();
-		map.insert("project".into(), format!("{alias}.project.json").into());
-		map.insert("output".into(), format!("{alias}.rbxlx").into());
-		let port = FIRST_PORT.checked_add(u16::try_from(i)?).ok_or("Demasiados mapas")?;
-		map.insert("port".into(), i64::from(port).into());
-		rojo.insert(alias, map.into());
-	}
-	let mut root = toml::Table::new();
-	root.insert("project".into(), project.into());
-	if !compiler.is_empty() {
-		root.insert("compiler".into(), compiler.into());
-	}
-	root.insert("rojo".into(), rojo.into());
-	let text = toml::to_string_pretty(&root)?;
-	File::create_new(FILE)
-		.map_err(|err| format!("No se pudo crear {FILE}: {err}"))?
-		.write_all(text.as_bytes())?;
-	Ok(())
 }

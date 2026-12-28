@@ -37,6 +37,7 @@ Mantén `rbxtsc` disponible mientras validas tu juego en Studio. Desde el reposi
 ```bash
 ./lunarc setup
 proyecto=/ruta/a/una/copia-del-proyecto
+./lunarc init "$proyecto" --dry-run
 ./lunarc init "$proyecto"
 ./lunarc list "$proyecto"
 ./lunarc dev "$proyecto"

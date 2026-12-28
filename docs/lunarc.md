@@ -164,6 +164,17 @@ Para adjuntar un diagnóstico a una incidencia usa `lunarc doctor --share > info
 
 Para importar TypeScript, instala primero las dependencias. Conserva `roblox-ts@3.0.0` y sus comandos habituales. Usa una **copia de trabajo** para el desarrollo con Lunarc. Tanto Lunarc como rbxtsc escriben en las rutas de salida de ese proyecto. Evita ejecutar dos compiladores sobre la misma carpeta.
 
+Para previsualizar la importación en una carpeta sin manifiesto, ejecuta lo siguiente.
+
+```bash
+lunarc init ./mi-juego --language luau --dry-run --yes
+lunarc init ./mi-juego --language luau --yes
+```
+
+La primera orden imprime en la salida estándar el TOML que crearía la segunda. Los mapas, puertos, destinos y avisos aparecen en la salida de error. El ensayo no configura Studio, ni escribe archivos de cliente o preferencias. Si ya existe un lugar como `main.rbxlx`, la importación escoge otro destino libre como `main.lunarc-1.rbxlx`. El destino queda fijo en el manifiesto para las compilaciones siguientes.
+
+La previsualización señala carpetas y scripts en el primer nivel de las fuentes para los que no encuentra rutas directas. Es una aproximación. En proyectos TypeScript con archivos de Rojo propios, revisa la salida del compilador con `lunarc why ARCHIVO` tras importar.
+
 ## Un archivo para todos los mapas
 
 Desde el fork, indica la carpeta del proyecto. Si ya tienes un `lunarc.toml`, omite el paso de inicialización.
@@ -176,7 +187,7 @@ proyecto=/ruta/a/tu/copia
 ./lunarc dev "$proyecto"
 ```
 
-`init` crea `lunarc.toml` sin sobrescribir un archivo existente. Detecta los archivos `*.project.json` de la raíz. Si hay varios, reserva `default.project.json` para resolver las importaciones del compilador. Si la carpeta aún no tiene proyectos de Rojo, crea un mapa inicial con los módulos en `ReplicatedStorage.TS`.
+`init` crea `lunarc.toml` sin sobrescribir un archivo existente. Detecta los archivos `*.project.json` de la raíz. Si hay varios y usas TypeScript, reserva `default.project.json` para resolver las importaciones del compilador. Sin proyectos de Rojo, detecta `src/server`, `src/client` y `src/shared` en ambos lenguajes y monta cada carpeta en su servicio. Si faltan las tres, el destino predeterminado es `ServerStorage.Source` para Luau y `ReplicatedStorage.TS` para TypeScript. Revisa los módulos privados y las rutas de salida antes de conectar Studio.
 
 ### Reutilizar proyectos de Rojo
 
