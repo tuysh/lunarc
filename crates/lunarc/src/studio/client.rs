@@ -101,7 +101,7 @@ impl Setup {
 		if matches!(self.profile, Profile::Remote { .. }) {
 			writeln!(
 				io::stdout(),
-				"Comprueba el acceso por SSH con clave. Usa lunarc tunnel para conectar Rojo."
+				"Comprueba el acceso por SSH con clave. Usa lunarc dev --tunnel para conectar Rojo."
 			)?;
 		}
 		writeln!(

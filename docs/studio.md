@@ -67,22 +67,18 @@ lunarc mcp setup --mcp tuxblox --gateway "/ruta/a/TuxBlox/studio-mcp" --client v
 
 1. Desde Linux, comprueba que `ssh estudio` llega al equipo que ejecuta Studio. Puedes usar `usuario@equipo` o un alias de `~/.ssh/config`. Comprueba la identidad del equipo y configura la autenticación por clave o agente. El cliente MCP usa SSH sin terminal ni preguntas. Si necesitas otro puerto, usa `--ssh-port 2222` o decláralo en el alias.
 2. Abre Studio con el **mismo usuario del equipo remoto**. Activa el servidor MCP. En Windows el comando remoto usa el `mcp.bat` oficial en `%LOCALAPPDATA%\Roblox` desde `cmd.exe`. También hay opciones `--remote-os macos`, `vinegar` para la instalación nativa y `tuxblox` para la ruta predeterminada.
-3. Configura el cliente y ejecuta `lunarc dev`. Para conectar también el plugin de Rojo en el otro equipo, abre una segunda terminal con `lunarc tunnel`.
+3. Configura el cliente y ejecuta `lunarc dev --tunnel`. Si necesitas un lugar inicial, añade `--build` y abre una copia del archivo generado en el equipo con Studio.
 
 ```bash
 lunarc mcp setup --mcp remote --host estudio --remote-os windows --client codex --yes
-lunarc dev
+lunarc dev --tunnel
 ```
 
-```bash
-lunarc tunnel
-```
+El túnel solicita un reenvío inverso de cada puerto de Rojo en la interfaz `127.0.0.1` remota hacia el mismo puerto en `127.0.0.1` de Linux. Mantén `GatewayPorts no` en el servidor SSH y permite el reenvío remoto. En Studio conecta el plugin a `127.0.0.1` con el puerto indicado por `dev`. El túnel transporta Rojo. El cliente MCP abre su propia conexión SSH cuando la necesita.
 
-El túnel solicita un reenvío inverso de cada puerto de Rojo en la interfaz `127.0.0.1` remota hacia el mismo puerto en `127.0.0.1` de Linux. Mantén `GatewayPorts no` en el servidor SSH y permite el reenvío remoto. En Studio conecta el plugin a `127.0.0.1` con el puerto de `lunarc list`. El túnel transporta Rojo. El cliente MCP abre su propia conexión SSH cuando la necesita.
+Para servir solo un mapa, ejecuta `lunarc dev lobby 45001 --tunnel`. Ctrl+C detiene todos los procesos de esa sesión. Si ya tienes `lunarc dev lobby 45001` activo, abre solo el túnel desde otra terminal con `lunarc tunnel --place lobby --port 45001`. Si el servidor rechaza el reenvío, comprueba su configuración y que el puerto remoto esté libre.
 
-Para reenviar solo un mapa, usa `lunarc tunnel --place lobby`. Si elegiste un puerto temporal con `lunarc dev lobby 45001`, repítelo con `lunarc tunnel --place lobby --port 45001`. Termina cada sesión con Ctrl+C. Si el servidor rechaza el reenvío, comprueba su configuración y que el puerto remoto esté libre.
-
-**Solo Rojo, sin MCP.** Con `dev` activo, ejecuta `lunarc tunnel --host estudio` en otra terminal. Un alias temporal y su puerto SSH opcional (`--ssh-port 2222`) se aplican a esa sesión. El perfil de MCP permanece intacto.
+**Solo Rojo, sin MCP.** Ejecuta `lunarc dev --tunnel --host estudio`, o bien `lunarc tunnel --host estudio` en otra terminal si ya tienes `dev` activo. Un alias temporal y su puerto SSH opcional (`--ssh-port 2222`) se aplican a esa sesión. El perfil de MCP permanece intacto.
 
 Antes de abrir el túnel, Lunarc consulta `/api/rojo` en la interfaz local y coteja el nombre del proyecto de cada mapa. Puedes revisar los puertos del manifiesto con `lunarc doctor --live`. La comprobación detecta errores de configuración. Dos copias del mismo proyecto pueden compartir nombre. Usa un equipo y un servidor de confianza. Rojo valida el puerto de la cabecera HTTP `Host`, así que el puerto de cada mapa debe coincidir a ambos lados del túnel.
 

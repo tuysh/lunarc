@@ -19,11 +19,10 @@ El asistente te pide el nombre, la carpeta, la plantilla, el lenguaje y la conex
 # Desde la carpeta del juego
 lunarc check
 lunarc test
-lunarc build
-lunarc dev
+lunarc dev --build
 ```
 
-Las [pruebas locales con Lune](docs/lunarc.md#probar-módulos-sin-abrir-studio) comprueban los módulos compartidos. Para jugar, abre el archivo de `dist/` en Studio y conecta el plugin de Rojo al puerto que muestra `lunarc list`.
+Las [pruebas locales con Lune](docs/lunarc.md#probar-módulos-sin-abrir-studio) comprueban los módulos compartidos. Para jugar, abre el archivo de `dist/` en Studio y conecta el plugin de Rojo al puerto que muestra `dev`. Con Studio en otro equipo puedes iniciar el [túnel SSH](docs/studio.md#studio-en-otro-equipo) en esa misma terminal.
 
 **Instalación ligera.** Si solo necesitas Luau, usa `./lunarc setup --luau-only --link`. Después puedes crear un juego sin conexión con `lunarc new isla --language luau --yes`. Consulta el [flujo de Luau](docs/lunarc.md#programar-en-luau) para comprobar la sintaxis y sincronizar el código al guardar.
 

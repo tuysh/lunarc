@@ -130,6 +130,12 @@ pub struct Tunnel {
 	/// Mismo puerto temporal que se indicó a dev o serve.
 	#[usage(long, requires = "--place")]
 	port: Option<u16>,
+	#[usage(flatten)]
+	target: Target,
+}
+
+#[derive(Debug, usage_rs::Args)]
+pub struct Target {
 	/// Alias SSH o usuario@equipo para esta sesión, incluso sin MCP.
 	#[usage(long)]
 	host: Option<String>,
@@ -138,14 +144,24 @@ pub struct Tunnel {
 	ssh_port: Option<u16>,
 }
 
+impl Target {
+	pub const fn is_explicit(&self) -> bool {
+		self.host.is_some()
+	}
+
+	pub fn profile(self, root: &Path) -> Result<Profile> {
+		match self.host {
+			Some(host) => Profile::ssh_target(host, self.ssh_port),
+			None => Profile::load(root),
+		}
+	}
+}
+
 impl Tunnel {
 	pub fn execute(self) -> Result<u8> {
 		let root = self.project.root()?;
 		env::set_current_dir(&root)?;
-		let profile = match self.host {
-			Some(host) => Profile::ssh_target(host, self.ssh_port)?,
-			None => Profile::load(&root)?,
-		};
+		let profile = self.target.profile(&root)?;
 		let config = manifest::Config::load()?;
 		let mut args = Vec::from_iter(self.place);
 		if let Some(port) = self.port {

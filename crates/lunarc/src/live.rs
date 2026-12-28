@@ -1,0 +1,208 @@
+//! Own all processes used by an interactive Rojo session.
+
+use std::env;
+use std::io::{self, Write};
+use std::net::{Ipv4Addr, TcpListener};
+use std::process::Command;
+use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
+
+use crate::manifest::{Config, Language, Place, ProjectDir};
+use crate::{
+	INTERRUPTED, Inputs, Processes, Result, compiler_path, doctor, luau, package, rojo, run, selection, sourcemap,
+	studio,
+};
+
+#[derive(Debug, usage_rs::Args)]
+pub struct Dev {
+	#[usage(flatten)]
+	session: Session,
+	/// Empaqueta los lugares seleccionados una vez antes de abrir Rojo.
+	#[usage(long)]
+	build: bool,
+}
+
+#[derive(Debug, usage_rs::Args)]
+pub struct Session {
+	/// Alias del mapa en lunarc.toml. Sin alias, sirve todos los mapas.
+	#[usage(arg, value_name = "MAPA")]
+	place: Option<String>,
+	/// Puerto temporal para un mapa.
+	#[usage(arg, value_name = "PUERTO")]
+	port: Option<String>,
+	/// Asigna un puerto local libre a cada mapa cuyo puerto ya esté ocupado.
+	#[usage(long)]
+	auto_port: bool,
+	/// Sincroniza .lunarc/sourcemap.json para el editor. Elige un único mapa.
+	#[usage(long)]
+	sourcemap: bool,
+	/// Inicia SSH cuando Rojo esté listo. Usa el perfil remoto o indica --host.
+	#[usage(long)]
+	tunnel: bool,
+	#[usage(flatten)]
+	target: studio::Target,
+}
+
+impl Dev {
+	pub fn execute(self) -> Result<u8> {
+		self.session.launch(true, self.build)
+	}
+}
+
+impl Session {
+	pub fn serve(self) -> Result<u8> {
+		self.launch(false, false)
+	}
+
+	fn launch(self, dev: bool, build: bool) -> Result<u8> {
+		if !self.tunnel && self.target.is_explicit() {
+			return Err("Usa --tunnel junto con --host para iniciar SSH.".into());
+		}
+		if self.auto_port && self.port.is_some() {
+			return Err("Elige un puerto explícito o --auto-port.".into());
+		}
+		let root = ProjectDir::default().root()?;
+		env::set_current_dir(&root)?;
+		ctrlc::set_handler(|| INTERRUPTED.store(true, Ordering::Relaxed))?;
+		let config = Config::load()?;
+		let args: Vec<_> = self.place.into_iter().chain(self.port).collect();
+		let (places, port) = selection(&config, &args, true)?;
+		if places.is_empty() {
+			return Err("No hay mapas en [rojo].".into());
+		}
+		if self.sourcemap && places.len() != 1 {
+			return Err("Selecciona un solo mapa para --sourcemap. Consulta lunarc list.".into());
+		}
+
+		// Reserve all preferred ports first. An ephemeral port must never displace
+		// another map whose preferred port was available.
+		let sockets: Vec<_> = places
+			.iter()
+			.map(|p| doctor::reserve(p, port.unwrap_or(p.port), self.auto_port))
+			.collect::<Result<_>>()?;
+		let sockets: Vec<_> = sockets
+			.into_iter()
+			.map(|sock| sock.map_or_else(|| TcpListener::bind((Ipv4Addr::LOCALHOST, 0)), Ok))
+			.collect::<io::Result<_>>()?;
+		let ports: Vec<_> = sockets
+			.iter()
+			.map(|s| s.local_addr().map(|a| a.port()))
+			.collect::<io::Result<_>>()?;
+		let tunnel = if self.tunnel {
+			Some(self.target.profile(&root)?.tunnel(&ports)?)
+		} else {
+			None
+		};
+
+		let mut inputs = Inputs::default();
+		let mut commands = Vec::new();
+		for (place, &local) in places.iter().zip(&ports) {
+			commands.push(inputs.rojo_task(&config, place, Some(local))?);
+		}
+		if dev {
+			let status = prepare(&config, &mut inputs, &mut commands, build)?;
+			if status != 0 {
+				return Ok(status);
+			}
+		}
+		if build {
+			let status = package(&config, &places, &mut inputs)?;
+			if status != 0 {
+				return Ok(status);
+			}
+			for place in &places {
+				writeln!(io::stderr(), "Abre en Studio · {}", root.join(&place.output).display())?;
+			}
+		}
+
+		let mut children = Processes::default();
+		let watch = if self.sourcemap {
+			Some(sourcemap::Watch::start(&config, places[0], &mut inputs, &mut children)?)
+		} else {
+			None
+		};
+		drop(sockets);
+		for command in &mut commands {
+			if INTERRUPTED.load(Ordering::Relaxed) {
+				return Ok(130);
+			}
+			children.start(command)?;
+		}
+		supervise(&config, &places, &ports, &mut children, watch.as_ref(), tunnel)
+	}
+}
+
+// Reuse the settings and compiler for the initial build and the file watcher.
+fn prepare(config: &Config, inputs: &mut Inputs, commands: &mut Vec<Command>, build: bool) -> Result<u8> {
+	let watch = match config.project.language {
+		Language::Luau => {
+			if build {
+				let status = luau::check(config.project.source(), &[], false)?;
+				if status != 0 {
+					return Ok(status);
+				}
+			}
+			let mut watch = Command::new(env::current_exe()?);
+			watch.args(["check", "--watch"]);
+			watch
+		}
+		Language::Typescript => {
+			let mut compiler = inputs.compiler(config, &compiler_path())?;
+			let status = run(std::slice::from_mut(&mut compiler), false)?;
+			if status != 0 {
+				return Ok(status);
+			}
+			compiler.args(["--watch", "--no-clear"]);
+			compiler
+		}
+	};
+	commands.insert(0, watch);
+	Ok(0)
+}
+
+fn supervise(
+	config: &Config,
+	places: &[&Place],
+	ports: &[u16],
+	children: &mut Processes,
+	watch: Option<&sourcemap::Watch<'_>>,
+	mut tunnel: Option<Command>,
+) -> Result<u8> {
+	let start = Instant::now();
+	let mut pending: Vec<_> = places.iter().copied().zip(ports.iter().copied()).collect();
+	let mut ssh = Processes::default();
+	loop {
+		if let Some(code) = children.poll(true)? {
+			return Ok(code);
+		}
+		if let Some(code) = ssh.poll(true)? {
+			writeln!(io::stderr(), "Terminó el túnel SSH. Se detiene la sesión de Rojo.")?;
+			return Ok(code);
+		}
+		if let Some(watch) = watch {
+			watch.update(true)?;
+		}
+		if !pending.is_empty() {
+			for i in (0..pending.len()).rev() {
+				let (place, port) = pending[i];
+				if rojo::identify(config, place, port)?.is_some() {
+					writeln!(io::stderr(), "Rojo · {} → 127.0.0.1:{port}", place.alias)?;
+					pending.swap_remove(i);
+				} else if start.elapsed() > Duration::from_secs(30) {
+					return Err(format!("Rojo sigue sin responder para {} en 127.0.0.1:{port}.", place.alias).into());
+				}
+			}
+			if pending.is_empty() {
+				if let Some(command) = tunnel.as_mut() {
+					writeln!(io::stderr(), "Abriendo el túnel SSH para Rojo en los mismos puertos…")?;
+					ssh.start(command)?;
+				}
+				writeln!(
+					io::stderr(),
+					"Conecta el plugin de Rojo en Studio. Ctrl+C detiene toda la sesión."
+				)?;
+			}
+		}
+		std::thread::sleep(Duration::from_millis(50));
+	}
+}

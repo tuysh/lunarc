@@ -4,6 +4,7 @@ mod analyze;
 mod cli;
 mod doctor;
 mod inputs;
+mod live;
 mod luau;
 mod manifest;
 mod prompt;
@@ -49,7 +50,7 @@ fn execute() -> Result<u8> {
 	}
 	if matches!(
 		action.as_str(),
-		"new" | "init" | "mcp" | "tunnel" | "doctor" | "test" | "sourcemap" | "analyze" | "why"
+		"new" | "init" | "mcp" | "tunnel" | "doctor" | "test" | "sourcemap" | "analyze" | "why" | "dev" | "serve"
 	) {
 		return cli::execute();
 	}
@@ -89,70 +90,33 @@ fn run_project(config: &Config, action: &str, args: &[String]) -> Result<u8> {
 		watch.arg("--watch").args(args);
 		return run(&mut [watch], true);
 	}
-	if !matches!(action, "dev" | "build" | "compile" | "serve") {
+	if !matches!(action, "build" | "compile") {
 		return Err(format!("Comando desconocido: {action}").into());
 	}
-	let serve = matches!(action, "dev" | "serve");
-	let (places, port) = selection(config, args, serve)?;
-	if serve && places.is_empty() {
-		return Err("No hay mapas en [rojo]".into());
-	}
-	if serve {
-		for place in &places {
-			doctor::check_port(place, port.unwrap_or(place.port))?;
-		}
-	}
-	let mut tasks = Vec::new();
-	if action != "compile" {
-		for place in &places {
-			let port = serve.then_some(port.unwrap_or(place.port));
-			tasks.push(inputs.rojo_task(config, place, port)?);
-		}
-	}
-	if native {
-		if action == "build" {
-			let status = luau::check(config.project.source(), &[], false)?;
-			if status != 0 {
-				return Ok(status);
-			}
-		} else if action == "dev" {
-			let mut watch = Command::new(env::current_exe()?);
-			watch.args(["check", "--watch"]);
-			tasks.insert(0, watch);
-		}
-	} else if action != "serve" {
-		let mut compiler = inputs.compiler(config, &binary)?;
-		let status = run(std::slice::from_mut(&mut compiler), false)?;
-		if status != 0 || action == "compile" {
-			return Ok(status);
-		}
-		if action == "dev" {
-			compiler.args(["--watch", "--no-clear"]);
-			tasks.insert(0, compiler);
-		}
-	}
-	if serve {
-		for place in &places {
-			writeln!(
-				io::stderr(),
-				"Rojo · {} → 127.0.0.1:{}",
-				place.alias,
-				port.unwrap_or(place.port)
-			)?;
-		}
-		writeln!(
-			io::stderr(),
-			"Conecta el plugin de Rojo en Studio. Ctrl+C detiene toda la sesión."
-		)?;
+	let (places, _) = selection(config, args, false)?;
+	let status = if native {
+		luau::check(config.project.source(), &[], false)?
 	} else {
-		for place in places {
-			if let Some(parent) = place.output.parent() {
-				fs::create_dir_all(parent)?;
-			}
+		run(&mut [inputs.compiler(config, &binary)?], false)?
+	};
+	if status != 0 || action == "compile" {
+		return Ok(status);
+	}
+	package(config, &places, &mut inputs)
+}
+
+fn package(config: &Config, places: &[&Place], inputs: &mut Inputs) -> Result<u8> {
+	let mut tasks = Vec::new();
+	for place in places {
+		tasks.push(inputs.rojo_task(config, place, None)?);
+	}
+	for place in places {
+		if let Some(parent) = place.output.parent() {
+			fs::create_dir_all(parent)?;
 		}
 	}
-	if serve || config.parallel {
-		return run(&mut tasks, serve);
+	if config.parallel {
+		return run(&mut tasks, false);
 	}
 	for command in tasks {
 		let status = run(&mut [command], false)?;
@@ -235,6 +199,34 @@ fn selection<'a>(config: &'a Config, args: &[String], serve: bool) -> Result<(Ve
 #[derive(Default)]
 struct Processes(Vec<Child>);
 
+impl Processes {
+	fn start(&mut self, command: &mut Command) -> Result<&mut Child> {
+		let child = command
+			.spawn()
+			.map_err(|err| format!("No se pudo iniciar {}: {err}", command.get_program().to_string_lossy()))?;
+		let index = self.0.len();
+		self.0.push(child);
+		Ok(&mut self.0[index])
+	}
+
+	fn poll(&mut self, live: bool) -> Result<Option<u8>> {
+		if INTERRUPTED.load(Ordering::Relaxed) {
+			return Ok(Some(130));
+		}
+		for i in (0..self.0.len()).rev() {
+			if self.0[i].try_wait()?.is_some() {
+				let status = self.0.swap_remove(i).wait()?;
+				if live || !status.success() {
+					return Ok(Some(
+						status.code().and_then(|code| u8::try_from(code).ok()).unwrap_or(1),
+					));
+				}
+			}
+		}
+		Ok(None)
+	}
+}
+
 impl Drop for Processes {
 	fn drop(&mut self) {
 		for child in &mut self.0 {
@@ -256,25 +248,14 @@ fn run_for(commands: &mut [Command], live: bool, timeout: Option<Duration>) -> R
 		if INTERRUPTED.load(Ordering::Relaxed) {
 			return Ok(130);
 		}
-		let child = command
-			.spawn()
-			.map_err(|err| format!("No se pudo iniciar {}: {err}", command.get_program().to_string_lossy()))?;
-		children.0.push(child);
+		children.start(command)?;
 	}
 	while !children.0.is_empty() {
-		if INTERRUPTED.load(Ordering::Relaxed) {
-			return Ok(130);
+		if let Some(code) = children.poll(live)? {
+			return Ok(code);
 		}
 		if timeout.is_some_and(|limit| start.elapsed() >= limit) {
 			return Ok(124);
-		}
-		for i in (0..children.0.len()).rev() {
-			if children.0[i].try_wait()?.is_some() {
-				let status = children.0.swap_remove(i).wait()?;
-				if live || !status.success() {
-					return Ok(status.code().and_then(|code| u8::try_from(code).ok()).unwrap_or(1));
-				}
-			}
 		}
 		if !children.0.is_empty() {
 			std::thread::sleep(Duration::from_millis(if live { 100 } else { 5 }));

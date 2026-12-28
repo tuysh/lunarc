@@ -24,6 +24,10 @@ enum Action {
 	Mcp(studio::Mcp),
 	/// Reenvía los puertos de Rojo al equipo de Studio por SSH.
 	Tunnel(studio::Tunnel),
+	/// Compila al guardar y sirve uno o todos los mapas con Rojo.
+	Dev(crate::live::Dev),
+	/// Sirve uno o todos los mapas en Rojo sin iniciar el compilador.
+	Serve(crate::live::Session),
 	/// Revisa el entorno, el proyecto, sus herramientas y los puertos de Rojo.
 	Doctor(crate::doctor::Doctor),
 	/// Ejecuta las pruebas locales de tests/ con Lune. Usa solo proyectos de confianza.
@@ -83,6 +87,8 @@ pub fn execute() -> Result<u8> {
 		Action::Init(import) => import.import(),
 		Action::Mcp(mcp) => mcp.execute(),
 		Action::Tunnel(tunnel) => tunnel.execute(),
+		Action::Dev(dev) => dev.execute(),
+		Action::Serve(session) => session.serve(),
 		Action::Doctor(doctor) => doctor.run(),
 		Action::Test(tests) => tests.run(),
 		Action::Sourcemap(map) => map.run(),

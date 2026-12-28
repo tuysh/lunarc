@@ -368,11 +368,17 @@ impl Report {
 }
 
 pub fn check_port(place: &Place, port: u16) -> Result<()> {
-	TcpListener::bind((Ipv4Addr::LOCALHOST, port)).map_err(|err| {
-		format!(
+	reserve(place, port, false).map(drop)
+}
+
+pub fn reserve(place: &Place, port: u16, auto: bool) -> Result<Option<TcpListener>> {
+	match TcpListener::bind((Ipv4Addr::LOCALHOST, port)) {
+		Ok(socket) => Ok(Some(socket)),
+		Err(err) if auto && err.kind() == io::ErrorKind::AddrInUse => Ok(None),
+		Err(err) => Err(format!(
 			"{} · No se puede usar 127.0.0.1:{port} ({err}). Prueba lunarc dev {} OTRO_PUERTO.",
 			place.alias, place.alias
 		)
-	})?;
-	Ok(())
+		.into()),
+	}
 }

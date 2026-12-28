@@ -19,7 +19,8 @@ Uso desde Linux
   lunarc mcp test [PROYECTO] [--json]     Consulta el servidor sin ejecutar herramientas
   lunarc tunnel [PROYECTO] [--host EQUIPO] Reenvía Rojo al equipo remoto de Studio
   lunarc list [PROYECTO] [--json]         Muestra los mapas, salidas y puertos declarados
-  lunarc dev PROYECTO [LUGAR [PUERTO]]    Compila al guardar y sincroniza con Rojo
+  lunarc dev [PROYECTO] [LUGAR [PUERTO]]  Compila al guardar y sincroniza con Rojo
+    --build --sourcemap --auto-port --tunnel [--host EQUIPO]   Consulta lunarc dev --help
   lunarc build PROYECTO [LUGAR ...]       Compila una vez y empaqueta los lugares indicados
   lunarc compile PROYECTO                 Genera solo Luau
   lunarc check PROYECTO [--watch] [--json]  Comprueba tipos de TypeScript o sintaxis de Luau

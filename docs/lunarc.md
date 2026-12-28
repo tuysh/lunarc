@@ -33,8 +33,7 @@ lunarc new islas --name "Islas del Sur" --template multiplace --install --yes
 cd islas
 lunarc list
 lunarc check
-lunarc build
-lunarc dev
+lunarc dev --build
 ```
 
 Abre `dist/lobby.rbxlx` o `dist/game.rbxlx` en Studio. Conecta el plugin de Rojo al puerto indicado por `lunarc list` y pulsa Play. Aparecerá una plataforma y verás el saludo del servidor y el del cliente en Output. Cambia `src/shared/config.ts` y comprueba el resultado en ambos lugares. Para concentrarte en uno, usa `lunarc dev lobby`.
@@ -50,8 +49,7 @@ lunarc new islas --name "Islas del Sur" --language luau --template multiplace --
 cd islas
 lunarc doctor
 lunarc check
-lunarc build
-lunarc dev lobby
+lunarc dev lobby --build
 ```
 
 Abre `dist/lobby.rbxlx` en Studio y conecta Rojo. Al modificar `src/shared/config.luau`, ambos lugares usan el mismo módulo. Con `language = "luau"`, las rutas de cada tabla `paths` parten de `project.source`, que vale `src` por defecto. Rojo lee los archivos directamente. Omite `project.tsconfig`, `project.output` y la tabla `[compiler]`.
@@ -61,6 +59,25 @@ Abre `dist/lobby.rbxlx` en Studio y conecta Rojo. Al modificar `src/shared/confi
 - `build` comprueba la sintaxis antes de empaquetar. `dev` mantiene Rojo y el diagnóstico en vivo. Rojo sincroniza incluso los cambios con errores durante la sesión. `serve` abre solo Rojo.
 - Para importar Luau existente, usa `lunarc init --language luau`. Se conservan todos los proyectos de Rojo de la raíz, incluido `default.project.json`. Si tienes un proyecto de Rojo sin carpeta `src`, la comprobación parte de `.`. Ajusta `project.source` para limitar su alcance.
 - Sin proyectos de Rojo, `init` reconoce `src/server`, `src/client` y `src/shared`. Si faltan los tres, monta `src` en `ServerStorage.Source`. Revisa las rutas antes de sincronizar para mantener privado el código del servidor.
+
+## Trabajar en una sola terminal
+
+Desde un proyecto con varios lugares, puedes elegir uno para la sesión. El ejemplo abre Rojo y mantiene actualizado el árbol de instancias del editor.
+
+```bash
+lunarc dev lobby --build --sourcemap
+lunarc dev lobby --auto-port
+lunarc dev lobby 45001 --tunnel --host estudio
+```
+
+Ejecuta una de las líneas y detén la sesión con Ctrl+C. Sin alias, `dev` abre todos los lugares.
+
+- `--build` comprueba y empaqueta cada lugar seleccionado antes de arrancar los servidores. Muestra la ruta absoluta del archivo que debes abrir en Studio. El lugar en disco es una instantánea inicial. Para actualizarlo, repite el empaquetado al terminar la sesión.
+- `--sourcemap` actualiza `.lunarc/sourcemap.json` al cambiar el árbol. Selecciona un único lugar para el editor.
+- `--auto-port` elige puertos temporales solo para los que ya estén ocupados en Linux. Usa los puertos que muestra la sesión. `lunarc list` y `doctor --live` siguen consultando el TOML original. Puedes trabajar así en dos copias del juego.
+- `--tunnel` espera a que cada mapa de Rojo responda antes de iniciar SSH. Si se interrumpe el túnel, también se detienen el compilador y los servidores. Consulta la [guía de Studio remoto](studio.md#studio-en-otro-equipo).
+
+`serve` admite las mismas opciones salvo `--build` y utiliza los archivos existentes sin arrancar el compilador.
 
 ## Tipos de Roblox y mapas del editor
 

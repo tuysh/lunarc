@@ -6,7 +6,7 @@ use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::Ordering;
-use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::mpsc;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -167,16 +167,31 @@ impl Sourcemap {
 			emit(&read(&config, place)?, self.write)?;
 			return Ok(0);
 		}
-		self.watch(&config, place)
-	}
-
-	fn watch(&self, config: &Config, place: &Place) -> Result<u8> {
 		let mut inputs = Inputs::default();
+		let mut guard = Processes::default();
+		let watch = Watch::start(&config, place, &mut inputs, &mut guard)?;
+		loop {
+			watch.update(self.write)?;
+			if let Some(code) = guard.poll(true)? {
+				return Ok(code);
+			}
+			std::thread::sleep(Duration::from_millis(50));
+		}
+	}
+}
+
+/// Keep the Rojo watcher itself in the session so that no helper survives Ctrl+C.
+pub struct Watch<'a> {
+	place: &'a Place,
+	lines: mpsc::Receiver<io::Result<String>>,
+}
+
+impl<'a> Watch<'a> {
+	pub fn start(config: &Config, place: &'a Place, inputs: &mut Inputs, children: &mut Processes) -> Result<Self> {
 		let file = inputs.rojo(config, place)?;
-		let mut child = command(&file).arg("--watch").stdout(Stdio::piped()).spawn()?;
+		let child = children.start(command(&file).arg("--watch").stdout(Stdio::piped()))?;
 		let stdout = child.stdout.take().ok_or("Falta la salida de Rojo.")?;
-		let mut guard = Processes(vec![child]);
-		let (tx, rx) = mpsc::sync_channel(1);
+		let (tx, lines) = mpsc::sync_channel(1);
 		std::thread::spawn(move || {
 			for line in BufReader::new(stdout).lines() {
 				if tx.send(line).is_err() {
@@ -184,16 +199,13 @@ impl Sourcemap {
 				}
 			}
 		});
-		while !INTERRUPTED.load(Ordering::Relaxed) {
-			match rx.recv_timeout(Duration::from_millis(50)) {
-				Ok(line) => emit(&parse(line?.as_bytes(), place)?, self.write)?,
-				Err(RecvTimeoutError::Timeout) => {}
-				Err(RecvTimeoutError::Disconnected) => {
-					let status = guard.0[0].wait()?;
-					return Ok(status.code().and_then(|code| u8::try_from(code).ok()).unwrap_or(1));
-				}
-			}
+		Ok(Self { place, lines })
+	}
+
+	pub fn update(&self, write: bool) -> Result<()> {
+		if let Ok(line) = self.lines.try_recv() {
+			emit(&parse(line?.as_bytes(), self.place)?, write)?;
 		}
-		Ok(130)
+		Ok(())
 	}
 }
