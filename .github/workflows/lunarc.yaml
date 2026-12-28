@@ -1,0 +1,61 @@
+name: Lunarc Linux
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/lunarc.yaml"
+      - "Cargo.*"
+      - "crates/lunarc/**"
+      - "crates/rotor_cli/**"
+      - "lunarc"
+      - "lunarc.example.toml"
+      - "scripts/lunarc/**"
+      - "test/lunarc*.js"
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lunarc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      MBX_DISABLE: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust and Node
+        uses: ./.github/actions/setup-rust
+        with:
+          cache-key: lunarc
+          tools: node shellcheck
+
+      - name: Check scripts, formatting and Rust
+        run: |
+          shellcheck lunarc scripts/lunarc/setup.sh
+          cargo fmt --check -p lunarc
+          cargo clippy --locked -p lunarc --all-targets -- -D warnings
+          cargo test --locked -p lunarc
+
+      - name: Install local tools and verify the Lunarc version
+        run: |
+          ./lunarc setup
+          version=$(./lunarc --version)
+          if [[ "$GITHUB_REF_TYPE" == tag && "v${version#lunarc }" != "$GITHUB_REF_NAME" ]]; then
+            echo "La etiqueta $GITHUB_REF_NAME no coincide con $version" >&2
+            exit 1
+          fi
+
+      - name: Test Linux workflows
+        run: node --test test/lunarc*.test.js

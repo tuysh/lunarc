@@ -475,6 +475,8 @@ jobs:
     timeout-minutes: 10
 
   validate:
+    # This pipeline publishes upstream Sloptor packages. Lunarc tags have their own version.
+    if: github.repository == 'howmanyslop/sloptor' || github.ref_type != 'tag'
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
