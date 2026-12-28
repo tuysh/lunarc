@@ -1,0 +1,83 @@
+# Roblox Studio desde Linux
+
+Rojo sincroniza el código de cada lugar. El servidor [MCP integrado en Studio](https://create.roblox.com/docs/studio/mcp) permite que un cliente de IA inspeccione y modifique el lugar abierto. Puedes usar Rojo sin MCP y decidir más tarde si quieres habilitarlo.
+
+## Elegir la conexión
+
+En una terminal, `lunarc new` e `init` ofrecen las cuatro opciones. Para cambiar la elección entra en la carpeta de tu proyecto y ejecuta `lunarc mcp setup`. Si trabajas desde el fork, también puedes usar `./lunarc mcp setup /ruta/al/proyecto`. Ninguno de estos pasos inicia Studio ni abre una sesión SSH.
+
+| Opción | Preparación | Comando sin preguntas |
+| --- | --- | --- |
+| Sin MCP | Útil para empezar solo con Rojo | `lunarc mcp setup --mcp none --yes` |
+| Vinegar | Instala y abre Studio al menos una vez | `lunarc mcp setup --mcp vinegar --yes` |
+| TuxBlox | Localiza `studio-mcp` en el lanzador | `lunarc mcp setup --mcp tuxblox --yes` |
+| Otro equipo | Comprueba SSH desde Linux | `lunarc mcp setup --mcp remote --host estudio --remote-os windows --yes` |
+
+Puedes pasar los mismos parámetros al crear un juego.
+
+```bash
+lunarc new taller --name "Taller de islas" --mcp vinegar --client codex --install --yes
+cd taller
+lunarc build
+lunarc mcp status
+```
+
+**En Studio**, abre un lugar de prueba y ve a Assistant → … → Manage MCP Servers → Enable Studio as MCP server. Usa solo clientes y proyectos de confianza. Un cliente con acceso a Studio puede cambiar objetos y ejecutar código. Revisa los permisos, las ediciones y las propuestas de sincronización de Rojo.
+
+## Conectar el cliente
+
+En el asistente puedes crear el archivo del cliente o elegir la configuración manual. `--client` solo crea archivos nuevos. Si el archivo ya existe, copia únicamente la entrada `roblox-studio` que muestra `lunarc mcp config` dentro de la sección correspondiente. Conserva los demás servidores.
+
+| Cliente | Archivo en el proyecto | Entrada para integrar |
+| --- | --- | --- |
+| Codex | `.codex/config.toml` | `lunarc mcp config --format codex` |
+| Claude Code | `.mcp.json` | `lunarc mcp config --format claude` |
+| VS Code | `.vscode/mcp.json` | `lunarc mcp config --format vscode` |
+| Cursor | `.cursor/mcp.json` | `lunarc mcp config --format cursor` |
+
+Reinicia el cliente o recarga la ventana, y acepta la configuración del proyecto si confías en ella. El cliente ejecuta `lunarc mcp run` por **stdio**. No hace falta iniciar manualmente ese proceso. En Studio comprueba el indicador de conexión. Si hay varias ventanas, pide al cliente que consulte `list_roblox_studios` y use el `studio_id` del lugar correcto.
+
+### Datos locales
+
+- Lunarc guarda una preferencia privada por ruta canónica del proyecto bajo `$XDG_CONFIG_HOME/lunarc/studio/` o `~/.config/lunarc/studio/`. `lunarc mcp status` muestra dónde está el archivo. Cada desarrollador puede elegir su propio entorno. No se guardan claves ni contraseñas.
+- Las entradas de los clientes contienen rutas absolutas del lanzador y del proyecto. Las plantillas las excluyen de Git. Al importar un proyecto, revisa el archivo antes de añadirlo a Git. Si cambias de carpeta, vuelve a ejecutar `lunarc mcp setup` y actualiza esas rutas en el cliente.
+- Para desconectar el proyecto usa `lunarc mcp setup --mcp none --yes`, quita la entrada del cliente y desactiva el servidor en Studio si has terminado. El comando no interrumpe sesiones ya abiertas.
+
+## Vinegar
+
+Lunarc detecta primero la instalación nativa y después Flatpak. Puedes forzar una con `--vinegar native` o `--vinegar flatpak`. El [comando exec de Vinegar](https://github.com/vinegarhq/vinegar/blob/617dc5ffedb8e21cad57f64609bca8fcf4e4cf5e/cmd/vinegar/main.go) ejecuta el servidor con el Wine y el prefijo configurados por el lanzador.
+
+Busca `deployment/StudioMCP.exe` bajo el [directorio de datos de Vinegar](https://github.com/vinegarhq/vinegar/blob/617dc5ffedb8e21cad57f64609bca8fcf4e4cf5e/internal/dirs/dirs.go). En Linux suele ser `~/.local/share/vinegar` y en Flatpak `~/.var/app/org.vinegarhq.Vinegar/data/vinegar`. También reconoce el antiguo árbol `versions/version-*/StudioMCP.exe`. Si falta el comando `exec`, actualiza Vinegar. Comprueba que Studio se abrió con esa misma instalación.
+
+## TuxBlox
+
+Sigue la [guía de TuxBlox](https://tuxblox.net/docs/using-tuxblox/studio-mcp) para preparar el servidor de Studio. Por defecto Lunarc usa `~/.tuxblox/studio-mcp`. Para instalaciones en otra ruta, usa **Settings → Advanced → Copy MCP Gateway Location** y pega la ruta completa entre comillas.
+
+```bash
+lunarc mcp setup --mcp tuxblox --gateway "/ruta/a/TuxBlox/studio-mcp" --client vscode --yes
+```
+
+## Studio en otro equipo
+
+1. Desde Linux, comprueba que `ssh estudio` llega al equipo que ejecuta Studio. Puedes usar `usuario@equipo` o un alias de `~/.ssh/config`. Comprueba la identidad del equipo y configura la autenticación por clave o agente. El cliente MCP usa SSH sin terminal ni preguntas. Si necesitas otro puerto, usa `--ssh-port 2222` o decláralo en el alias.
+2. Abre Studio con el **mismo usuario del equipo remoto**. Activa el servidor MCP. En Windows el comando remoto usa el `mcp.bat` oficial en `%LOCALAPPDATA%\Roblox` desde `cmd.exe`. También hay opciones `--remote-os macos`, `vinegar` para la instalación nativa y `tuxblox` para la ruta predeterminada.
+3. Configura el cliente y ejecuta `lunarc dev`. Para conectar también el plugin de Rojo en el otro equipo, abre una segunda terminal con `lunarc tunnel`.
+
+```bash
+lunarc mcp setup --mcp remote --host estudio --remote-os windows --client codex --yes
+lunarc dev
+```
+
+```bash
+lunarc tunnel
+```
+
+El túnel solicita un reenvío inverso de cada puerto de Rojo en la interfaz `127.0.0.1` remota hacia el mismo puerto en `127.0.0.1` de Linux. Mantén `GatewayPorts no` en el servidor SSH y permite el reenvío remoto. En Studio conecta el plugin a `127.0.0.1` con el puerto de `lunarc list`. El túnel transporta Rojo. El cliente MCP abre su propia conexión SSH cuando la necesita.
+
+Para reenviar solo un mapa, usa `lunarc tunnel --place lobby`. Si elegiste un puerto temporal con `lunarc dev lobby 45001`, repítelo con `lunarc tunnel --place lobby --port 45001`. Termina cada sesión con Ctrl+C. Si el servidor rechaza el reenvío, comprueba su configuración y que el puerto remoto esté libre.
+
+Si solo puedes abrir SSH **desde Windows hacia Linux**, usa el [reenvío local de Rojo desde PowerShell](lunarc.md#conectar-studio-desde-windows).
+
+## Diagnóstico rápido
+
+`lunarc mcp status` verifica los ejecutables en Linux sin abrir una conexión. En modo remoto verifica que existe `ssh`. Puedes leer el resultado con `--json`. Si el cliente se queda esperando, comprueba que el perfil corresponde a la carpeta abierta, que no hay mensajes de bienvenida en la salida estándar del shell remoto y que Studio acepta conexiones. Si el ejecutable funciona pero no hay herramientas, revisa el indicador de Studio y reinicia el cliente.

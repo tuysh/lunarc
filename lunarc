@@ -13,6 +13,9 @@ Uso desde Linux
   lunarc --version                       Muestra la versión de Lunarc
   lunarc new [CARPETA] [--name NOMBRE]    Crea un juego con TypeScript, Luau y Rojo
   lunarc init [PROYECTO] [--name NOMBRE]  Importa mapas existentes en lunarc.toml
+  lunarc mcp setup [PROYECTO]             Configura Vinegar, TuxBlox o Studio por SSH
+  lunarc mcp status|config|run [PROYECTO] Comprueba o inicia la conexión con Studio
+  lunarc tunnel [PROYECTO] [--place MAPA] Reenvía Rojo al equipo remoto de Studio
   lunarc list [PROYECTO] [--json]         Muestra los mapas, salidas y puertos declarados
   lunarc dev PROYECTO [LUGAR [PUERTO]]    Compila al guardar y sincroniza con Rojo
   lunarc build PROYECTO [LUGAR ...]       Compila una vez y empaqueta los lugares indicados
@@ -42,7 +45,7 @@ case "${1:-}" in
 		if [[ $# != 3 || ! -f "$2" || ! -f "$3" ]]; then usage >&2; exit 2; fi
 		exec lune run "$root/scripts/lunarc/compare.luau" "$2" "$3"
 		;;
-	new|init|list|check|compile|dev|build|watch|serve|bench) ;;
+	new|init|mcp|tunnel|list|check|compile|dev|build|watch|serve|bench) ;;
 	*) usage >&2; exit 2 ;;
 esac
 command=$1
@@ -50,6 +53,7 @@ shift
 
 # Resolve tool overrides before switching to the project directory.
 export LUNARC_BIN
+export LUNARC_LAUNCHER="$launcher"
 LUNARC_BIN=$(realpath -m -- "${LUNARC_BIN:-$root/target/fastrel/sloptor}")
 manager() {
 	if [[ ! -x "$root/target/fastrel/lunarc" ]]; then
@@ -59,7 +63,7 @@ manager() {
 	exec "$root/target/fastrel/lunarc" "$command" "$@"
 }
 
-if [[ "$command" == new || "$command" == init ]]; then
+if [[ "$command" == new || "$command" == init || "$command" == mcp || "$command" == tunnel ]]; then
 	manager "$@"
 fi
 if [[ $# == 0 && ! -f lunarc.toml && "$command" != list ]]; then

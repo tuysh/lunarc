@@ -5,6 +5,7 @@ mod manifest;
 mod onboarding;
 mod prompt;
 mod scaffold;
+mod studio;
 
 use std::env;
 use std::fs;
@@ -39,7 +40,7 @@ fn execute() -> Result<u8> {
 		writeln!(io::stdout(), "lunarc {}", env!("CARGO_PKG_VERSION"))?;
 		return Ok(0);
 	}
-	if matches!(action.as_str(), "new" | "init") {
+	if matches!(action.as_str(), "new" | "init" | "mcp" | "tunnel") {
 		return onboarding::execute();
 	}
 	if action == "compile" && !args.is_empty() {

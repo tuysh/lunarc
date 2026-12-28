@@ -35,6 +35,8 @@ pub struct New {
 	#[usage(long)]
 	no_install: bool,
 	#[usage(flatten)]
+	studio: crate::studio::Options,
+	#[usage(flatten)]
 	interaction: Interaction,
 }
 
@@ -112,6 +114,7 @@ impl New {
 		if port == 0 || (multiple && port == u16::MAX) {
 			return Err("Elige un puerto entre 1 y 65535 y reserva uno más para el segundo mapa.".into());
 		}
+		let studio = self.studio.choose(interactive, false)?;
 		let install = self.install
 			|| (interactive && !self.no_install && prompt::confirm("¿Instalar las dependencias con npm?", true)?);
 
@@ -134,6 +137,7 @@ impl New {
 		}
 		write(&folder, "README.md", &readme(&name, places, port))?;
 		writeln!(io::stdout(), "\nCreado {name} en {}", folder.canonicalize()?.display())?;
+		studio.apply(&folder)?;
 		if install {
 			install_dependencies(&folder)?;
 		}

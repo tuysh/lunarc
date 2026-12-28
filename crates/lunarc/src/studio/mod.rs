@@ -1,0 +1,176 @@
+//! Configure the built-in Roblox Studio MCP server and connect over stdio.
+
+mod client;
+pub mod profile;
+pub mod transport;
+
+use std::env;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+
+use profile::Profile;
+use serde_json::json;
+
+use crate::manifest;
+use crate::prompt::Interaction;
+use crate::{Result, selection};
+
+pub use profile::Options;
+
+#[derive(Debug, usage_rs::Args)]
+pub struct Mcp {
+	#[usage(subcommand)]
+	command: Action,
+}
+
+#[derive(Debug, usage_rs::Subcommands)]
+enum Action {
+	/// Elige o cambia la conexión con Studio.
+	Setup(Configure),
+	/// Comprueba la configuración y los ejecutables locales sin iniciar Studio.
+	Status(Status),
+	/// Imprime la entrada de configuración para un cliente MCP.
+	Config(Client),
+	/// Inicia el transporte MCP por entrada y salida estándar.
+	Run(Project),
+}
+
+#[derive(Debug, usage_rs::Args)]
+struct Project {
+	/// Carpeta que contiene lunarc.toml.
+	#[usage(arg, value_name = "PROYECTO", default = ".")]
+	path: PathBuf,
+}
+
+impl Project {
+	fn root(&self) -> Result<PathBuf> {
+		let root = self
+			.path
+			.canonicalize()
+			.map_err(|e| format!("{}: {e}", self.path.display()))?;
+		if !root.join(manifest::FILE).is_file() {
+			return Err(format!("Falta lunarc.toml en {}. Usa lunarc new o lunarc init.", root.display()).into());
+		}
+		Ok(root)
+	}
+}
+
+#[derive(Debug, usage_rs::Args)]
+struct Configure {
+	#[usage(flatten)]
+	project: Project,
+	#[usage(flatten)]
+	options: Options,
+	#[usage(flatten)]
+	interaction: Interaction,
+}
+
+#[derive(Debug, usage_rs::Args)]
+struct Client {
+	#[usage(flatten)]
+	project: Project,
+	/// Formato de configuración local.
+	#[usage(long, choices("json", "codex", "claude", "vscode", "cursor"), default = "json")]
+	format: String,
+}
+
+#[derive(Debug, usage_rs::Args)]
+struct Status {
+	#[usage(flatten)]
+	project: Project,
+	/// Imprime el resultado para herramientas de desarrollo.
+	#[usage(long)]
+	json: bool,
+}
+
+impl Mcp {
+	pub fn execute(self) -> Result<u8> {
+		match self.command {
+			Action::Setup(setup) => {
+				let root = setup.project.root()?;
+				setup.options.choose(setup.interaction.enabled(), true)?.apply(&root)?;
+			}
+			Action::Status(options) => return status(&options.project.root()?, options.json),
+			Action::Config(client) => {
+				let root = client.project.root()?;
+				write!(io::stdout(), "{}", client::config(&root, &client.format)?)?;
+			}
+			Action::Run(project) => return transport::exec(Profile::load(&project.root()?)?.command()?),
+		}
+		Ok(0)
+	}
+}
+
+fn status(root: &Path, json: bool) -> Result<u8> {
+	let profile = Profile::load(root)?;
+	let enabled = !matches!(profile, Profile::None);
+	let path = profile::location(root)?;
+	let (ready, detail) = if enabled {
+		match profile.command() {
+			Ok(command) => (
+				true,
+				format!(
+					"Ejecutable disponible: {}. Conexión sin probar.",
+					command.get_program().to_string_lossy()
+				),
+			),
+			Err(err) => (false, err.to_string()),
+		}
+	} else {
+		(false, "Sin MCP. Para activarlo usa lunarc mcp setup.".to_owned())
+	};
+	if json {
+		writeln!(
+			io::stdout(),
+			"{}",
+			json!({
+				"provider": profile.name(), "enabled": enabled, "ready": ready, "message": detail,
+			})
+		)?;
+	} else {
+		writeln!(io::stdout(), "MCP · {}\n{detail}", profile.name())?;
+		if path.exists() {
+			writeln!(io::stdout(), "Configuración local · {}", path.display())?;
+		}
+	}
+	Ok(u8::from(enabled && !ready))
+}
+
+#[derive(Debug, usage_rs::Args)]
+pub struct Tunnel {
+	#[usage(flatten)]
+	project: Project,
+	/// Un mapa concreto. Por defecto reenvía todos.
+	#[usage(long)]
+	place: Option<String>,
+	/// Mismo puerto temporal que se indicó a dev o serve.
+	#[usage(long, requires = "--place")]
+	port: Option<u16>,
+}
+
+impl Tunnel {
+	pub fn execute(self) -> Result<u8> {
+		let root = self.project.root()?;
+		env::set_current_dir(&root)?;
+		let profile = Profile::load(&root)?;
+		let config = manifest::Config::load()?;
+		let mut args = Vec::from_iter(self.place);
+		if let Some(port) = self.port {
+			args.push(port.to_string());
+		}
+		let (places, port) = selection(&config, &args, true)?;
+		if places.is_empty() {
+			return Err("No hay mapas en [rojo].".into());
+		}
+		let ports: Vec<_> = places.iter().map(|p| port.unwrap_or(p.port)).collect();
+		let command = profile.tunnel(&ports)?;
+		for (place, p) in places.iter().zip(ports) {
+			writeln!(
+				io::stderr(),
+				"Rojo · {} · puerto remoto 127.0.0.1:{p} → Linux 127.0.0.1:{p}",
+				place.alias
+			)?;
+		}
+		transport::exec(command)
+	}
+}

@@ -11,3 +11,9 @@
 .env
 .env.*
 !.env.example
+
+# Rutas absolutas del cliente MCP de este equipo
+/.codex/config.toml
+/.mcp.json
+/.vscode/mcp.json
+/.cursor/mcp.json

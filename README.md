@@ -1,6 +1,22 @@
 # Lunarc para Linux
 
-Este fork de Sloptor compila TypeScript a Luau y coordina el desarrollo con Rojo. El nombre Lunarc es provisional. Mantén `rbxtsc` disponible mientras validas el juego y el lobby en Studio.
+Lunarc crea proyectos de Roblox en Linux, compila TypeScript a Luau con este fork de Sloptor y sincroniza uno o varios lugares con Rojo. Puedes conectar el [MCP de Studio](docs/studio.md) con Vinegar, TuxBlox o un equipo remoto por SSH.
+
+## Crear un juego
+
+Con [los requisitos de Linux](docs/lunarc.md#preparar-el-entorno), Node.js y npm instalados, ejecuta lo siguiente desde el repositorio. `--link` crea un enlace en `~/.local/bin`. Añade esa carpeta al `PATH` si hace falta.
+
+```bash
+./lunarc setup --link
+cd ..
+lunarc new
+```
+
+El asistente te pide el nombre, la carpeta y la plantilla. Puedes crear un juego o separar el lobby y el juego con módulos compartidos. También puedes elegir cómo conectar Studio e instalar las dependencias. Desde la carpeta nueva, ejecuta `lunarc check`, `lunarc build` y `lunarc dev`. Abre el archivo de `dist/` en Studio y conecta el plugin de Rojo al puerto que muestra `lunarc list`.
+
+## Usar un proyecto existente
+
+Mantén `rbxtsc` disponible mientras validas tu juego en Studio. Desde el repositorio ejecuta lo siguiente.
 
 ```bash
 ./lunarc setup

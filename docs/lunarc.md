@@ -35,6 +35,10 @@ Abre `dist/lobby.rbxlx` o `dist/game.rbxlx` en Studio. Conecta el plugin de Rojo
 
 La plantilla predeterminada `game` crea el mapa `main` en `dist/main.rbxlx`. `--port` selecciona el primer puerto y `--profile` ajusta el compilador. El asistente admite `--interactive` con entrada redirigida. Con `--yes` o sin terminal, Lunarc solo instala paquetes si indicas `--install`. Para crear los archivos sin acceso a la red usa `--no-install`. La carpeta de destino debe estar vacía, salvo por un posible `.git`.
 
+## Conectar Studio
+
+Tanto `new` como `init` ofrecen usar el servidor MCP integrado de Roblox Studio con Vinegar, TuxBlox o un equipo remoto por SSH. Puedes omitir la conexión y configurarla luego con `lunarc mcp setup`. La [guía de Studio](studio.md) explica cómo preparar cada entorno, conectar Codex, Claude Code, Cursor o VS Code y reenviar los puertos de Rojo.
+
 ## Importar un juego
 
 El proyecto del juego debe tener instaladas sus dependencias. Conserva `roblox-ts@3.0.0` y sus comandos habituales. Usa una **copia de trabajo** para el desarrollo con Lunarc. Tanto Lunarc como rbxtsc escriben en las rutas de salida de ese proyecto. Evita ejecutar dos compiladores sobre la misma carpeta.

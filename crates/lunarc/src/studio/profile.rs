@@ -1,0 +1,290 @@
+//! Keep machine-specific Studio settings out of the checkout, including untrusted clones.
+
+use std::env;
+use std::fmt::Write as _;
+use std::fs;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+use sha2::{Digest as _, Sha256};
+use tempfile::NamedTempFile;
+
+use crate::Result;
+use crate::prompt;
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, usage_rs::ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub enum Vinegar {
+	#[default]
+	Auto,
+	Native,
+	Flatpak,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, usage_rs::ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub enum System {
+	#[default]
+	Windows,
+	Macos,
+	Vinegar,
+	Tuxblox,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(tag = "provider", rename_all = "lowercase", deny_unknown_fields)]
+pub enum Profile {
+	#[default]
+	None,
+	Vinegar {
+		#[serde(default)]
+		installation: Vinegar,
+	},
+	Tuxblox {
+		gateway: Option<PathBuf>,
+	},
+	Remote {
+		host: String,
+		#[serde(default)]
+		system: System,
+		port: Option<u16>,
+	},
+}
+
+#[derive(Debug, Default, usage_rs::Args)]
+pub struct Options {
+	/// Conexión con el MCP de Studio. No se inicia durante la creación.
+	#[usage(long, choices("none", "vinegar", "tuxblox", "remote"))]
+	mcp: Option<String>,
+	/// Instalación de Vinegar. Por defecto se detecta automáticamente.
+	#[usage(long, value_enum)]
+	vinegar: Option<Vinegar>,
+	/// Ruta absoluta copiada de `TuxBlox`, Settings → Advanced → Copy MCP Gateway Location.
+	#[usage(long)]
+	gateway: Option<PathBuf>,
+	/// Alias SSH o usuario@equipo. Configura las claves en OpenSSH.
+	#[usage(long, alias = "ssh-host")]
+	host: Option<String>,
+	/// Puerto SSH del equipo remoto.
+	#[usage(long)]
+	ssh_port: Option<u16>,
+	/// Sistema del equipo con Studio (Windows por defecto).
+	#[usage(long, value_enum)]
+	remote_os: Option<System>,
+	/// Crea la configuración de este cliente en el proyecto si el archivo no existe.
+	#[usage(long, choices("codex", "claude", "vscode", "cursor"))]
+	client: Option<String>,
+}
+
+pub struct Setup {
+	pub profile: Profile,
+	pub client: Option<String>,
+}
+
+impl Options {
+	pub fn choose(self, interactive: bool, standalone: bool) -> Result<Setup> {
+		let method = match self.mcp.as_deref() {
+			Some(method) => method,
+			None if interactive => {
+				writeln!(
+					io::stderr(),
+					"\n  MCP permite que un cliente de IA lea y modifique el lugar abierto."
+				)?;
+				prompt::select(
+					"¿Quieres usar el MCP de Roblox Studio?",
+					&[
+						("none", "Sin MCP por ahora"),
+						("vinegar", "Vinegar, nativo o Flatpak"),
+						("tuxblox", "TuxBlox"),
+						("remote", "En otro equipo por SSH"),
+					],
+				)?
+			}
+			None if standalone => return Err("Indica --mcp none, vinegar, tuxblox o remote.".into()),
+			None => "none",
+		};
+		if method != "remote" && (self.host.is_some() || self.ssh_port.is_some() || self.remote_os.is_some()) {
+			return Err("--host, --ssh-port y --remote-os requieren --mcp remote.".into());
+		}
+		if method != "vinegar" && self.vinegar.is_some() {
+			return Err("--vinegar requiere --mcp vinegar.".into());
+		}
+		if method != "tuxblox" && self.gateway.is_some() {
+			return Err("--gateway requiere --mcp tuxblox.".into());
+		}
+		let profile = match method {
+			"none" if self.client.is_some() => return Err("Elige una conexión MCP antes de indicar --client.".into()),
+			"none" => Profile::None,
+			"vinegar" => Profile::Vinegar {
+				installation: self.vinegar.unwrap_or_default(),
+			},
+			"tuxblox" => Profile::Tuxblox { gateway: self.gateway },
+			"remote" => remote(self.host, self.remote_os, self.ssh_port, interactive)?,
+			_ => return Err("Conexión MCP desconocida.".into()),
+		};
+		profile.validate()?;
+		let client = if interactive && self.client.is_none() && !matches!(profile, Profile::None) {
+			let selected = prompt::select(
+				"¿Crear un archivo para tu cliente MCP?",
+				&[
+					("manual", "Solo mostrar los pasos"),
+					("codex", "Codex · .codex/config.toml"),
+					("claude", "Claude Code · .mcp.json"),
+					("vscode", "VS Code · .vscode/mcp.json"),
+					("cursor", "Cursor · .cursor/mcp.json"),
+				],
+			)?;
+			(selected != "manual").then(|| selected.to_owned())
+		} else {
+			self.client
+		};
+		Ok(Setup { profile, client })
+	}
+}
+
+fn remote(host: Option<String>, os: Option<System>, port: Option<u16>, interactive: bool) -> Result<Profile> {
+	let host = match host {
+		Some(host) => host,
+		None if interactive => prompt::ask("Destino SSH (usuario@equipo o alias)", None)?,
+		None => return Err("Especifica --host usuario@equipo o un alias de ~/.ssh/config.".into()),
+	};
+	let system = match os {
+		Some(os) => os,
+		None if interactive => match prompt::select(
+			"¿Dónde se ejecuta Studio?",
+			&[
+				("windows", "Windows"),
+				("macos", "macOS"),
+				("vinegar", "Linux con Vinegar nativo"),
+				("tuxblox", "Linux con TuxBlox"),
+			],
+		)? {
+			"macos" => System::Macos,
+			"vinegar" => System::Vinegar,
+			"tuxblox" => System::Tuxblox,
+			_ => System::Windows,
+		},
+		None => System::Windows,
+	};
+	Ok(Profile::Remote { host, system, port })
+}
+
+pub fn home() -> Result<PathBuf> {
+	env::var_os("HOME")
+		.map(PathBuf::from)
+		.filter(|p| p.is_absolute())
+		.ok_or_else(|| "Falta una ruta absoluta en HOME.".into())
+}
+
+pub fn xdg(variable: &str, fallback: &str) -> Result<PathBuf> {
+	env::var_os(variable)
+		.map(PathBuf::from)
+		.filter(|p| p.is_absolute())
+		.map_or_else(|| Ok(home()?.join(fallback)), Ok)
+}
+
+// A canonical path gives symlinked worktrees one profile without exposing the
+// project path or the SSH destination in a filename.
+pub fn location(root: &Path) -> Result<PathBuf> {
+	let mut id = String::with_capacity(64);
+	for byte in Sha256::digest(root.canonicalize()?.as_os_str().as_encoded_bytes()) {
+		write!(id, "{byte:02x}")?;
+	}
+	Ok(xdg("XDG_CONFIG_HOME", ".config")?
+		.join("lunarc/studio")
+		.join(format!("{id}.toml")))
+}
+
+fn valid_ssh_part(part: &str) -> bool {
+	!part.is_empty()
+		&& !part.starts_with('-')
+		&& part.chars().all(|ch| ch.is_ascii_alphanumeric() || "._-".contains(ch))
+}
+
+fn valid_host(host: &str) -> bool {
+	let (user, name) = host
+		.split_once('@')
+		.map_or((None, host), |(user, host)| (Some(user), host));
+	user.is_none_or(valid_ssh_part) && (valid_ssh_part(name) || name.parse::<std::net::Ipv6Addr>().is_ok())
+}
+
+impl Profile {
+	pub const fn name(&self) -> &'static str {
+		match self {
+			Self::None => "none",
+			Self::Tuxblox { .. } => "tuxblox",
+			Self::Vinegar { .. } => "vinegar",
+			Self::Remote { .. } => "remote",
+		}
+	}
+
+	fn validate(&self) -> Result<()> {
+		match self {
+			Self::Remote { host, port, .. } => {
+				if !valid_host(host) {
+					return Err(
+						"Destino SSH inválido. Usa usuario@equipo o un alias, sin opciones ni contraseña.".into(),
+					);
+				}
+				if *port == Some(0) {
+					return Err("El puerto SSH debe estar entre 1 y 65535.".into());
+				}
+			}
+			Self::Tuxblox { gateway: Some(path) } if !path.is_absolute() => {
+				return Err("--gateway debe indicar la ruta absoluta del ejecutable studio-mcp.".into());
+			}
+			_ => {}
+		}
+		Ok(())
+	}
+
+	pub fn load(root: &Path) -> Result<Self> {
+		let path = location(root)?;
+		let text = match fs::read_to_string(&path) {
+			Ok(text) => text,
+			Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Self::None),
+			Err(err) => return Err(format!("{}: {err}", path.display()).into()),
+		};
+		let profile: Self = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+		profile.validate()?;
+		Ok(profile)
+	}
+
+	pub fn save(&self, root: &Path) -> Result<()> {
+		self.validate()?;
+		let path = location(root)?;
+		let dir = path.parent().ok_or("No se pudo resolver la configuración de Studio.")?;
+		fs::create_dir_all(dir)?;
+		let mut file = NamedTempFile::new_in(dir)?;
+		file.write_all(toml::to_string(self)?.as_bytes())?;
+		file.persist(path)?;
+		Ok(())
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::valid_host;
+
+	#[test]
+	fn ssh_destination_is_a_single_operand() {
+		for name in ["estudio", "dev@pc.local", "pc-1", "user_1@192.168.1.2", "dev@::1"] {
+			assert!(valid_host(name), "{name}");
+		}
+		for bad in [
+			"",
+			"-oProxyCommand=test",
+			"alias -t",
+			"a@b@c",
+			"x;whoami",
+			"x:22",
+			"x@y\n",
+			"@pc",
+			"u@-p",
+			"u:p@host",
+		] {
+			assert!(!valid_host(bad), "{bad}");
+		}
+	}
+}

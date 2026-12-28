@@ -1,0 +1,164 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import test from "node:test";
+
+import { launcher, sandbox } from "./lunarc.fixture.js";
+
+const request = '{"jsonrpc":"2.0","id":1,"method":"initialize"}\n';
+
+function studio(t) {
+	const { file, cli, ok, read, write, dir } = sandbox(t);
+	const env = {
+		HOME: file("home"), XDG_CONFIG_HOME: file("settings"), XDG_DATA_HOME: file("local data"),
+		PATH: file("bin") + ":" + process.env.PATH, RECORD: file("events"),
+	};
+	const stub = `#!/usr/bin/env node
+const fs = require("node:fs");
+fs.appendFileSync(process.env.RECORD, JSON.stringify(process.argv.slice(1))+"\\n");
+process.stdout.write(fs.readFileSync(0));
+process.exitCode = Number(process.env.STUB_CODE) || 0;
+`;
+	const fake = (path) => write(path, stub, 0o755);
+	const events = () => read("events").trim().split("\n").map((s) => JSON.parse(s));
+	const options = (opts) => ({ ...opts, env: { ...env, ...opts?.env } });
+	return {
+		dir, env, fake, file, read, write, events,
+		ok: (args, opts) => ok(args, options(opts)), cli: (args, opts) => cli(args, options(opts)),
+	};
+}
+
+test("the wizard offers all Studio options, keeps the SSH destination local and does not launch anything", (t) => {
+	const { file, cli, read, fake, ok } = studio(t);
+	fake("bin/ssh");
+	const result = cli(["new", "Islas", "--interactive", "--no-install"], {
+		input: "Viaje\n2\n4\nsetter@mi-equipo\n1\n2\n",
+	});
+	assert.equal(result.status, 0, result.stderr);
+	assert.match(result.stderr, /Vinegar.*\n.*TuxBlox.*\n.*SSH/);
+	const config = read("Islas/.codex/config.toml");
+	assert.match(config, /\[mcp_servers.roblox-studio\]/);
+	assert.match(config, /"mcp", "run"/);
+	assert(!config.includes("setter"));
+	assert(!read("Islas/lunarc.toml").includes("mi-equipo"));
+	const settings = file("settings/lunarc/studio");
+	const files = fs.readdirSync(settings);
+	assert.equal(files.length, 1);
+	assert.match(read("settings/lunarc/studio", files[0]), /setter@mi-equipo/);
+	assert.equal(fs.statSync(file("settings/lunarc/studio", files[0])).mode & 0o077, 0);
+	const status = JSON.parse(ok(["mcp", "status", "Islas", "--json"]));
+	assert.equal(status.provider, "remote");
+	assert.equal(status.ready, true);
+	assert(!fs.existsSync(file("events")));
+});
+
+test("native and Flatpak Vinegar use their own deployments, not a hardcoded Wine version", (t) => {
+	const { fake, file, write, ok, events } = studio(t);
+	fake("bin/vinegar");
+	fake("bin/flatpak");
+	const flat = "home/.var/app/org.vinegarhq.Vinegar/data/vinegar/deployment/StudioMCP.exe";
+	const native = "local data/vinegar/deployment/StudioMCP.exe";
+	write(flat, "");
+	write(native, "");
+	ok(["new", "Mapa", "--mcp", "vinegar", "--client", "vscode", "--yes"]);
+	const config = JSON.parse(ok(["mcp", "config", "Mapa", "--format", "vscode"]));
+	assert.equal(config.servers["roblox-studio"].type, "stdio");
+	assert.equal(ok(["mcp", "run", "Mapa"], { input: request }), request);
+	ok(["mcp", "setup", "Mapa", "--mcp", "vinegar", "--vinegar", "flatpak", "--yes"]);
+	assert.equal(ok(["mcp", "run", "Mapa"], { input: request }), request);
+	fs.unlinkSync(file(native));
+	const old = "local data/vinegar/versions/version-123/StudioMCP.exe";
+	write(old, "");
+	ok(["mcp", "setup", "Mapa", "--mcp", "vinegar", "--vinegar", "native"]);
+	ok(["mcp", "run", "Mapa"]);
+	assert.deepEqual(events(), [
+		[file("bin/vinegar"), "exec", file(native)],
+		[file("bin/flatpak"), "run", "org.vinegarhq.Vinegar", "exec", file(flat)],
+		[file("bin/vinegar"), "exec", file(old)],
+	]);
+});
+
+test("TuxBlox default and explicit gateways preserve stdio, exit code, arguments and working directory independence", (t) => {
+	const { fake, file, cli, ok, read, env, events } = studio(t);
+	const custom = "Tools with spaces/studio-mcp";
+	fake("home/.tuxblox/studio-mcp");
+	fake(custom);
+	ok(["new", "Mapa de café", "--yes", "--mcp", "tuxblox", "--client", "claude"]);
+	const entry = JSON.parse(read("Mapa de café/.mcp.json")).mcpServers["roblox-studio"];
+	assert.equal(entry.command, launcher);
+	assert.deepEqual(entry.args, ["mcp", "run", file("Mapa de café")]);
+	const result = spawnSync(entry.command, entry.args, {
+		env: { ...process.env, ...env, STUB_CODE: "27" }, encoding: "utf8", timeout: 5000, input: request,
+	});
+	assert.equal(result.status, 27, result.stderr);
+	assert.equal(result.stdout, request);
+	ok(["mcp", "setup", "Mapa de café", "--mcp", "tuxblox", "--gateway", file(custom)]);
+	assert.equal(ok(entry.args, { input: request }), request);
+	assert.deepEqual(events(), [[file("home/.tuxblox/studio-mcp")], [file(custom)]]);
+	ok(["mcp", "setup", "Mapa de café", "--mcp", "none"]);
+	assert.equal(JSON.parse(ok(["mcp", "status", "Mapa de café", "--json"])).enabled, false);
+	assert.notEqual(cli(entry.args).status, 0);
+	assert.equal(events().length, 2);
+});
+
+test("SSH uses a fixed remote command, no PTY or secrets, with independent loopback-only Rojo tunnels", (t) => {
+	const { fake, file, ok, cli, events } = studio(t);
+	fake("bin/ssh");
+	ok(["new", "Islas", "--template", "multiplace", "--mcp", "remote", "--host", "maria@studio",
+		"--ssh-port", "2222", "--port", "40041", "--yes"]);
+	assert.equal(ok(["mcp", "run", "Islas"], { input: request }), request);
+	ok(["tunnel", "Islas"]);
+	ok(["tunnel", "Islas", "--place", "game", "--port", "45678"]);
+	const [mcp, all, one] = events();
+	assert.equal(mcp[0], file("bin/ssh"));
+	assert(mcp.includes("-T") && mcp.includes("BatchMode=yes") && mcp.includes("ClearAllForwardings=yes"));
+	assert(mcp.includes("2222"));
+	assert.deepEqual(mcp.slice(-3), ["--", "maria@studio", 'cmd.exe /d /c call "%LOCALAPPDATA%\\Roblox\\mcp.bat"']);
+	assert(!mcp.includes("-R"));
+	assert(all.includes("-N") && all.includes("ExitOnForwardFailure=yes"));
+	assert(all.includes("127.0.0.1:40041:127.0.0.1:40041"));
+	assert(all.includes("127.0.0.1:40042:127.0.0.1:40042"));
+	assert.deepEqual(one.slice(-4), ["-R", "127.0.0.1:45678:127.0.0.1:45678", "--", "maria@studio"]);
+	assert.notEqual(cli(["tunnel", "Islas", "--place", "bad"]).status, 0);
+	assert.notEqual(cli(["tunnel", "Islas", "--port", "3456"]).status, 0);
+	assert.equal(events().length, 3);
+});
+
+test("invalid Studio flags fail before file creation, missing tools have actionable diagnostics", (t) => {
+	const { cli, ok, file } = studio(t);
+	for (const args of [
+		["--mcp", "remote"], ["--mcp", "remote", "--host", "dev@-bad"],
+		["--mcp", "remote", "--host", "user:secret@host"], ["--mcp", "remote", "--host", "host --bad"],
+		["--mcp", "remote", "--host", "host", "--ssh-port", "0"],
+		["--mcp", "vinegar", "--gateway", "/tmp/fake"], ["--mcp", "tuxblox", "--gateway", "relative path"],
+		["--mcp", "none", "--host", "host"], ["--mcp", "other"], ["--client", "codex"],
+	]) {
+		assert.notEqual(cli(["new", "bad", "--yes", ...args]).status, 0, args.join(" "));
+		assert(!fs.existsSync(file("bad")));
+	}
+	ok(["new", "fresh", "--yes", "--mcp", "tuxblox"]);
+	const status = cli(["mcp", "status", "fresh", "--json"]);
+	assert.equal(status.status, 1);
+	assert.match(JSON.parse(status.stdout).message, /Copy MCP Gateway Location/);
+	const run = cli(["mcp", "run", "fresh"]);
+	assert.notEqual(run.status, 0);
+	assert.equal(run.stdout, "");
+	assert.match(run.stderr, /studio-mcp/);
+});
+
+test("import and reconfiguration never replace existing MCP client files or follow linked directories", (t) => {
+	const { write, read, cli, ok, file } = studio(t);
+	const existing = '{"mcpServers":{"mine":{"command":"yes"}}}';
+	write("old/.mcp.json", existing);
+	write("old/main.project.json", "{}");
+	const imported = cli(["init", "old", "--mcp", "vinegar", "--client", "claude", "--yes"]);
+	assert.equal(imported.status, 0, imported.stderr);
+	assert.match(imported.stderr, /Se conserva/);
+	assert.equal(read("old/.mcp.json"), existing);
+	fs.mkdirSync(file("outside"));
+	fs.symlinkSync(file("outside"), file("old/.cursor"));
+	assert.notEqual(cli(["mcp", "setup", "old", "--mcp", "tuxblox", "--client", "cursor"]).status, 0);
+	assert(!fs.existsSync(file("outside/mcp.json")));
+	ok(["mcp", "setup", "old", "--mcp", "vinegar", "--client", "vscode"]);
+	assert.equal(read("old/.vscode/mcp.json"), ok(["mcp", "config", "old", "--format", "vscode"]));
+});

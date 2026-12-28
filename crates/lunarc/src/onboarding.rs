@@ -5,7 +5,7 @@ use std::io::{self, Write};
 use std::path::PathBuf;
 
 use crate::prompt::Interaction;
-use crate::{Result, manifest, scaffold};
+use crate::{Result, manifest, scaffold, studio};
 
 #[derive(Debug, usage_rs::Cli)]
 #[usage(bin = "lunarc", unknown_flags = "error")]
@@ -20,6 +20,10 @@ enum Action {
 	New(scaffold::New),
 	/// Importa el TypeScript y los proyectos de Rojo de una carpeta existente.
 	Init(Import),
+	/// Configura la conexión con Roblox Studio.
+	Mcp(studio::Mcp),
+	/// Reenvía los puertos de Rojo al equipo de Studio por SSH.
+	Tunnel(studio::Tunnel),
 }
 
 #[derive(Debug, usage_rs::Args)]
@@ -31,6 +35,8 @@ struct Import {
 	#[usage(long, short = 'n', value_name = "NOMBRE")]
 	name: Option<String>,
 	#[usage(flatten)]
+	studio: studio::Options,
+	#[usage(flatten)]
 	interaction: Interaction,
 }
 
@@ -41,7 +47,9 @@ impl Import {
 			return Err("Ya hay un lunarc.toml en esta carpeta. Consulta lunarc list.".into());
 		}
 		let name = scaffold::project_name(self.name, Some(manifest::folder_name()?), self.interaction.enabled())?;
+		let studio = self.studio.choose(self.interaction.enabled(), false)?;
 		manifest::init(&name)?;
+		studio.apply(&env::current_dir()?)?;
 		writeln!(
 			io::stdout(),
 			"Creado {}",
@@ -55,5 +63,7 @@ pub fn execute() -> Result<u8> {
 	match Cli::parse().command {
 		Action::New(new) => new.create(),
 		Action::Init(import) => import.import(),
+		Action::Mcp(mcp) => mcp.execute(),
+		Action::Tunnel(tunnel) => tunnel.execute(),
 	}
 }

@@ -534,6 +534,7 @@ dependencies = [
  "ctrlc",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "toml",
  "usage-rs",
