@@ -1,0 +1,49 @@
+import { advance, center, width } from "../shared/config";
+
+const players = game.GetService("Players");
+const world = game.GetService("Workspace");
+
+// Reaparece pronto si caes al vacío.
+players.RespawnTime = 1;
+world.FallenPartsDestroyHeight = -25;
+
+function island(stage: number, name: string, color: Color3) {
+	const part = stage === 0 ? new Instance("SpawnLocation") : new Instance("Part");
+	part.Name = name;
+	part.Anchored = true;
+	part.Size = new Vector3(width, 2, width);
+	part.Position = new Vector3(0, 0, center(stage));
+	part.Material = Enum.Material.SmoothPlastic;
+	part.Color = color;
+
+	const marker = new Instance("BillboardGui");
+	marker.Size = UDim2.fromOffset(116, 28);
+	marker.StudsOffset = new Vector3(0, 5, -width / 3);
+	marker.Parent = part;
+	const label = new Instance("TextLabel");
+	label.Size = UDim2.fromScale(1, 1);
+	label.BackgroundTransparency = 1;
+	label.Text = name;
+	label.TextColor3 = Color3.fromRGB(255, 255, 255);
+	label.TextStrokeTransparency = 0.25;
+	label.Font = Enum.Font.BuilderSansBold;
+	label.TextSize = 19;
+	label.Parent = marker;
+
+	// El servidor guarda el progreso individual de cada jugador.
+	part.Touched.Connect((hit) => {
+		const character = hit.Parent;
+		if (!character?.IsA("Model")) return;
+		const player = players.GetPlayerFromCharacter(character);
+		if (player) {
+			const current = player.GetAttribute("Saltos");
+			const progress = typeIs(current, "number") ? current : 0;
+			player.SetAttribute("Saltos", advance(progress, stage));
+		}
+	});
+	part.Parent = world;
+}
+
+island(0, "Inicio", Color3.fromRGB(16, 164, 156));
+island(1, "Puente", Color3.fromRGB(252, 161, 45));
+island(2, "Meta", Color3.fromRGB(131, 87, 235));

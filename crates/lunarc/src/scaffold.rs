@@ -19,8 +19,8 @@ pub struct New {
 	/// Nombre visible en Studio.
 	#[usage(long, short = 'n', value_name = "NOMBRE")]
 	name: Option<String>,
-	/// Un lugar o un lobby y un juego con módulos compartidos.
-	#[usage(long, choices("game", "multiplace"))]
+	/// Un juego, dos mapas con módulos compartidos o una misión de saltos.
+	#[usage(long, choices("game", "multiplace", "tutorial"))]
 	template: Option<String>,
 	/// Lenguaje de las fuentes. Luau no necesita Node.js ni npm.
 	#[usage(long, value_enum)]
@@ -130,11 +130,13 @@ impl New {
 				&[
 					("game", "Un juego"),
 					("multiplace", "Lobby y juego con código compartido"),
+					("tutorial", "Mi primera misión · Salta entre tres islas"),
 				],
 			)?,
 			None => "game",
 		};
 		let multiple = template == "multiplace";
+		let tutorial = template == "tutorial";
 		let default = if std::env::var_os("LUNARC_LUAU_ONLY").is_some() {
 			Language::Luau
 		} else {
@@ -165,8 +167,12 @@ impl New {
 		fs::create_dir_all(&folder)?;
 		write(&folder, FILE, &manifest)?;
 		write(&folder, ".gitignore", include_str!("../templates/gitignore"))?;
-		sources(&folder, &name, &package, places, language)?;
-		write(&folder, "README.md", &readme(&name, places, port, language))?;
+		sources(&folder, &name, &package, places, language, tutorial)?;
+		let mut guide = readme(&name, places, port, language);
+		if tutorial {
+			guide.push_str(include_str!("../templates/tutorial/mission.md.template"));
+		}
+		write(&folder, "README.md", &guide)?;
 		writeln!(io::stdout(), "\nCreado {name} en {}", folder.canonicalize()?.display())?;
 		studio.apply(&folder)?;
 		if let Some(editor) = self.editor {
@@ -180,6 +186,12 @@ impl New {
 			writeln!(io::stdout(), "  npm install --ignore-scripts")?;
 		}
 		writeln!(io::stdout(), "  lunarc check\n  lunarc test\n  lunarc dev --build")?;
+		if tutorial {
+			writeln!(
+				io::stdout(),
+				"  Misión · Abre dist/main.rbxlx y pulsa Play. Salta al puente naranja y a la meta violeta."
+			)?;
+		}
 		for (i, alias) in places.iter().enumerate() {
 			writeln!(io::stdout(), "  Rojo · {alias} → 127.0.0.1:{}", usize::from(port) + i)?;
 		}
@@ -271,40 +283,78 @@ fn package_json(name: &str) -> Result<String> {
 	Ok(serde_json::to_string_pretty(&package)? + "\n")
 }
 
-fn sources(folder: &Path, name: &str, package: &str, places: &[&str], language: Language) -> Result<()> {
+fn sources(
+	folder: &Path,
+	name: &str,
+	package: &str,
+	places: &[&str],
+	language: Language,
+	tutorial: bool,
+) -> Result<()> {
 	let literal = serde_json::to_string(name)?;
-	match language {
-		Language::Typescript => {
-			write(folder, "package.json", &package_json(package)?)?;
-			write(
-				folder,
-				"tsconfig.json",
-				include_str!("../templates/tsconfig.json.template"),
-			)?;
-			write(
+	let modules = if language == Language::Luau { "src" } else { "out" };
+	if language == Language::Typescript {
+		write(folder, "package.json", &package_json(package)?)?;
+		write(
+			folder,
+			"tsconfig.json",
+			include_str!("../templates/tsconfig.json.template"),
+		)?;
+	}
+	if tutorial {
+		mission(folder, language, &literal)?;
+		write(
+			folder,
+			"tests/route.test.luau",
+			&include_str!("../templates/tutorial/route.test.luau.template").replace("__MODULES__", modules),
+		)?;
+	} else {
+		match language {
+			Language::Typescript => write(
 				folder,
 				"src/shared/config.ts",
 				&format!("export const projectName = {literal};\n"),
-			)?;
-		}
-		Language::Luau => {
-			write(
+			)?,
+			Language::Luau => write(
 				folder,
 				"src/shared/config.luau",
 				&format!("--!strict\nreturn {{ projectName = {literal} }}\n"),
-			)?;
+			)?,
+		}
+		for alias in places {
+			starter(folder, alias, places.len() > 1, language)?;
 		}
 	}
-	for alias in places {
-		starter(folder, alias, places.len() > 1, language)?;
-	}
-	let modules = if language == Language::Luau { "src" } else { "out" };
 	write(
 		folder,
 		"tests/config.test.luau",
 		&include_str!("../templates/config.test.luau.template").replace("__MODULES__", modules),
 	)?;
 	Ok(())
+}
+
+fn mission(folder: &Path, language: Language, literal: &str) -> Result<()> {
+	let (ext, config, server, client) = match language {
+		Language::Luau => (
+			"luau",
+			include_str!("../templates/tutorial/config.luau.template"),
+			include_str!("../templates/tutorial/main.server.luau.template"),
+			include_str!("../templates/tutorial/main.client.luau.template"),
+		),
+		Language::Typescript => (
+			"ts",
+			include_str!("../templates/tutorial/config.ts.template"),
+			include_str!("../templates/tutorial/main.server.ts.template"),
+			include_str!("../templates/tutorial/main.client.ts.template"),
+		),
+	};
+	write(
+		folder,
+		&format!("src/shared/config.{ext}"),
+		&config.replace("__NAME__", literal),
+	)?;
+	write(folder, &format!("src/server/main.server.{ext}"), server)?;
+	write(folder, &format!("src/client/main.client.{ext}"), client)
 }
 
 fn starter(folder: &Path, alias: &str, multiple: bool, language: Language) -> Result<()> {

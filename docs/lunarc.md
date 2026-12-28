@@ -26,7 +26,7 @@ El instalador también deja el plugin de Rojo en `target/lunarc/Rojo.rbxm`. Sigu
 
 ## Crear un juego
 
-Ejecuta `lunarc new` en la carpeta que guardará tus proyectos. El asistente pide el nombre, sugiere una carpeta y ofrece un juego de un lugar o un lobby y un juego con módulos compartidos. Después podrás elegir entre TypeScript y Luau.
+Ejecuta `lunarc new` en la carpeta que guardará tus proyectos. El asistente pide el nombre, sugiere una carpeta y ofrece tres plantillas. Puedes crear un juego de un lugar, separar el lobby del juego o probar una misión de saltos. Después podrás elegir entre TypeScript y Luau.
 
 Para TypeScript, instala Node.js y npm. Puedes instalar las dependencias del proyecto en el asistente o hacerlo después con `npm install --ignore-scripts`. Para repetir el proceso desde un script, especifica las opciones.
 
@@ -41,6 +41,23 @@ lunarc dev --build
 Abre `dist/lobby.rbxlx` o `dist/game.rbxlx` en Studio. Conecta el plugin de Rojo al puerto indicado por `lunarc list` y pulsa Play. Aparecerá una plataforma y verás el saludo del servidor y el del cliente en Output. Cambia `src/shared/config.ts` y comprueba el resultado en ambos lugares. Para concentrarte en uno, usa `lunarc dev lobby`.
 
 La plantilla predeterminada `game` crea el mapa `main` en `dist/main.rbxlx`. `--port` selecciona el primer puerto y `--profile` ajusta el compilador. El asistente admite `--interactive` con entrada redirigida. Con `--yes` o sin terminal, Lunarc solo instala paquetes si indicas `--install`. Para crear los archivos sin acceso a la red usa `--no-install`. La carpeta de destino debe estar vacía, salvo por un posible `.git`.
+
+### Tu primera misión
+
+Con la plantilla `tutorial` puedes modificar y probar un circuito de tres islas. Para empezar sin instalar paquetes de npm, elige Luau.
+
+```bash
+lunarc new saltos --template tutorial --language luau --yes
+cd saltos
+lunarc test
+lunarc dev --build
+```
+
+Abre `dist/main.rbxlx`, conecta el plugin de Rojo al puerto de `main` y pulsa Play. Salta desde la isla de inicio al puente naranja y a la meta violeta. El contador muestra el progreso de cada jugador. Para repetir el recorrido, vuelve al inicio.
+
+Detén Play y cambia `gap` en `src/shared/config.luau` de 4 a 6. Ejecuta `lunarc test` en otra terminal y comprueba los saltos en Play. Con 12, la prueba de distancias debe fallar. El intervalo de 1 a 8 studs es una decisión del ejercicio. La física de Roblox y la dificultad se comprueban en Studio.
+
+Para el mismo ejercicio en TypeScript, usa `lunarc new saltos-ts --template tutorial --language typescript --install --yes`. Modifica `src/shared/config.ts` y, si tienes `dev` activo, espera a la recompilación y ejecuta `lunarc test --no-compile`.
 
 ## Programar en Luau
 

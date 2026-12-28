@@ -1,0 +1,14 @@
+-- Prueba las reglas fuera de Studio. Confirma la dificultad real en Play.
+local config = require("../__MODULES__/shared/config")
+
+assert(config.center(0) == 0, "El inicio debe estar en el origen")
+for stage = 1, 2 do
+	local gap = config.center(stage - 1) - config.center(stage) - config.width
+	assert(gap >= 1 and gap <= 8, "Para esta misión usa una separación de 1 a 8 studs")
+end
+
+assert(config.advance(0, 2) == 0, "No puedes saltarte la primera isla")
+assert(config.advance(0, 1) == 1, "El primer salto debe contar")
+assert(config.advance(1, 1) == 1, "Un contacto duplicado no suma puntos")
+assert(config.advance(1, 2) == 2, "La meta debe completar la misión")
+assert(config.advance(2, 0) == 0, "Volver al inicio debe reiniciar la misión")

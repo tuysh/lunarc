@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- `lunarc new --template tutorial` crea una misión de saltos en Luau o TypeScript. Incluye tres islas, progreso por jugador, una guía para ajustar la separación y pruebas locales de las reglas del recorrido.
+
 ## [v0.4.0] - 2026-12-28
 
 Esta versión permite revisar lo que entra y sale de Studio. Para actualizar el entorno y descargar el plugin de Rojo, ejecuta `git pull --ff-only` y `./lunarc setup` en el repositorio. Si solo usas Luau, ejecuta `./lunarc setup --luau-only`. La instalación del plugin en Studio es opcional.

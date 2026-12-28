@@ -1,0 +1,50 @@
+--!strict
+local players = game:GetService("Players")
+local storage = game:GetService("ReplicatedStorage")
+local config = require(storage:WaitForChild("Shared"):WaitForChild("config"))
+
+-- Reaparece pronto si caes al vacío.
+players.RespawnTime = 1
+workspace.FallenPartsDestroyHeight = -25
+
+local function island(stage: number, name: string, color: Color3)
+	local part = if stage == 0 then Instance.new("SpawnLocation") else Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.Size = Vector3.new(config.width, 2, config.width)
+	part.Position = Vector3.new(0, 0, config.center(stage))
+	part.Material = Enum.Material.SmoothPlastic
+	part.Color = color
+
+	local marker = Instance.new("BillboardGui")
+	marker.Size = UDim2.fromOffset(116, 28)
+	marker.StudsOffset = Vector3.new(0, 5, -config.width / 3)
+	marker.Parent = part
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = name
+	label.TextColor3 = Color3.fromRGB(255, 255, 255)
+	label.TextStrokeTransparency = 0.25
+	label.Font = Enum.Font.BuilderSansBold
+	label.TextSize = 19
+	label.Parent = marker
+
+	-- El servidor guarda el progreso individual de cada jugador.
+	part.Touched:Connect(function(hit)
+		local character = hit.Parent
+		if character and character:IsA("Model") then
+			local player = players:GetPlayerFromCharacter(character)
+			if player then
+				local current = player:GetAttribute("Saltos")
+				local progress = if type(current) == "number" then current else 0
+				player:SetAttribute("Saltos", config.advance(progress, stage))
+			end
+		end
+	end)
+	part.Parent = workspace
+end
+
+island(0, "Inicio", Color3.fromRGB(16, 164, 156))
+island(1, "Puente", Color3.fromRGB(252, 161, 45))
+island(2, "Meta", Color3.fromRGB(131, 87, 235))

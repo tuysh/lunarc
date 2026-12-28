@@ -1,0 +1,41 @@
+--!strict
+local player = game:GetService("Players").LocalPlayer
+local screen = Instance.new("ScreenGui")
+screen.Name = "Mision"
+screen.ResetOnSpawn = false
+
+local hint = Instance.new("TextLabel")
+hint.AnchorPoint = Vector2.new(0.5, 0)
+hint.Position = UDim2.new(0.5, 0, 0, 12)
+hint.Size = UDim2.new(0.9, 0, 0, 46)
+hint.BackgroundColor3 = Color3.fromRGB(18, 30, 50)
+hint.TextColor3 = Color3.fromRGB(255, 255, 255)
+hint.Font = Enum.Font.BuilderSansBold
+hint.TextScaled = true
+
+local bounds = Instance.new("UISizeConstraint")
+bounds.MaxSize = Vector2.new(360, 46)
+bounds.Parent = hint
+local fontSize = Instance.new("UITextSizeConstraint")
+fontSize.MaxTextSize = 19
+fontSize.Parent = hint
+local corners = Instance.new("UICorner")
+corners.CornerRadius = UDim.new(0, 14)
+corners.Parent = hint
+hint.Parent = screen
+
+-- El cliente solo muestra el progreso que ha confirmado el servidor.
+local function update()
+	local stage = player:GetAttribute("Saltos")
+	if stage == 2 then
+		hint.Text = "2 / 2    ¡Meta! Vuelve al inicio para repetir"
+	elseif stage == 1 then
+		hint.Text = "1 / 2    Salta a la meta violeta"
+	else
+		hint.Text = "0 / 2    Salta al puente naranja"
+	end
+end
+
+player:GetAttributeChangedSignal("Saltos"):Connect(update)
+update()
+screen.Parent = player:WaitForChild("PlayerGui")

@@ -1,0 +1,10 @@
+
+## Tu primera misión
+
+1. Desde la isla de inicio, salta al puente naranja y a la meta violeta. El contador de la pantalla debe pasar de `0 / 2` a `2 / 2`. Vuelve al inicio para repetir.
+2. Detén Play y cambia `gap` de 4 a 6 en el archivo de configuración de `src/shared`. Son dos studs más de separación entre islas.
+3. Ejecuta `lunarc test` en otra terminal. Si tienes `lunarc dev` activo en TypeScript, espera a que compile y usa `lunarc test --no-compile`.
+4. Tras sincronizar los cambios con el plugin, vuelve a pulsar Play. Si trabajas sin el plugin, usa `lunarc build` y vuelve a abrir el archivo.
+5. Prueba una distancia de 12 y ejecuta las pruebas de nuevo. `tests/route.test.luau` detectará que saliste del intervalo de 1 a 8 studs elegido para este ejercicio. Vuelve a 4 para dejar las pruebas en verde.
+
+El servidor crea las islas y comprueba los contactos en orden. El cliente solo muestra el progreso de su jugador. Las pruebas verifican las reglas y las distancias. Comprueba en Play qué saltos son cómodos con tu avatar y tu dispositivo.

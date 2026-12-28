@@ -12,6 +12,7 @@ on:
       - "lunarc.example.toml"
       - "scripts/lunarc/**"
       - "test/lunarc*.js"
+      - "test/lunarc*.luau"
   push:
     branches: [main]
     tags: ["v*"]

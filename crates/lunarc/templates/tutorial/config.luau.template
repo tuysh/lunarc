@@ -1,0 +1,24 @@
+--!strict
+local config = {
+	projectName = __NAME__,
+	gap = 4, -- Prueba con 6 y ejecuta lunarc test.
+	width = 14,
+}
+
+-- Avanzamos hacia -Z, la dirección inicial de la cámara.
+function config.center(stage: number): number
+	return -stage * (config.width + config.gap)
+end
+
+-- Touched puede llegar varias veces por salto. Solo cuenta la siguiente isla.
+function config.advance(current: number, stage: number): number
+	if stage == 0 then
+		return 0
+	end
+	if stage == current + 1 and stage <= 2 then
+		return stage
+	end
+	return current
+end
+
+return config
