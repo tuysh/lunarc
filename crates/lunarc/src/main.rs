@@ -1,11 +1,12 @@
 //! Project orchestration for the Linux launcher.
 
+mod cli;
 mod doctor;
 mod inputs;
 mod luau;
 mod manifest;
-mod onboarding;
 mod prompt;
+mod runner;
 mod scaffold;
 mod studio;
 
@@ -42,8 +43,8 @@ fn execute() -> Result<u8> {
 		writeln!(io::stdout(), "lunarc {}", env!("CARGO_PKG_VERSION"))?;
 		return Ok(0);
 	}
-	if matches!(action.as_str(), "new" | "init" | "mcp" | "tunnel" | "doctor") {
-		return onboarding::execute();
+	if matches!(action.as_str(), "new" | "init" | "mcp" | "tunnel" | "doctor" | "test") {
+		return cli::execute();
 	}
 	if action == "compile" && !args.is_empty() {
 		return Err(format!("{action} no acepta más argumentos").into());
@@ -234,6 +235,11 @@ impl Drop for Processes {
 
 // Stop every sibling on startup failure, a failed build, or the end of a live session.
 fn run(commands: &mut [Command], live: bool) -> Result<u8> {
+	run_for(commands, live, None)
+}
+
+fn run_for(commands: &mut [Command], live: bool, timeout: Option<Duration>) -> Result<u8> {
+	let start = std::time::Instant::now();
 	let mut children = Processes::default();
 	for command in commands {
 		if INTERRUPTED.load(Ordering::Relaxed) {
@@ -247,6 +253,9 @@ fn run(commands: &mut [Command], live: bool) -> Result<u8> {
 	while !children.0.is_empty() {
 		if INTERRUPTED.load(Ordering::Relaxed) {
 			return Ok(130);
+		}
+		if timeout.is_some_and(|limit| start.elapsed() >= limit) {
+			return Ok(124);
 		}
 		for i in (0..children.0.len()).rev() {
 			if children.0[i].try_wait()?.is_some() {

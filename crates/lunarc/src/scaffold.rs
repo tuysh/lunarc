@@ -181,6 +181,12 @@ impl New {
 		for alias in places {
 			starter(&folder, alias, multiple, language)?;
 		}
+		let modules = if language == Language::Luau { "src" } else { "out" };
+		write(
+			&folder,
+			"tests/config.test.luau",
+			&include_str!("../templates/config.test.luau.template").replace("__MODULES__", modules),
+		)?;
 		write(&folder, "README.md", &readme(&name, places, port, language))?;
 		writeln!(io::stdout(), "\nCreado {name} en {}", folder.canonicalize()?.display())?;
 		studio.apply(&folder)?;
@@ -191,7 +197,10 @@ impl New {
 		if !install && language == Language::Typescript {
 			writeln!(io::stdout(), "  npm install --ignore-scripts")?;
 		}
-		writeln!(io::stdout(), "  lunarc check\n  lunarc build\n  lunarc dev")?;
+		writeln!(
+			io::stdout(),
+			"  lunarc check\n  lunarc test\n  lunarc build\n  lunarc dev"
+		)?;
 		for (i, alias) in places.iter().enumerate() {
 			writeln!(io::stdout(), "  Rojo · {alias} → 127.0.0.1:{}", usize::from(port) + i)?;
 		}
@@ -273,7 +282,7 @@ fn package_json(name: &str) -> Result<String> {
 		"name": name, "private": true, "version": "0.1.0",
 		"scripts": {
 			"build": "lunarc build", "check": "lunarc check",
-			"dev": "lunarc dev", "watch": "lunarc watch"
+			"dev": "lunarc dev", "watch": "lunarc watch", "test": "lunarc test"
 		},
 		"devDependencies": {
 			"@rbxts/compiler-types": "3.0.0-types.0", "@rbxts/types": "1.0.966",
@@ -326,7 +335,7 @@ fn readme(name: &str, places: &[&str], port: u16, language: Language) -> String 
 		.collect::<Vec<_>>()
 		.join("\n");
 	format!(
-		"# {name}\n\nCon [Lunarc](https://github.com/tuysh/lunarc) en el PATH, ejecuta estos comandos en Linux.\n\n```bash\n{install}lunarc check\nlunarc build\nlunarc dev\n```\n\nAbre el archivo generado en Studio y conecta el plugin de Rojo a `127.0.0.1`. Revisa los cambios antes de sincronizar.\n\n| Lugar | Archivo | Puerto |\n| --- | --- | --- |\n{maps}\n\nPulsa Play y revisa la salida del cliente y del servidor. {edit} Detén la sesión con Ctrl+C.\n"
+		"# {name}\n\nCon [Lunarc](https://github.com/tuysh/lunarc) en el PATH, ejecuta estos comandos en Linux.\n\n```bash\n{install}lunarc check\nlunarc test\nlunarc build\nlunarc dev\n```\n\nAbre el archivo generado en Studio y conecta el plugin de Rojo a `127.0.0.1`. Revisa los cambios antes de sincronizar.\n\n| Lugar | Archivo | Puerto |\n| --- | --- | --- |\n{maps}\n\nPulsa Play y revisa la salida del cliente y del servidor. {edit} Detén la sesión con Ctrl+C.\n"
 	)
 }
 

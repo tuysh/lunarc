@@ -85,6 +85,10 @@ test("generated TypeScript compiles and packages isolated places using the insta
 		ok(["new", template, "--install", "--yes", "--template", template], { timeout: 120000 });
 		const cwd = file(template);
 		assert(JSON.parse(ok(["check", "--json"], { cwd })).ok);
+		const tests = JSON.parse(ok(["test", "--json"], { cwd }));
+		assert.equal(tests.passed, 1);
+		assert.equal(tests.tests[0].file, "tests/config.test.luau");
+		assert.match(ok(["test", "--no-compile"], { cwd }), /OK · tests\/config.test.luau/);
 		ok(["build"], { cwd });
 		for (const map of JSON.parse(ok(["list", "--json"], { cwd })).places) {
 			const xml = read(template, map.output);

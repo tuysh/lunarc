@@ -58,6 +58,23 @@ Abre `dist/lobby.rbxlx` en Studio y conecta Rojo. Al modificar `src/shared/confi
 - Para importar Luau existente, usa `lunarc init --language luau`. Se conservan todos los proyectos de Rojo de la raíz, incluido `default.project.json`. Si tienes un proyecto de Rojo sin carpeta `src`, la comprobación parte de `.`. Ajusta `project.source` para limitar su alcance.
 - Sin proyectos de Rojo, `init` reconoce `src/server`, `src/client` y `src/shared`. Si faltan los tres, monta `src` en `ServerStorage.Source`. Revisa las rutas antes de sincronizar para mantener privado el código del servidor.
 
+## Probar módulos sin abrir Studio
+
+Las dos plantillas incluyen `tests/config.test.luau`. Lune ejecuta cada archivo `.test.luau` o `.test.lua` de `tests/` y sus subcarpetas en un proceso separado. Los archivos se ordenan por ruta. Se omiten enlaces simbólicos.
+
+```bash
+lunarc test --list             # Ver qué se ejecutaría
+lunarc test                    # Ejecutar todas las pruebas
+lunarc test --filter config    # Filtrar por texto de la ruta
+lunarc test --timeout 10 --json
+```
+
+En TypeScript, `test` compila una vez y utiliza el Luau generado. Si ya tienes `dev` activo, usa `lunarc test --no-compile` para probar la última salida. En Luau, importa tus módulos directamente desde `src`. Para empezar, prueba cálculos, reglas y datos que no dependan de servicios en vivo de Roblox.
+
+El tiempo límite predeterminado es de 30 segundos por archivo. Usa `--timeout 0` para desactivarlo. En JSON, `passed` y `failed` resumen la ejecución y `tests` detalla la ruta, el resultado, la duración y hasta 64 KiB de salida por archivo. Las pruebas que agotan el tiempo devuelven el código 124 en el informe. Un fallo de compilación impide ejecutar las pruebas.
+
+**Ejecuta pruebas solo en proyectos de confianza.** Un script de Lune puede acceder a los archivos y a la red del equipo. `--list` permite revisar la selección sin ejecutar el proyecto. Reserva las verificaciones del personaje, la física y la replicación para Play en Studio.
+
 ## Conectar Studio
 
 Tanto `new` como `init` ofrecen usar el servidor MCP integrado de Roblox Studio con Vinegar, TuxBlox o un equipo remoto por SSH. Puedes omitir la conexión y configurarla luego con `lunarc mcp setup`. La [guía de Studio](studio.md) explica cómo preparar cada entorno, conectar Codex, Claude Code, Cursor o VS Code y reenviar los puertos de Rojo.

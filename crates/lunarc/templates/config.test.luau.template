@@ -1,0 +1,5 @@
+-- Lune ejecuta esta prueba sin abrir Studio. Prueba aquí los módulos independientes de Roblox.
+local config = require("../__MODULES__/shared/config")
+
+assert(type(config.projectName) == "string", "El nombre del proyecto debe ser texto")
+assert(string.find(config.projectName, "%S"), "El nombre del proyecto no puede estar vacío")

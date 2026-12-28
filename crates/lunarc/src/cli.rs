@@ -1,4 +1,4 @@
-//! Entry points that work before a manifest exists.
+//! Typed arguments for the launcher, including commands that work before a manifest exists.
 
 use std::env;
 use std::io::{self, Write};
@@ -26,6 +26,8 @@ enum Action {
 	Tunnel(studio::Tunnel),
 	/// Revisa el entorno, el proyecto, sus herramientas y los puertos de Rojo.
 	Doctor(crate::doctor::Doctor),
+	/// Ejecuta las pruebas locales de tests/ con Lune. Usa solo proyectos de confianza.
+	Test(crate::runner::Tests),
 }
 
 #[derive(Debug, usage_rs::Args)]
@@ -72,5 +74,6 @@ pub fn execute() -> Result<u8> {
 		Action::Mcp(mcp) => mcp.execute(),
 		Action::Tunnel(tunnel) => tunnel.execute(),
 		Action::Doctor(doctor) => doctor.run(),
+		Action::Test(tests) => tests.run(),
 	}
 }

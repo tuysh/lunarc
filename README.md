@@ -12,7 +12,17 @@ cd ..
 lunarc new
 ```
 
-El asistente te pide el nombre, la carpeta, la plantilla, el lenguaje y la conexión con Studio. Puedes crear un juego o separar el lobby y el juego con módulos compartidos. Desde la carpeta nueva, ejecuta `lunarc check`, `lunarc build` y `lunarc dev`. Abre el archivo de `dist/` en Studio y conecta el plugin de Rojo al puerto que muestra `lunarc list`.
+El asistente te pide el nombre, la carpeta, la plantilla, el lenguaje y la conexión con Studio. Puedes crear un juego o separar el lobby y el juego con módulos compartidos.
+
+```bash
+# Desde la carpeta del juego
+lunarc check
+lunarc test
+lunarc build
+lunarc dev
+```
+
+Las [pruebas locales con Lune](docs/lunarc.md#probar-módulos-sin-abrir-studio) comprueban los módulos compartidos. Para jugar, abre el archivo de `dist/` en Studio y conecta el plugin de Rojo al puerto que muestra `lunarc list`.
 
 Para empezar sin conexión tras instalar las herramientas, usa `lunarc new isla --language luau --yes`. Consulta el [flujo de Luau](docs/lunarc.md#programar-en-luau) para comprobar la sintaxis y sincronizar el código al guardar.
 
