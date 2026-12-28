@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- `lunarc inspect` revisa los scripts de un lugar sin ejecutarlos ni incluir su código fuente en el informe. Puedes comparar dos archivos con `--diff`, filtrar contenedores compartidos y fijar un límite de bytes.
+
 ## [v0.3.0] - 2026-12-28
 
 Puedes llevar un lugar del editor a Studio con `lunarc dev --build --sourcemap`. Para actualizar, ejecuta `git pull --ff-only` y `./lunarc setup` en el repositorio. Si solo usas Luau, puedes elegir `./lunarc setup --luau-only`.

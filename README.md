@@ -28,6 +28,8 @@ Las [pruebas locales con Lune](docs/lunarc.md#probar-módulos-sin-abrir-studio) 
 
 **VS Code.** Con `lunarc editor vscode` puedes [preparar el editor](docs/lunarc.md#configurar-vs-code) para iniciar cada lugar, consultar dónde aparece el archivo activo y ejecutar las pruebas desde la paleta de comandos.
 
+**Revisar el lugar.** [`lunarc inspect dist/main.rbxlx`](docs/lunarc.md#revisar-los-lugares-antes-de-abrir-studio) muestra los scripts empaquetados y su tamaño. Añade `--diff anterior.rbxlx` para localizar los cambios desde la última compilación.
+
 ## Usar un proyecto existente
 
 Mantén `rbxtsc` disponible mientras validas tu juego en Studio. Desde el repositorio ejecuta lo siguiente.

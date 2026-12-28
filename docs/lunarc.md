@@ -278,7 +278,25 @@ Si solo necesitas archivos o diagnósticos, puedes ejecutar cada operación por 
 
 Para el empaquetado, los nombres de lugar se refieren a archivos `NOMBRE.project.json` en la raíz del proyecto. Si falla el compilador, el comando se detiene antes de llamar a Rojo.
 
-### Revisar los lugares antes de abrir Studio
+## Revisar los lugares antes de abrir Studio
+
+Desde la carpeta del juego, usa `inspect` para revisar el archivo que generó Rojo. Funciona tanto con `.rbxlx` como con `.rbxl`. Lune lee las instancias sin ejecutar el código del juego.
+
+```bash
+lunarc inspect dist/game.rbxlx
+lunarc inspect dist/game.rbxlx --diff anterior.rbxlx
+lunarc inspect dist/game.rbxlx --shared --max-bytes 150000 --json
+```
+
+En JSON, `scripts` conserva cada ruta por segmentos, las clases de los contenedores, el tipo de script, su estado de ejecución cuando procede, la sintaxis, los bytes y una huella SHA-256 del código. El informe omite el texto del código fuente. Las rutas incluyen nombres de instancias. `summary` agrupa las cantidades por clase y servicio.
+
+Con `--diff`, el primer archivo es el actual y la referencia es el anterior. El campo `changes` contiene altas, bajas, ediciones y posibles movimientos. El orden de los hermanos puede cambiar sin alterar el resultado. Solo se infiere un movimiento si una misma huella, clase y configuración de ejecución aparecen una sola vez en cada inventario. Si hay copias ambiguas, se muestran como altas y bajas. Separa las ediciones de código de los cambios de nombre para facilitar la revisión.
+
+`--shared` limita la revisión a `ReplicatedStorage`, `ReplicatedFirst`, `StarterPlayer`, `StarterGui`, `StarterPack` y `Workspace`. Esto describe el contenedor del script en el archivo. En Play debes comprobar qué instancias se replican, qué código recibe el cliente y cuánto ocupa en memoria. `--max-bytes` limita los bytes del código fuente de los scripts seleccionados, sin contar recursos ni compresión.
+
+Para integración continua, un error de sintaxis en la selección actual o superar el límite de bytes devuelve código 1. Si añades `--fail-on-change` a `--diff`, también falla ante cambios. Los argumentos inválidos o un archivo ilegible devuelven código 2.
+
+### Comparar la estructura entre compiladores
 
 Si tienes dos copias compiladas del mismo proyecto, una con rbxtsc y otra con Lunarc, puedes comprobar lo que empaquetó Rojo.
 
