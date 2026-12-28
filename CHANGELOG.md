@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.2.0] - 2026-12-28
+
+Puedes empezar en Luau o TypeScript y probar los módulos del juego sin abrir Studio. Para actualizar una instalación existente, ejecuta `git pull --ff-only` y `./lunarc setup` en el repositorio de Lunarc.
+
 ### Añadido
 
 - Puedes crear e importar proyectos de Luau con `--language luau`. Después de instalar las herramientas, puedes desarrollar sin Node.js, npm ni conexión a Internet.
@@ -29,5 +33,6 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.1.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.2.0...dev
+[v0.2.0]: https://github.com/tuysh/lunarc/compare/v0.1.0...v0.2.0
 [v0.1.0]: https://github.com/tuysh/lunarc/tree/v0.1.0
