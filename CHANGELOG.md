@@ -10,6 +10,11 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 - El instalador verifica y prepara Luau Language Server 1.71.0 con las definiciones de Roblox para scripts de juego.
 - `lunarc analyze` comprueba los tipos de Luau en el contexto de cada lugar. `lunarc sourcemap --write --watch` mantiene el árbol de instancias actualizado para el editor.
 - `lunarc why` muestra qué lugares montan un archivo de Luau o TypeScript. Con `--instance` permite buscar el archivo de una instancia de Studio.
+- `lunarc doctor --live` identifica los servidores locales de Rojo. `lunarc tunnel --host EQUIPO` permite sincronizar con otro equipo sin activar MCP.
+
+### Cambiado
+
+- Antes de iniciar SSH, `lunarc tunnel` comprueba que cada puerto esté sirviendo el proyecto de Rojo esperado. Cada túnel usa una conexión independiente.
 
 ## [v0.2.0] - 2026-12-28
 

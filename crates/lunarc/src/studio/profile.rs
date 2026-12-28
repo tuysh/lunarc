@@ -210,6 +210,16 @@ fn valid_host(host: &str) -> bool {
 }
 
 impl Profile {
+	pub fn ssh_target(host: String, port: Option<u16>) -> Result<Self> {
+		let profile = Self::Remote {
+			host,
+			port,
+			system: System::default(),
+		};
+		profile.validate()?;
+		Ok(profile)
+	}
+
 	pub const fn name(&self) -> &'static str {
 		match self {
 			Self::None => "none",

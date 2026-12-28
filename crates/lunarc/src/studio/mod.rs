@@ -130,13 +130,22 @@ pub struct Tunnel {
 	/// Mismo puerto temporal que se indicó a dev o serve.
 	#[usage(long, requires = "--place")]
 	port: Option<u16>,
+	/// Alias SSH o usuario@equipo para esta sesión, incluso sin MCP.
+	#[usage(long)]
+	host: Option<String>,
+	/// Puerto SSH para el equipo indicado con --host.
+	#[usage(long, requires = "--host")]
+	ssh_port: Option<u16>,
 }
 
 impl Tunnel {
 	pub fn execute(self) -> Result<u8> {
 		let root = self.project.root()?;
 		env::set_current_dir(&root)?;
-		let profile = Profile::load(&root)?;
+		let profile = match self.host {
+			Some(host) => Profile::ssh_target(host, self.ssh_port)?,
+			None => Profile::load(&root)?,
+		};
 		let config = manifest::Config::load()?;
 		let mut args = Vec::from_iter(self.place);
 		if let Some(port) = self.port {
@@ -148,10 +157,17 @@ impl Tunnel {
 		}
 		let ports: Vec<_> = places.iter().map(|p| port.unwrap_or(p.port)).collect();
 		let command = profile.tunnel(&ports)?;
-		for (place, p) in places.iter().zip(ports) {
+		for (place, local) in places.iter().zip(ports) {
+			if crate::rojo::identify(&config, place, local)?.is_none() {
+				return Err(format!(
+					"No hay Rojo en 127.0.0.1:{local}. Inicia lunarc dev {} {local}.",
+					place.alias
+				)
+				.into());
+			}
 			writeln!(
 				io::stderr(),
-				"Rojo · {} · puerto remoto 127.0.0.1:{p} → Linux 127.0.0.1:{p}",
+				"Rojo · {} · puerto remoto 127.0.0.1:{local} → Linux 127.0.0.1:{local}",
 				place.alias
 			)?;
 		}

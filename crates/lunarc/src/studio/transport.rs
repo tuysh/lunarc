@@ -107,6 +107,12 @@ fn ssh(port: Option<u16>) -> Result<Command> {
 		"ForwardAgent=no",
 		"-o",
 		"ForwardX11=no",
+		"-o",
+		"ControlMaster=no",
+		"-o",
+		"ControlPath=none",
+		"-o",
+		"ForkAfterAuthentication=no",
 	]);
 	if let Some(port) = port {
 		command.arg("-p").arg(port.to_string());
@@ -141,13 +147,21 @@ impl Profile {
 	pub fn tunnel(&self, ports: &[u16]) -> Result<Command> {
 		let Self::Remote { host, port, .. } = self else {
 			return Err(
-				"El túnel requiere una conexión remota. Usa lunarc mcp setup --mcp remote --host EQUIPO.".into(),
+				"Usa lunarc tunnel --host EQUIPO o configura lunarc mcp setup --mcp remote --host EQUIPO.".into(),
 			);
 		};
 		let mut command = ssh(*port)?;
-		command.args(["-N", "-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=30"]);
-		for p in ports {
-			command.arg("-R").arg(format!("127.0.0.1:{p}:127.0.0.1:{p}"));
+		command.args([
+			"-n",
+			"-N",
+			"-o",
+			"ExitOnForwardFailure=yes",
+			"-o",
+			"ServerAliveInterval=30",
+		]);
+		// Rojo validates the port from the Host header, including through SSH.
+		for port in ports {
+			command.arg("-R").arg(format!("127.0.0.1:{port}:127.0.0.1:{port}"));
 		}
 		command.args(["--", host]);
 		Ok(command)

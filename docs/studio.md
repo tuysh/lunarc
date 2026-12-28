@@ -82,6 +82,10 @@ El túnel solicita un reenvío inverso de cada puerto de Rojo en la interfaz `12
 
 Para reenviar solo un mapa, usa `lunarc tunnel --place lobby`. Si elegiste un puerto temporal con `lunarc dev lobby 45001`, repítelo con `lunarc tunnel --place lobby --port 45001`. Termina cada sesión con Ctrl+C. Si el servidor rechaza el reenvío, comprueba su configuración y que el puerto remoto esté libre.
 
+**Solo Rojo, sin MCP.** Con `dev` activo, ejecuta `lunarc tunnel --host estudio` en otra terminal. Un alias temporal y su puerto SSH opcional (`--ssh-port 2222`) se aplican a esa sesión. El perfil de MCP permanece intacto.
+
+Antes de abrir el túnel, Lunarc consulta `/api/rojo` en la interfaz local y coteja el nombre del proyecto de cada mapa. Puedes revisar los puertos del manifiesto con `lunarc doctor --live`. La comprobación detecta errores de configuración. Dos copias del mismo proyecto pueden compartir nombre. Usa un equipo y un servidor de confianza. Rojo valida el puerto de la cabecera HTTP `Host`, así que el puerto de cada mapa debe coincidir a ambos lados del túnel.
+
 Si solo puedes abrir SSH **desde Windows hacia Linux**, usa el [reenvío local de Rojo desde PowerShell](lunarc.md#conectar-studio-desde-windows).
 
 ## Diagnóstico rápido

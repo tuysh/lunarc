@@ -2,44 +2,9 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import fs from "node:fs";
-import net from "node:net";
 import test from "node:test";
-import { setTimeout as delay } from "node:timers/promises";
 
-import { launcher, sandbox } from "./lunarc.fixture.js";
-
-async function reserve(port = 0) {
-	const server = net.createServer().listen(port, "127.0.0.1");
-	await once(server, "listening");
-	return server;
-}
-
-async function availablePair() {
-	for (let attempt = 0; attempt < 20; attempt++) {
-		const first = await reserve();
-		try {
-			const { port } = first.address();
-			if (port === 65535) continue;
-			const second = await reserve(port + 1);
-			second.close();
-			return port;
-		} catch (err) {
-			if (err.code !== "EADDRINUSE") throw err;
-		} finally {
-			first.close();
-		}
-	}
-	throw new Error("No consecutive ports available");
-}
-
-async function eventually(check, reason) {
-	const deadline = Date.now() + 10000;
-	while (Date.now() < deadline) {
-		if (await check()) return;
-		await delay(60);
-	}
-	assert.fail(reason());
-}
+import { availablePair, eventually, launcher, reserve, sandbox } from "./lunarc.fixture.js";
 
 test("real dev session serves distinct maps, recompiles edits, recovers from type errors and releases ports", {
 	skip: process.env.LUNARC_E2E !== "1" && "set LUNARC_E2E=1 for live Rojo tests",

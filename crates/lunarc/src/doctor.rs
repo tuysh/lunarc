@@ -25,6 +25,9 @@ pub struct Doctor {
 	/// Devuelve un código de error también si hay avisos.
 	#[usage(long)]
 	strict: bool,
+	/// Consulta el nombre y la versión de los servidores locales de Rojo.
+	#[usage(long)]
+	live: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize)]
@@ -59,7 +62,7 @@ impl Doctor {
 			if let Err(err) = env::set_current_dir(&root) {
 				report.add("project", Status::Error, format!("{}: {err}", root.display()));
 			} else {
-				native = report.project() == Language::Luau;
+				native = report.project(self.live) == Language::Luau;
 			}
 		}
 		if !native {
@@ -123,14 +126,14 @@ impl Report {
 		}
 	}
 
-	fn project(&mut self) -> Language {
+	fn project(&mut self, live: bool) -> Language {
 		let mut language = Language::default();
 		match Config::load() {
 			Ok(config) => {
 				language = config.project.language;
 				self.add("project", Status::Ok, config.summary());
 				self.sources(&config);
-				self.places(&config);
+				self.places(&config, live);
 			}
 			Err(_) if !Path::new(manifest::FILE).exists() => {
 				let status = if Path::new("tsconfig.json").exists() {
@@ -205,7 +208,7 @@ impl Report {
 		}
 	}
 
-	fn places(&mut self, config: &Config) {
+	fn places(&mut self, config: &Config, live: bool) {
 		if config.places.is_empty() {
 			self.add(
 				"rojo.maps",
@@ -246,6 +249,29 @@ impl Report {
 					),
 					Err(err) => self.add(&id, Status::Error, format!("{}: {err}", file.display())),
 				}
+			}
+			if live {
+				let id = format!("rojo.{}.server", place.alias);
+				match crate::rojo::identify(config, place, place.port) {
+					Ok(Some(server)) => self.add(
+						&id,
+						Status::Ok,
+						format!(
+							"Rojo {} · {:?} · 127.0.0.1:{}",
+							server.server_version, server.project_name, place.port
+						),
+					),
+					Ok(None) => self.add(
+						&id,
+						Status::Warning,
+						format!(
+							"Sin servicio en 127.0.0.1:{}. Inicia lunarc dev {}.",
+							place.port, place.alias
+						),
+					),
+					Err(e) => self.add(&id, Status::Error, e.to_string()),
+				}
+				continue;
 			}
 			let id = format!("rojo.{}.port", place.alias);
 			match check_port(place, place.port) {

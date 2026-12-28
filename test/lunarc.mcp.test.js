@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
+import http from "node:http";
 import test from "node:test";
 
-import { launcher, sandbox } from "./lunarc.fixture.js";
+import { availablePair, eventually, launcher, sandbox } from "./lunarc.fixture.js";
 
 const request = '{"jsonrpc":"2.0","id":1,"method":"initialize"}\n';
 
@@ -101,27 +103,85 @@ test("TuxBlox default and explicit gateways preserve stdio, exit code, arguments
 	assert.equal(events().length, 2);
 });
 
-test("SSH uses a fixed remote command, no PTY or secrets, with independent loopback-only Rojo tunnels", (t) => {
+test("SSH uses a fixed remote command, no PTY or secrets, and does not reuse a multiplexed client", (t) => {
 	const { fake, file, ok, cli, events } = studio(t);
 	fake("bin/ssh");
 	ok(["new", "Islas", "--template", "multiplace", "--mcp", "remote", "--host", "maria@studio",
 		"--ssh-port", "2222", "--port", "40041", "--yes"]);
 	assert.equal(ok(["mcp", "run", "Islas"], { input: request }), request);
-	ok(["tunnel", "Islas"]);
-	ok(["tunnel", "Islas", "--place", "game", "--port", "45678"]);
-	const [mcp, all, one] = events();
+	const [mcp] = events();
 	assert.equal(mcp[0], file("bin/ssh"));
 	assert(mcp.includes("-T") && mcp.includes("BatchMode=yes") && mcp.includes("ClearAllForwardings=yes"));
 	assert(mcp.includes("2222"));
 	assert.deepEqual(mcp.slice(-3), ["--", "maria@studio", 'cmd.exe /d /c call "%LOCALAPPDATA%\\Roblox\\mcp.bat"']);
-	assert(!mcp.includes("-R"));
-	assert(all.includes("-N") && all.includes("ExitOnForwardFailure=yes"));
-	assert(all.includes("127.0.0.1:40041:127.0.0.1:40041"));
-	assert(all.includes("127.0.0.1:40042:127.0.0.1:40042"));
-	assert.deepEqual(one.slice(-4), ["-R", "127.0.0.1:45678:127.0.0.1:45678", "--", "maria@studio"]);
+	assert(!mcp.includes("-R") && !mcp.includes("-n"));
+	assert(mcp.includes("ControlPath=none") && mcp.includes("ForkAfterAuthentication=no"));
 	assert.notEqual(cli(["tunnel", "Islas", "--place", "bad"]).status, 0);
 	assert.notEqual(cli(["tunnel", "Islas", "--port", "3456"]).status, 0);
+	assert.notEqual(cli(["tunnel", "Islas", "--host", "bad;uname"]).status, 0);
+	assert.notEqual(cli(["tunnel", "Islas", "--ssh-port", "3123"]).status, 0);
+	assert.equal(events().length, 1);
+});
+
+test("tunnels require live Rojo maps and can target another SSH host without enabling MCP", {
+	skip: process.env.LUNARC_E2E !== "1" && "set LUNARC_E2E=1 for live Rojo tests",
+	timeout: 30000,
+}, async (t) => {
+	const { fake, file, ok, cli, events } = studio(t);
+	fake("bin/ssh");
+	const port = await availablePair();
+	ok(["new", "Islas", "--template", "multiplace", "--language", "luau", "--mcp", "remote", "--host", "maria@studio",
+		"--ssh-port", "2222", "--port", String(port), "--yes"]);
+	assert.match(cli(["tunnel", "Islas"]).stderr, /No hay Rojo/);
+	const proc = spawn(launcher, ["serve"], { cwd: file("Islas"), stdio: ["ignore", "pipe", "pipe"] });
+	const exited = once(proc, "exit");
+	let log = "";
+	for (const stream of [proc.stdout, proc.stderr]) stream.on("data", (data) => { log += data.toString(); });
+	try {
+		await eventually(() => (log.match(/Rojo server listening/g) ?? []).length === 2, () => log);
+		const report = JSON.parse(ok(["doctor", "Islas", "--live", "--strict", "--json"]));
+		assert.equal(report.checks.filter((c) => c.status === "ok" && c.id.endsWith(".server")).length, 2);
+		assert.match(cli(["tunnel", "Islas", "--place", "game", "--port", String(port)]).stderr, /Islas-lobby.*Islas-game/);
+		ok(["tunnel", "Islas"]);
+		ok(["tunnel", "Islas", "--place", "game", "--port", String(port + 1)]);
+		ok(["mcp", "setup", "Islas", "--mcp", "none", "--yes"]);
+		ok(["tunnel", "Islas", "--host", "estudio", "--ssh-port", "2200"]);
+		assert.equal(JSON.parse(ok(["mcp", "status", "Islas", "--json"])).enabled, false);
+	} finally {
+		if (proc.exitCode === null) proc.kill("SIGINT");
+		await exited;
+	}
+	const [all, one, standalone] = events();
+	assert(all.includes("-N") && all.includes("-n") && all.includes("ExitOnForwardFailure=yes"));
+	assert(all.includes("2222") && all.includes("ControlPath=none"));
+	const forward = (p) => `127.0.0.1:${p}:127.0.0.1:${p}`;
+	assert(all.includes(forward(port)) && all.includes(forward(port + 1)));
+	assert.deepEqual(one.slice(-4), ["-R", forward(port + 1), "--", "maria@studio"]);
+	assert(standalone.includes("2200") && standalone.at(-1) === "estudio");
 	assert.equal(events().length, 3);
+});
+
+test("a different HTTP service never triggers a remote forward", async (t) => {
+	const { dir, env, fake, file, ok } = studio(t);
+	fake("bin/ssh");
+	const requests = [];
+	const server = http.createServer((req, res) => {
+		requests.push([req.method, req.url]);
+		res.end("not a Rojo server");
+	}).listen(0, "127.0.0.1");
+	t.after(() => server.close());
+	await once(server, "listening");
+	ok(["new", "Islas", "--language", "luau", "--port", String(server.address().port), "--yes"]);
+	const proc = spawn(launcher, ["tunnel", "Islas", "--host", "estudio"], {
+		cwd: dir, timeout: 5000, env: { ...process.env, ...env }, stdio: ["ignore", "ignore", "pipe"],
+	});
+	let error = "";
+	proc.stderr.on("data", (s) => { error += s; });
+	const [code] = await once(proc, "close");
+	assert.equal(code, 2, error);
+	assert.match(error, /no respondió como Rojo/);
+	assert.deepEqual(requests, [["GET", "/api/rojo"]]);
+	assert(!fs.existsSync(file("events")));
 });
 
 test("invalid Studio flags fail before file creation, missing tools have actionable diagnostics", (t) => {

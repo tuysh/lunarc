@@ -7,6 +7,7 @@ mod inputs;
 mod luau;
 mod manifest;
 mod prompt;
+mod rojo;
 mod runner;
 mod scaffold;
 mod sourcemap;

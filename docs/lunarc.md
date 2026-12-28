@@ -116,6 +116,7 @@ Usa `lunarc doctor` en la raíz de un juego o `./lunarc doctor /ruta/al/juego` d
 ```bash
 lunarc doctor --json            # Informe para el editor o CI
 lunarc doctor --strict          # Los avisos también hacen fallar el comando
+lunarc doctor --live            # Consulta el nombre y la versión de cada Rojo en marcha
 lunarc list --json              # Alias, archivos de salida, dirección y puertos
 lunarc check --watch --json     # Diagnósticos de TypeScript al guardar
 ```

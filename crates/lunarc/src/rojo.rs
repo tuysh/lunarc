@@ -1,0 +1,108 @@
+//! A bounded, read-only query to the Rojo server on IPv4 loopback.
+
+use std::fs;
+use std::io::{self, Read as _, Write as _};
+use std::net::{Ipv4Addr, SocketAddr, TcpStream};
+use std::time::{Duration, Instant};
+
+use serde::Deserialize;
+
+use crate::Result;
+use crate::manifest::{Config, Layout, Place};
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Session {
+	pub project_name: String,
+	pub server_version: String,
+	protocol_version: u32,
+	#[serde(rename = "sessionId")]
+	id: String,
+}
+
+fn project_name(config: &Config, place: &Place) -> Result<String> {
+	match &place.layout {
+		Layout::Paths(_) => Ok(format!("{}-{}", config.name(), place.alias)),
+		Layout::File(file) => {
+			let project: serde_json::Value = serde_json::from_slice(&fs::read(file)?)?;
+			if let Some(name) = project["name"].as_str() {
+				return Ok(name.to_owned());
+			}
+			// Rojo uses the containing folder for unnamed default projects.
+			if file.file_name().is_some_and(|name| name == "default.project.json")
+				&& let Some(name) = std::path::absolute(file)?.parent().and_then(std::path::Path::file_name)
+			{
+				return Ok(name.to_string_lossy().into_owned());
+			}
+			Err(format!(
+				"Indica el campo name en {} para identificar este servidor.",
+				file.display()
+			)
+			.into())
+		}
+	}
+}
+
+fn read(port: u16) -> Result<Option<Session>> {
+	const LIMIT: usize = 128 * 1024;
+	let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+	let mut socket = match TcpStream::connect_timeout(&address, Duration::from_millis(200)) {
+		Ok(stream) => stream,
+		Err(err) if err.kind() == io::ErrorKind::ConnectionRefused => return Ok(None),
+		Err(err) => return Err(err.into()),
+	};
+	let limit = Duration::from_millis(800);
+	socket.set_write_timeout(Some(limit))?;
+	write!(
+		socket,
+		"GET /api/rojo HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+	)?;
+	let mut response = Vec::new();
+	let start = Instant::now();
+	let mut chunk = [0; 4096];
+	loop {
+		let remaining = limit.checked_sub(start.elapsed()).ok_or("Tiempo de espera agotado.")?;
+		socket.set_read_timeout(Some(remaining))?;
+		let n = socket.read(&mut chunk)?;
+		if n == 0 {
+			break;
+		}
+		if response.len() + n > LIMIT {
+			return Err("Respuesta de Rojo demasiado grande.".into());
+		}
+		response.extend_from_slice(&chunk[..n]);
+	}
+	let body = response
+		.windows(4)
+		.position(|s| s == b"\r\n\r\n")
+		.ok_or("Se esperaba HTTP de Rojo.")?
+		+ 4;
+	let headers = std::str::from_utf8(&response[..body])?.to_ascii_lowercase();
+	if !headers.starts_with("http/1.1 200 ") || !headers.contains("\r\ncontent-type: application/msgpack") {
+		return Err("El servicio no respondió como Rojo 7.8.".into());
+	}
+	let server: Session = rmp_serde::from_slice(&response[body..])?;
+	if server.protocol_version == 0
+		|| server.id.is_empty()
+		|| server.server_version.is_empty()
+		|| server.server_version.chars().any(char::is_control)
+	{
+		return Err("Información de Rojo incompleta.".into());
+	}
+	Ok(Some(server))
+}
+
+pub fn identify(config: &Config, place: &Place, port: u16) -> Result<Option<Session>> {
+	let result = read(port).map_err(|e| format!("{} · 127.0.0.1:{port} · {e}", place.alias))?;
+	if let Some(server) = &result {
+		let name = project_name(config, place)?;
+		if server.project_name != name {
+			return Err(format!(
+				"Rojo en 127.0.0.1:{port} sirve {:?}. Se esperaba {name:?}.",
+				server.project_name
+			)
+			.into());
+		}
+	}
+	Ok(result)
+}
