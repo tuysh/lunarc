@@ -1,6 +1,6 @@
 --!strict
 local storage = game:GetService("ReplicatedStorage")
-local config = require(storage:WaitForChild("Shared"):WaitForChild("config") :: ModuleScript)
+local config = require(storage:WaitForChild("Shared"):WaitForChild("config"))
 
 -- Una base para probar Play en un lugar vacío.
 local base = Instance.new("SpawnLocation")

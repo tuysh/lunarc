@@ -10,7 +10,7 @@ Puedes empezar en Luau o TypeScript y probar los módulos del juego sin abrir St
 
 ### Añadido
 
-- Puedes crear e importar proyectos de Luau con `--language luau`. Después de instalar las herramientas, puedes desarrollar sin Node.js, npm ni conexión a Internet.
+- Puedes crear e importar proyectos de Luau con `--language luau`. Después de instalar las herramientas, puedes desarrollar sin Node.js, npm ni conexión a Internet. Las plantillas permiten que Luau Language Server infiera los tipos de los módulos compartidos.
 - `lunarc check --watch` revisa la sintaxis de Luau sin ejecutar el código. `lunarc dev` muestra los errores al guardar y mantiene activa la sincronización con Rojo.
 - Puedes ejecutar los comandos desde subcarpetas del juego. Lunarc busca el `lunarc.toml` más cercano hasta llegar a la raíz del repositorio.
 - `lunarc test` ejecuta pruebas con Lune en procesos independientes. Permite listar y filtrar archivos, limitar la duración y generar un informe JSON. Los juegos nuevos incluyen una prueba del módulo compartido.
