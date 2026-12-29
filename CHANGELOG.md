@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.8.0] - 2026-12-29
+
+Para actualizar, ejecuta `git pull --ff-only` y repite `./lunarc setup` con las opciones de tu instalación. Antes de abrir Studio, prueba `./lunarc rehearse`. También funciona en la instalación ligera.
+
 ### Añadido
 
 - `lunarc setup --verify` comprueba las cinco descargas locales sin ejecutarlas. Con `--tools-from CARPETA` puedes reutilizar las de otro clon y con `--offline` usar la caché local de Cargo sin hacer descargas.
@@ -114,7 +118,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.7.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.8.0...dev
+[v0.8.0]: https://github.com/tuysh/lunarc/compare/v0.7.0...v0.8.0
 [v0.7.0]: https://github.com/tuysh/lunarc/compare/v0.6.0...v0.7.0
 [v0.6.0]: https://github.com/tuysh/lunarc/compare/v0.5.0...v0.6.0
 [v0.5.0]: https://github.com/tuysh/lunarc/compare/v0.4.0...v0.5.0
