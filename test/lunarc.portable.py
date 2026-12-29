@@ -26,6 +26,11 @@ def binary(arch, segment=1):
 
 
 class Package(unittest.TestCase):
+    def test_installation_guide_names_this_package(self):
+        text = (build.ROOT / "docs/portatil.md").read_text()
+        versions = [line for line in text.splitlines() if line.startswith("version=")]
+        self.assertEqual(versions, ["version=" + build.VERSION])
+
     def test_validation(self):
         build.validate_elf(binary("aarch64"), "aarch64")
         for sample in (

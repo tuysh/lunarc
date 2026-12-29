@@ -11,4 +11,4 @@ Lunarc usa [Versionado Semántico 2.0.0](https://semver.org/lang/es/). La interf
 
 ## Al preparar una versión
 
-Documenta cada cambio que afecte a los usuarios en la sección **Sin publicar** del [historial](../CHANGELOG.md). Al estabilizar una versión, agrupa esas entradas bajo su etiqueta y la fecha de publicación, actualiza los enlaces de comparación y comprueba que la versión de `crates/lunarc/Cargo.toml` coincide con la etiqueta. Conserva las etiquetas publicadas para poder reproducir instalaciones anteriores.
+Documenta cada cambio que afecte a los usuarios en la sección **Sin publicar** del [historial](../CHANGELOG.md). Al estabilizar una versión, agrupa esas entradas bajo su etiqueta y la fecha de publicación, actualiza los enlaces de comparación y comprueba que la versión de `crates/lunarc/Cargo.toml` coincide con la etiqueta. Actualiza el ejemplo de descarga de [la edición portátil](portatil.md#descargar-y-comprobar) y comprueba con `python3 test/lunarc.portable.py` que coincida con la versión del paquete. Conserva las etiquetas publicadas para poder reproducir instalaciones anteriores.
