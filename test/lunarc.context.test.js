@@ -210,3 +210,44 @@ test("map comparison summaries count failures already omitted by the verifier", 
 	data.comparison.missing++;
 	assert.equal(cli(fromStdin, { input: JSON.stringify(data) }).status, 2);
 });
+
+test("Open Cloud digests keep decision facts without target IDs, paths, API text, operations or confirmations", t => {
+	const { cli } = sandbox(t);
+	const secret = "private-data-12345";
+	const digest = (data, expected = data.ok ? 0 : 1) => {
+		const input = JSON.stringify({ confirmation: secret, owner: secret, error: secret, ...data });
+		const result = cli([...fromStdin, "--max-bytes", "320"], { input });
+		assert.equal(result.status, expected, result.stderr + result.stdout);
+		assert.doesNotMatch(result.stdout + result.stderr, /private-data-12345|987654321/);
+		assert.ok(Buffer.byteLength(result.stdout) <= 320);
+		if (expected === 2) return;
+		const { summary, items } = JSON.parse(result.stdout);
+		return [summary, ...items].join(" ");
+	};
+	const publish = { kind: "publish", state: "planned", ok: true, uploadAttempted: false, rules: 2,
+		target: { mode: "publish", place: secret, placeId: "987654321" }, file: { path: secret, bytes: 843 },
+		studioOnly: { [secret]: 2, SurfaceAppearance: 1 } };
+	const plan = digest(publish);
+	assert.match(plan, /solo revisión/);
+	assert.match(plan, /Solo Studio · instancias=3/);
+	assert.match(digest({ ...publish, state: "pending", operation: secret }), /sin reenviar/);
+	assert.match(digest({ ...publish, state: "published", revisionId: "987654321", operation: secret }), /confirmada/);
+	const interrupted = { ...publish, state: "unconfirmed", uploadAttempted: true, ok: false, failure: { status: 403 } };
+	assert.match(digest(interrupted), /no repetir.*HTTP 403/);
+	digest({ ...publish, uploadAttempted: true }, 2);
+	digest({ ...publish, state: "saved", operation: secret, revisionId: "123" }, 2);
+	digest({ ...publish, state: secret }, 2);
+	const summary = { files: 12, unique: 7, cached: 4, pending: 1, uploads: 2, blocked: 0 };
+	const assets = { kind: "assets", state: "planned", ok: true, uploadAttempted: false,
+		items: [{ paths: [secret], sha256: secret }], summary };
+	assert.match(digest(assets), /plan.*únicos=7 subidas=2 en_caché=4/i);
+	assert.match(digest({ ...assets, ok: false }), /solo revisión/);
+	assert.match(digest({ ...assets, state: "rejected", ok: false, uploadAttempted: true,
+		results: [{ state: "ready", assetId: "987654321" }, { state: "rejected", failure: { status: 429 } }] }),
+		/listos=1.*HTTP 429/);
+	assert.match(digest({ ...assets, state: "blocked", ok: false, summary: { ...summary, blocked: 1, uploads: 1 } }),
+		/no repetir.*sin_confirmar=1/);
+	digest({ ...assets, summary: { ...summary, uploads: 9 } }, 2);
+	digest({ ...assets, state: "current", module: { current: true } }, 2);
+	digest({ ...assets, state: secret }, 2);
+});

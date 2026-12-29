@@ -6,6 +6,7 @@ use serde_json::Value;
 use super::{Digest, label};
 use crate::Result;
 
+mod cloud;
 mod logs;
 mod map;
 pub(super) use map::focus;
@@ -47,6 +48,10 @@ pub(super) fn summarize(data: &Value) -> Result<Digest> {
 		.ok_or("Usa un informe JSON de Lunarc con estado ok.")?;
 	if data["kind"] == "logs" {
 		logs::summarize(data, ok)
+	} else if data["kind"] == "publish" {
+		cloud::publish(data, ok)
+	} else if data["kind"] == "assets" {
+		cloud::assets(data, ok)
 	} else if let Some(checks) = data["checks"].as_array() {
 		doctor(data, ok, checks)
 	} else if let Some(tests) = data["tests"].as_array() {
@@ -70,7 +75,10 @@ pub(super) fn summarize(data: &Value) -> Result<Digest> {
 	} else if data["uploadAttempted"].is_boolean() {
 		upload(data, ok)
 	} else {
-		Err("Usa --json con doctor, test, verify, contract, inspect, model check, logs o mcp upload.".into())
+		Err(
+			"Usa --json con doctor, test, verify, contract, inspect, model check, logs, assets, publish o mcp upload."
+				.into(),
+		)
 	}
 }
 

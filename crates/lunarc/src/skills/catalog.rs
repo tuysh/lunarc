@@ -136,6 +136,12 @@ pub(super) const CATALOG: &[Skill] = &[
 		"datos persistencia migracion reconexion updateasync sesiones inventario guardar"
 	),
 	skill!(
+		Systems,
+		"assets",
+		"Sincronizar recursos y generar referencias tipadas de Open Cloud",
+		"assets imagenes texturas audio sonido modelos subir sincronizacion cuotas id rbxassetid contenido sha256 inventario"
+	),
+	skill!(
 		Quality,
 		"playtest",
 		"Pruebas de juego en Studio, dos clientes y dispositivos",
