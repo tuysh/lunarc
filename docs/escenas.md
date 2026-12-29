@@ -23,7 +23,7 @@ lunarc "${banco[@]}" --preview Choque.svg
 
 ![La farola atraviesa el centro del banco](escenas/Choque.svg)
 
-Permite que Lunarc busque a lo largo del camino manteniendo el lado y el margen. Abre `Propuesta.svg`. La posición inicial está rayada. La flecha indica el frente del pivote. La tabla muestra el centro de la envolvente del objeto en cada posición.
+Permite que Lunarc busque a lo largo del camino manteniendo el lado y el margen. Abre `Propuesta.svg`. La posición inicial está rayada. La flecha indica el frente elegido. Por defecto es −Z del pivote. La tabla muestra el centro de la envolvente del objeto en cada posición.
 
 ```bash
 lunarc "${banco[@]}" --find-free --preview Propuesta.svg --json
@@ -128,6 +128,8 @@ Las rutas parten de `Workspace`, sin el prefijo. Usa la ruta exacta devuelta por
 | Buscar cerca de un objeto | `--on Plaza --near Fuente --face Fuente` prueba las posiciones libres por distancia a la fuente. Equivale a `--at Fuente --find-free`. |
 | Colocar al lado | `--on Base --beside Camino --side right --gap 1` mide un stud entre bordes. Los lados locales son `right` (+X), `left` (−X), `front` (−Z) y `back` (+Z). |
 | Orientar | `--face Fuente` dirige el frente −Z del pivote. Usa `--turn 90` o `--turn 180` si la geometría mira por otro eje. Sin apoyo el objeto gira alrededor de su pivote. |
+| Orientar una puerta | `--front Casa/Puerta --face Torre` toma como frente la dirección desde el centro de la casa hasta la puerta proyectada sobre el plano local X/Z. Admite una pieza o un Attachment del objeto principal. |
+| Mover junto con otro objeto | `--with "Colisiones/02 Puente"` conserva el desplazamiento y la orientación relativos de ambos grupos. |
 | Buscar sitio | `--find-free` prueba hasta 128 alternativas a lo largo del borde o 288 sobre la base. `--step` controla la separación en studs. La búsqueda es finita. Sin lado fijo se prueban las celdas de una cuadrícula de 17 × 17 desde la más cercana. |
 | Encajar | `--snap Farol/Base --to Farola/Arriba` alinea ambos `Attachment`, que deben estar bajo piezas. `--opposed` gira el conector 180° sobre Y antes del encaje. |
 
@@ -138,6 +140,35 @@ Para probar el encaje en la plaza ejecuta lo siguiente.
 ```bash
 lunarc scene place Farol --input Plaza.rbxlx --snap Farol/Base --to Farola/Arriba
 ```
+
+## Mover también las colisiones de Blender
+
+En la [maqueta de Costa](mapas.md#probar-con-dos-islas) el tablero del puente y su superficie transitable viven en dos modelos distintos. Para practicar usa una copia y ejecuta las órdenes desde la carpeta que contiene `Entrega`.
+
+```bash
+mapa="Entrega/Maqueta.rbxlx"
+lunarc scene list --input "$mapa" --find Puente --json
+lunarc scene list --input "$mapa" --under "Maqueta/02 Puente"
+lunarc scene list --input "$mapa" --under "Colisiones/02 Puente"
+lunarc scene place "Maqueta/02 Puente" --input "$mapa" \
+  --with "Colisiones/02 Puente" --turn 90 --preview Ensayo.svg
+```
+
+![La rotación mueve juntas las cajas visibles del puente y las superficies de paso](escenas/Puente.svg)
+
+La prueba gira el puente un cuarto de vuelta. **Ya no conecta las dos orillas**, aunque sigue cabiendo y las 21 piezas se mantienen juntas. Esta diferencia entre caber y poder jugar es una buena razón para comprobar el recorrido con un avatar.
+
+El agente puede pedir la misma propuesta con `lunarc_place`.
+
+```json
+{"object":"Maqueta/02 Puente","with":"Colisiones/02 Puente","turn":90}
+```
+
+- La herramienta reconoce la estructura de las maquetas de Lunarc con modelos de zona homónimos bajo `Maqueta` y `Colisiones` y marcadores `COL_` o `SPAWN_`. La respuesta sugiere `group` y `pairedWith`. Si se intenta mover solo una parte de la zona devuelve `linkedZone`. **El segundo grupo se debe indicar explícitamente**. En mapas reorganizados o en otros importadores hay que identificar manualmente los grupos.
+- Revisa qué contiene cada modelo. Una zona puede incluir varios edificios, suelo, vegetación o apariciones. Si solo quieres mover una casa, sepárala con sus colisiones antes de continuar. `--with` admite dos objetos independientes sin relación de ascendencia. Con `--copy` deben tener padres distintos y ambos duplicados reciben el mismo nombre.
+- La posición y la búsqueda toman en cuenta el conjunto de las piezas. El primer objeto determina el pivote de giro. La salida `forward` indica hacia dónde apunta el frente elegido, incluido `turn`. Para `--front` usa una marca apartada del centro. Si el modelo ya mira por el eje −Z, basta con `--face`.
+- En Studio se solicita una sola entrada de historial para ambos grupos. En un lugar XML se comprueban los dos cambios antes de guardar la nueva copia. Editar la maqueta no cambia los GLB, `map.json`, el archivo Blender ni las mallas ya publicadas.
+- En `scene list --json` y `lunarc_scene`, `support` indica si la forma es compatible con `on`. Comprueba que la superficie se pueda pisar en el juego. Una caja de la maqueta puede ser puramente visual.
 
 ## Qué comprueba
 

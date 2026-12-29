@@ -97,7 +97,7 @@ pub(super) const CATALOG: &[Skill] = &[
 		Design,
 		"scene",
 		"Colocar, mover y duplicar modelos en un lugar de Roblox",
-		"colocacion piezas objetos escena posicion orientar encajar attachment snap pivote cframe rotar alinear obstaculos plano espacio"
+		"colocacion piezas objetos escena posicion orientar encajar attachment snap pivote cframe rotar alinear obstaculos plano espacio frente puerta grupos pairedwith"
 	),
 	skill!(
 		Design,

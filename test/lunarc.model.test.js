@@ -324,6 +324,24 @@ test("map exports the example island in world space and checks the real place an
 	assert.match(ok(["context", "--from", "prueba/map.json"]), /map · mallas=/);
 	const place = JSON.parse(ok(["inspect", "prueba/Maqueta.rbxlx", "--summary", "--json"], options));
 	assert.equal(place.summary.scripts, 0);
+	// Rotate one zone in a rehearsal copy. Never strand the physical
+	// walkway at its old position or alter the checked Blender bundle.
+	const location = ["--input", "prueba/Maqueta.rbxlx", "--json"];
+	const bridge = "Maqueta/02 Puente";
+	const peer = "Colisiones/02 Puente";
+	const sourceHash = hash(file("prueba/Maqueta.rbxlx"));
+	const zone = JSON.parse(ok(["scene", "list", ...location, "--find", "Puente"], options)).items;
+	assert.equal(zone.find(obj => obj.path === bridge).pairedWith, peer);
+	const single = ["scene", "place", bridge, ...location, "--turn", "90"];
+	const blocked = cli(single, options);
+	assert.equal(blocked.status, 1);
+	assert.equal(JSON.parse(blocked.stdout).reason, "linkedZone");
+	const pair = [...single, "--with", peer];
+	const rotation = JSON.parse(ok(pair, options));
+	const saved = JSON.parse(ok([...pair, "--apply", "--confirm", rotation.confirmation, "-o", "Ensayo.rbxlx"], options));
+	assert.equal(saved.applied, true);
+	assert.equal(saved.parts, zone.find(obj => obj.path === bridge).parts + zone.find(obj => obj.path === peer).parts);
+	assert.equal(hash(file("prueba/Maqueta.rbxlx")), sourceHash);
 	const lune = path.resolve(import.meta.dirname, "../target/lunarc/bin/lune");
 	const run = spawnSync(fs.existsSync(lune) ? lune : "lune",
 		["run", path.join(import.meta.dirname, "lunarc.map.luau"), file("prueba")], { encoding: "utf8", ...options });

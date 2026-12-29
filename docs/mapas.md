@@ -100,6 +100,8 @@ Para un mapa grande, `--zones-only` evita el GLB conjunto. El tiempo de Blender 
 
 Para [colocar objetos por referencias](escenas.md), usa `lunarc scene list --input Maqueta.rbxlx` y explora el árbol antes de elegir el apoyo. Cada pieza de la maqueta aproxima el volumen de una malla. Un cambio en una copia de la maqueta solo afecta a esa copia. Para modificar los objetos importados trabaja sobre el lugar de Studio guardado después de la importación.
 
+Si mueves una zona de la maqueta, [incluye sus colisiones con `--with`](escenas.md#mover-también-las-colisiones-de-blender). En Costa, `Maqueta/02 Puente` y `Colisiones/02 Puente` tienen que moverse juntos. Para orientar el frente de una casa hacia otro objeto usa una pieza de la puerta con `--front` y la referencia con `--face`.
+
 ## Importar en Studio
 
 1. Abre `Maqueta.rbxlx` por separado. Prueba el recorrido y registra dos referencias de posición. La maqueta y `Colisiones.rbxmx` no llevan scripts. La primera representa la geometría con cajas y sirve para comprobar el diseño general.

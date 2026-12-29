@@ -4,6 +4,12 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- [Colocación conjunta de dos grupos](docs/escenas.md#mover-también-las-colisiones-de-blender) con `scene place --with` y el campo `with` de `lunarc_place`. Las maquetas de Blender indican las zonas que requieren mover la parte visual y las colisiones juntas.
+- `--front` permite orientar una pieza o un Attachment del modelo hacia otra referencia. El plano y el informe muestran el frente elegido. Los agentes reciben `forward`, `support` y las rutas de los grupos vinculados.
+- Prueba de colocación sobre la isla que Blender genera durante la verificación, con otra copia del lugar y control de integridad del original.
+
 ## [v0.31.0] - 2026-12-29
 
 Actualiza el [paquete para Linux](docs/portatil.md) o usa `git pull --ff-only` y `./lunarc setup`. Prueba el [flujo de Studio](docs/escenas.md#trabajar-en-una-ventana-de-studio) en una copia y revisa los permisos antes de habilitar cambios. El uso con archivos locales sigue disponible sin cuenta.

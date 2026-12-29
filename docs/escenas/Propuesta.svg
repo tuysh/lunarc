@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 720" width="1080" height="720" role="img" aria-labelledby="title detail">
   <title id="title">Banco Este · Cabe en la posición</title>
-  <desc id="detail">Vista en planta en studs. X hacia la derecha y Z hacia abajo. La flecha indica el frente del pivote.</desc>
+  <desc id="detail">Vista en planta en studs. X hacia la derecha y Z hacia abajo. La flecha indica el frente elegido.</desc>
   <defs>
     <clipPath id="sheet"><rect x="32" y="108" width="680" height="535" rx="14"/></clipPath>
     <pattern id="grid" x="423.97" y="375.50" width="57.33" height="57.33" patternUnits="userSpaceOnUse">
@@ -18,7 +18,7 @@
     <text x="900" y="67" text-anchor="middle" fill="white" font-size="18" font-weight="700">Cabe en la posición</text>
     <g clip-path="url(#sheet)">
       <rect x="32" y="108" width="680" height="535" fill="#f0f2ec"/>
-      <polygon points="122.97,160.50 724.97,160.50 724.97,590.50 122.97,590.50 " fill="#dcece2" fill-opacity="1" stroke="#80a79f" stroke-width="1.5"/>
+      <g><polygon points="122.97,160.50 724.97,160.50 724.97,590.50 122.97,590.50 " fill="#dcece2" fill-opacity="1" stroke="#80a79f" stroke-width="1.5"/></g>
 
       <rect x="32" y="108" width="680" height="535" fill="url(#grid)"/>
       <polygon points="489.90,369.77 501.37,369.77 501.37,381.23 489.90,381.23 " fill="#d6d8ca" fill-opacity="1" stroke="#8a988e" stroke-width="1.5"/>
