@@ -4,6 +4,21 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.17.0] - 2026-12-29
+
+Actualiza con `git pull --ff-only` y `./lunarc setup`. Para renovar la skill de mapas usa `lunarc skills install --only lunarc-blender-map --update`. Genera una carpeta nueva para [revisar la asignación de texturas](docs/fidelidad.md#recuperar-las-imágenes-para-studio) de una copia de Studio.
+
+### Añadido
+
+- En el [visor local](docs/modelado.md#visor-3d-portátil), **Albedo** muestra el color de las texturas. **Materiales** permite guardar imágenes incorporadas de color y normales, y extraer la rugosidad y el metal en dos PNG separados.
+- `lunarc model new --textured` genera nodos editables para las cuatro plantillas. Con `model map --compare-mesh PIEZA` puedes comparar el mismo detalle del original y del GLB sin quitar las demás mallas de la entrega.
+- `model verify Entrega --input Copia.rbxlx --check-textures` y el comprobador de selección de Studio detectan canales de textura sin asignar y el modo de transparencia incorrecto. Se comprueban referencias guardadas sin descargar recursos. `lunarc context` resume las diferencias y muestra los canales de la pieza elegida con `--focus`.
+
+### Cambiado
+
+- Las guías opcionales de modelado y mapas incorporan el diagnóstico de materiales y la comparación por pieza. `skills install --update` comprueba por separado cada referencia anterior y conserva las personalizaciones.
+- `model check` y `model export` avisan si los materiales de un `.blend` pueden perder detalle al exportar directamente y señalan diferencias entre la vista y el render. La exportación directa se detiene si hay instancias de malla pendientes de convertir.
+
 ## [v0.16.0] - 2026-12-29
 
 Actualiza con `git pull --ff-only` y `./lunarc setup`. En tu juego puedes renovar la guía con `lunarc skills install --only lunarc-blender-map --update`. Revisa primero una colección pequeña de tu mapa con `--dry-run`.
@@ -223,7 +238,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.16.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.17.0...dev
+[v0.17.0]: https://github.com/tuysh/lunarc/compare/v0.16.0...v0.17.0
 [v0.16.0]: https://github.com/tuysh/lunarc/compare/v0.15.0...v0.16.0
 [v0.15.0]: https://github.com/tuysh/lunarc/compare/v0.14.0...v0.15.0
 [v0.14.0]: https://github.com/tuysh/lunarc/compare/v0.13.0...v0.14.0
