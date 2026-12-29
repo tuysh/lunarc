@@ -27,6 +27,8 @@ pub struct Import {
 	#[usage(flatten)]
 	studio: studio::Options,
 	#[usage(flatten)]
+	skills: crate::skills::Options,
+	#[usage(flatten)]
 	interaction: Interaction,
 }
 
@@ -42,9 +44,12 @@ impl Import {
 			self.interaction.enabled(),
 			manifest::Language::Typescript,
 		)?;
-		let studio = self.studio.choose(self.interaction.enabled() && !self.dry_run, false)?;
+		let interactive = self.interaction.enabled() && !self.dry_run;
+		let studio = self.studio.choose(interactive, false)?;
 		let text = plan(&name, language)?;
 		let config = Config::parse(&text)?;
+		let root = env::current_dir()?;
+		let skills = self.skills.choose(&root, interactive, studio.client.as_deref())?;
 		if self.dry_run
 			|| config
 				.places
@@ -54,6 +59,7 @@ impl Import {
 			warnings(&config)?;
 		}
 		if self.dry_run {
+			skills.apply(true)?;
 			write!(io::stdout(), "{text}")?;
 			return Ok(0);
 		}
@@ -62,7 +68,8 @@ impl Import {
 		manifest
 			.persist_noclobber(FILE)
 			.map_err(|e| format!("No se pudo crear {FILE}: {e}"))?;
-		studio.apply(&env::current_dir()?)?;
+		studio.apply(&root)?;
+		skills.apply(false)?;
 		writeln!(
 			io::stdout(),
 			"Creado {}",

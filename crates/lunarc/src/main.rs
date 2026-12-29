@@ -18,6 +18,7 @@ mod runner;
 mod safe_sync;
 mod scaffold;
 mod shell;
+mod skills;
 mod sourcemap;
 mod studio;
 mod syncback;
@@ -79,6 +80,7 @@ fn execute() -> Result<u8> {
 				| "new"
 				| "init"
 				| "editor"
+				| "skills"
 				| "studio"
 				| "syncback"
 				| "trace"

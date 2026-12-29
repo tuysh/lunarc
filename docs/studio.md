@@ -146,6 +146,17 @@ Antes de abrir el túnel, Lunarc consulta `/api/rojo` en la interfaz local y cot
 
 Si solo puedes abrir SSH **desde Windows hacia Linux**, usa el [reenvío local de Rojo desde PowerShell](lunarc.md#conectar-studio-desde-windows).
 
+## Si Studio devuelve una lista de carpetas vacía
+
+En algunos equipos, `get_permissions` devuelve `"upload_directories": []` incluso con carpetas compartidas. La [respuesta del DevForum](https://devforum.roblox.com/t/studio-mcp-returns-empty-uploaddirectories-even-after-i-add-my-fbx-folders/5040645/2) documenta casos de subida correcta con la lista vacía. La lista sola no confirma ni descarta el acceso.
+
+1. Comprueba la ventana y abre un lugar de la experiencia publicada. En **MCP Permissions** revisa `asset:read`, `asset:write` y **Local file access**. Guarda con **Save**. Studio controla los [permisos por usuario y experiencia](https://create.roblox.com/docs/studio/mcp-open-cloud).
+2. Comprueba la ruta absoluta que ve Studio, con el prefijo, las mayúsculas y las subcarpetas exactas. Wine y Flatpak pueden mostrar rutas distintas. Una sesión SSH no comparte con Studio los archivos de Linux.
+3. Si quieres publicar ese archivo y has confirmado el propietario, pide al cliente un único intento mediante `open_cloud_invoke` y `POST /assets/v1/assets`, con los dos permisos y el archivo en el campo multipart `fileContent`. **Puede crear un recurso permanente a nombre de un grupo.** Evita usar una subida como prueba de conexión. Si recibes una operación, comprueba su estado antes de intentarlo de nuevo.
+4. Si ves `is not a file or inside a directory shared with the Assistant`, detente. Comprueba la ruta y el juego. Con **Add files** puedes autorizar solo el FBX concreto en vez de dar acceso a toda una carpeta. El caso del foro no garantiza que Studio recorra subcarpetas.
+
+La [skill opcional de Studio](skills.md) enseña este flujo al cliente. Puedes leerla con `lunarc skills show lunarc-studio`.
+
 ## Diagnóstico rápido
 
 `lunarc mcp status` verifica los ejecutables en Linux sin abrir una conexión. En modo remoto verifica que existe `ssh`. Puedes leer el resultado con `--json`. Si el cliente se queda esperando, comprueba que el perfil corresponde a la carpeta abierta, que no hay mensajes de bienvenida en la salida estándar del shell remoto y que Studio acepta conexiones. Si el ejecutable funciona pero no hay herramientas, revisa el indicador de Studio y reinicia el cliente.

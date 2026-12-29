@@ -21,6 +21,10 @@ impl Interaction {
 }
 
 pub fn ask(question: &str, default: Option<&str>) -> Result<String> {
+	read(question, default, false)
+}
+
+fn read(question: &str, default: Option<&str>, optional: bool) -> Result<String> {
 	let mut err = io::stderr().lock();
 	loop {
 		write!(err, "  {question}")?;
@@ -31,6 +35,10 @@ pub fn ask(question: &str, default: Option<&str>) -> Result<String> {
 		err.flush()?;
 		let mut line = String::new();
 		if io::stdin().read_line(&mut line)? == 0 {
+			if optional {
+				writeln!(err)?;
+				return Ok(String::from("no"));
+			}
 			return Err("Entrada interrumpida. Usa --yes para aceptar los valores predeterminados.".into());
 		}
 		let answer = line.trim();
@@ -65,8 +73,17 @@ pub fn select<'a>(question: &str, options: &[(&'a str, &str)]) -> Result<&'a str
 }
 
 pub fn confirm(question: &str, default: bool) -> Result<bool> {
+	confirmation(question, default, false)
+}
+
+/// Older scripted answers can end before a new, optional final question.
+pub fn opt_in(question: &str) -> Result<bool> {
+	confirmation(question, false, true)
+}
+
+fn confirmation(question: &str, default: bool, optional: bool) -> Result<bool> {
 	loop {
-		let answer = ask(question, Some(if default { "S/n" } else { "s/N" }))?;
+		let answer = read(question, Some(if default { "S/n" } else { "s/N" }), optional)?;
 		match answer.to_lowercase().as_str() {
 			"s" | "si" | "sí" | "y" | "yes" => return Ok(true),
 			"n" | "no" => return Ok(false),

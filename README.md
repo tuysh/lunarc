@@ -53,6 +53,8 @@ Puedes [comprobar tipos y pruebas antes de sincronizar](docs/lunarc.md#comprobar
 
 **Depurar.** Prueba [`lunarc trace 'ServerScriptService.Main.main:5'`](docs/lunarc.md#ir-de-output-a-la-línea-original) para localizar una línea de Output en tus fuentes. También puedes pasar una traza completa con `lunarc trace < salida.txt`.
 
+**Skills opcionales.** Con [`lunarc skills list`](docs/skills.md) puedes explorar las guías para desarrollo, Studio y modelado. Usa `lunarc new --skills` o instala solo una en un juego existente con `lunarc skills install --only lunarc-studio`. Hay opciones para Codex, Claude Code, VS Code y Cursor.
+
 ## Usar un proyecto existente
 
 Mantén `rbxtsc` disponible mientras validas tu juego en Studio. Desde el repositorio ejecuta lo siguiente.

@@ -46,6 +46,8 @@ pub struct New {
 	#[usage(flatten)]
 	studio: crate::studio::Options,
 	#[usage(flatten)]
+	skills: crate::skills::Options,
+	#[usage(flatten)]
 	interaction: Interaction,
 }
 
@@ -113,9 +115,8 @@ pub fn language(choice: Option<Language>, interactive: bool, default: Language) 
 }
 
 impl New {
-	pub fn create(self) -> Result<u8> {
-		let interactive = self.interaction.enabled();
-		if interactive {
+	fn welcome(&self) -> Result<()> {
+		if self.interaction.enabled() {
 			writeln!(io::stderr(), "\nLunarc · Crear un proyecto de Roblox\n")?;
 			if self.dry_run {
 				writeln!(
@@ -124,6 +125,12 @@ impl New {
 				)?;
 			}
 		}
+		Ok(())
+	}
+
+	pub fn create(self) -> Result<u8> {
+		let interactive = self.interaction.enabled();
+		self.welcome()?;
 		let name = project_name(self.name, target_name(self.folder.as_deref()), interactive)?;
 		let package = slug(&name);
 		let folder = match self.folder {
@@ -157,6 +164,7 @@ impl New {
 					&& !self.no_install
 					&& prompt::confirm("¿Instalar las dependencias con npm?", true)?));
 
+		let skills = self.skills.choose(&folder, interactive, studio.client.as_deref())?;
 		let mut manifest = manifest(
 			&name,
 			language,
@@ -194,11 +202,13 @@ impl New {
 		let aliases: Vec<_> = places.iter().map(|&alias| (alias, true)).collect();
 		if self.dry_run {
 			preview_extras(studio.client_file(), self.editor, language, &aliases, install)?;
+			skills.apply(true)?;
 			write!(io::stdout(), "{manifest}")?;
 			return Ok(0);
 		}
 		writeln!(io::stdout(), "\nCreado {name} en {}", folder.canonicalize()?.display())?;
 		studio.apply(&folder)?;
+		skills.apply(false)?;
 		if let Some(editor) = self.editor {
 			editor.configure(&folder, language, &aliases, false)?;
 		}

@@ -4,6 +4,11 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- Guías opcionales de desarrollo, Studio y modelado para Codex, Claude Code, VS Code y Cursor. Los asistentes de `new`, `init` y `mcp setup` permiten elegir si se instalan. También puedes usar `lunarc skills list`, `show`, `install` y `status` sin cambiar la conexión MCP.
+- Guía para tratar una lista `upload_directories` vacía como información incompleta y distinguirla de una denegación real de Studio. Incluye el caso de subcarpetas y las rutas de equipos remotos.
+
 ## [v0.11.0] - 2026-12-29
 
 Para actualizar, ejecuta `git pull --ff-only` y repite `./lunarc setup` con tus opciones. Conserva una copia del lugar original antes de editarlo en Studio. La vista previa habitual de Rojo sigue disponible sin `--base`. Solo la generación de parches necesita Git.

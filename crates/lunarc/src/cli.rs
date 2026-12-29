@@ -26,6 +26,8 @@ enum Action {
 	Init(crate::import::Import),
 	/// Prepara tareas y ajustes del editor sin reemplazar archivos existentes.
 	Editor(crate::editor::Editor),
+	/// Consulta o instala guías opcionales de Lunarc para agentes.
+	Skills(crate::skills::Skills),
 	/// Configura la conexión con Roblox Studio.
 	Mcp(studio::Mcp),
 	/// Prepara Roblox Studio para trabajar en Linux.
@@ -80,6 +82,7 @@ pub fn execute() -> Result<u8> {
 		Action::New(new) => new.create(),
 		Action::Init(import) => import.import(),
 		Action::Editor(editor) => editor.run(),
+		Action::Skills(skills) => skills.run(),
 		Action::Mcp(mcp) => mcp.execute(),
 		Action::Studio(studio) => studio.execute(),
 		Action::Syncback(preview) => preview.run(),

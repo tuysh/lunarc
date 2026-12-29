@@ -74,6 +74,8 @@ struct Configure {
 	#[usage(flatten)]
 	options: Options,
 	#[usage(flatten)]
+	skills: crate::skills::Options,
+	#[usage(flatten)]
 	interaction: Interaction,
 }
 
@@ -103,7 +105,11 @@ impl Mcp {
 		match self.command {
 			Action::Setup(setup) => {
 				let root = setup.project.root()?;
-				setup.options.choose(setup.interaction.enabled(), true)?.apply(&root)?;
+				let interactive = setup.interaction.enabled();
+				let studio = setup.options.choose(interactive, true)?;
+				let skills = setup.skills.choose(&root, interactive, studio.client.as_deref())?;
+				studio.apply(&root)?;
+				skills.apply(false)?;
 			}
 			Action::Status(options) => return status(&options.project.root()?, &options),
 			Action::Repair(repair) => repair.run()?,
