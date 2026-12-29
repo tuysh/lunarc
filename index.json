@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "edition": "luau",
+  "platform": "linux",
+  "releases": [
+    {
+      "version": "v0.25.0",
+      "sourceCommit": "eebc898b5d4ce978dacf04d4b8bc98c68c7ea446",
+      "packages": [
+        {
+          "arch": "x86_64",
+          "path": "v0.25.0/lunarc-v0.25.0-linux-x86_64.tar.gz",
+          "bytes": 2462095,
+          "sha256": "33077acebe3a3e2f135e4359f7ee3af2aea9a3dac2481125a839f2480aa9e622",
+          "managerSha256": "295564c96e60e633f5c3df13f371d4cc5efc3265fd8d3342cbaa7abc7829702a"
+        },
+        {
+          "arch": "aarch64",
+          "path": "v0.25.0/lunarc-v0.25.0-linux-aarch64.tar.gz",
+          "bytes": 2290054,
+          "sha256": "4402f87559f2c5da63876fbd857c9701c98467e85c090d8d360139ad17cfb183",
+          "managerSha256": "6045c50ea77596ad9f83f31a0d8cc5b41c9a0c62638107ccfbfd9edacaeefa60"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+# Lunarc para Linux
+
+Esta rama distribuye la edición portátil para **Luau** en Linux. En [GitHub Releases](https://github.com/tuysh/lunarc/releases) están las instrucciones y las descargas fijadas a cada revisión. El [código fuente de Lunarc](https://github.com/tuysh/lunarc/tree/main) incluye la opción de TypeScript con Sloptor.
+
+| Versión | Intel y AMD | ARM64 | Fuentes |
+| --- | --- | --- | --- |
+| [v0.25.0](https://github.com/tuysh/lunarc/releases/tag/v0.25.0) | [x86_64](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.25.0/lunarc-v0.25.0-linux-x86_64.tar.gz) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.25.0/lunarc-v0.25.0-linux-x86_64.tar.gz.sha256) | [aarch64](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.25.0/lunarc-v0.25.0-linux-aarch64.tar.gz) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.25.0/lunarc-v0.25.0-linux-aarch64.tar.gz.sha256) | [eebc898b](https://github.com/tuysh/lunarc/tree/eebc898b5d4ce978dacf04d4b8bc98c68c7ea446) |
+
+## Comprobar la descarga
+
+Ejecuta `uname -m`. Descarga el paquete `.tar.gz` de esa arquitectura y su archivo `.sha256`. Guarda ambos en una carpeta de confianza. Comprueba el archivo antes de extraerlo, por ejemplo con la versión siguiente.
+
+```bash
+paquete="lunarc-v0.25.0-linux-$(uname -m)"
+sha256sum --check "$paquete.tar.gz.sha256"
+```
+
+Tras verificar la huella, sigue la [guía de instalación](https://github.com/tuysh/lunarc/blob/v0.25.0/docs/portatil.md). Cada paquete incluye el gestor, el lanzador de Lunarc, las guías para agentes y los avisos de licencia. El primer `setup` descarga herramientas verificadas de terceros o usa una copia local.
+
+## Para herramientas y agentes
+
+El [índice JSON](index.json) enumera las versiones, su revisión de origen y, por arquitectura, la ruta relativa del paquete, su tamaño y sus huellas. `sha256` corresponde al archivo comprimido. `managerSha256` corresponde al ejecutable del gestor. Selecciona una versión y una arquitectura explícitas antes de descargar.
+
+Para una instalación repetible, usa el índice y los paquetes desde la misma revisión de esta rama. Los enlaces de las notas de cada versión ya están fijados a una revisión. Comprueba la procedencia del índice antes de confiar en las huellas.
