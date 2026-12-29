@@ -62,6 +62,8 @@ enum Action {
 	Why(crate::why::Why),
 	/// Localiza las líneas de una traza de Studio en el proyecto.
 	Trace(crate::trace::Trace),
+	/// Lee o sigue Output de Studio y traduce trazas a tus fuentes locales.
+	Logs(crate::trace::logs::Logs),
 	/// Lista los lugares y puertos del proyecto.
 	List(shell::List),
 	/// Comprueba la sintaxis de Luau o los tipos de TypeScript.
@@ -104,6 +106,7 @@ pub fn execute() -> Result<u8> {
 		Action::Analyze(analysis) => analysis.run(),
 		Action::Why(why) => why.run(),
 		Action::Trace(trace) => trace.run(),
+		Action::Logs(logs) => logs.run(),
 		// The shell and run_project own these commands. Their specs here support
 		// --help and completion without parsing Sloptor's pass-through options.
 		Action::Setup(_)

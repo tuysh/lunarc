@@ -177,6 +177,11 @@ fn vscode(language: Language, aliases: &[(&str, bool)]) -> [(&'static str, Value
 	}
 	for &(alias, inline) in aliases {
 		tasks.push(task(
+			&format!("Seguir trazas de Studio · {alias}"),
+			&["logs", "--follow", "--frames-only", "--place", alias],
+			&json!([]),
+		));
+		tasks.push(task(
 			&format!("Desarrollar · {alias}"),
 			&["dev", alias, "--build", "--sourcemap"],
 			&syntax,

@@ -11,7 +11,7 @@ test("help works without a project or compiler for every launcher command", (t) 
 	const env = { LUNARC_BIN: file("absent") };
 	const commands = ["setup", "completion", "list", "check", "compile", "watch", "build", "bench",
 		"compare", "inspect", "dev", "serve", "new", "init", "test", "verify", "contract", "doctor", "rehearse", "syncback",
-		"trace", "why", "analyze", "sourcemap", "editor", "context", "skills", "skills search", "skills install",
+		"trace", "logs", "why", "analyze", "sourcemap", "editor", "context", "skills", "skills search", "skills install",
 		"model", "model check", "model map", "model view", "tunnel", "mcp", "studio", "studio open",
 		"studio plugin", "mcp setup", "mcp status", "mcp run", "mcp config", "mcp repair", "mcp test"];
 	for (const line of commands) {
@@ -50,7 +50,7 @@ test("Tab completes commands, enum flags and project maps without launching code
 	assert.deepEqual(complete("build game "), ["lobby"]);
 	assert.deepEqual(complete("build game ", dir), ["game", "lobby"]);
 	assert.deepEqual(complete("dev game ", dir), ["game", "lobby"]);
-	for (const cmd of ["why", "trace", "analyze", "contract", "syncback", "sourcemap", "studio open", "tunnel"]) {
+	for (const cmd of ["why", "trace", "logs", "analyze", "contract", "syncback", "sourcemap", "studio open", "tunnel"]) {
 		assert.deepEqual(complete(cmd + " --place "), ["game", "lobby"], cmd);
 	}
 	assert.deepEqual(complete("trace --project game --place ", dir), ["game", "lobby"]);

@@ -4,7 +4,7 @@ mod assets;
 pub mod audit;
 mod client;
 pub mod open;
-mod paths;
+pub mod paths;
 mod plugin;
 mod probe;
 pub mod profile;

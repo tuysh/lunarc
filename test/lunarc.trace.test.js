@@ -71,11 +71,17 @@ test("trace decodes only local, current V3 sources on the exact generated line w
 		return JSON.parse(data).frames[0].matches[0];
 	}
 	const match = locate();
+	const recorded = () => JSON.parse(ok(["logs", "--file", "-", "--json", "--level", "error"], {
+		...options,
+		input: '[FLog::Error] Error: [string "ServerScriptService.Main.main"]:' + line + ': fallo',
+	})).events[0].matches[0];
+	assert.deepEqual(recorded(), match);
 	assert.equal(match.generated.file, "out/server/main.server.luau");
 	assert.deepEqual(match.source, { file: "src/server/main.server.ts", line: findLine(original), column: 2 });
 	assert.equal(match.reason, null);
 	assert.equal(locate(1).reason, "unmapped");
 	write(source, "// personal-info\n" + original);
+	assert.equal(recorded().reason, "stale");
 	assert.equal(locate().reason, "stale");
 	assert.equal(locate().source, null);
 	write(source, original);

@@ -88,6 +88,7 @@ fn execute() -> Result<u8> {
 				| "studio"
 				| "syncback"
 				| "trace"
+				| "logs"
 				| "mcp"
 				| "tunnel"
 				| "doctor"

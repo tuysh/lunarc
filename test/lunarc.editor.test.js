@@ -22,6 +22,10 @@ test("VS Code tasks are opt-in, portable, and use the selected place without a s
 	assert(tasks.some((task) => task.args[0] === "verify"));
 	assert.equal(files[".vscode/tasks.json"].inputs[0].id, "lunarcTrace");
 	assert.deepEqual(tasks.find((task) => task.args[0] === "trace").args, ["trace", "--", "${input:lunarcTrace}"]);
+	assert.deepEqual(tasks.filter(task => task.args[0] === "logs").map(task => task.args), [
+		["logs", "--follow", "--frames-only", "--place", "lobby"],
+		["logs", "--follow", "--frames-only", "--place", "game"],
+	]);
 	assert.equal(new Set(tasks.map((v) => v.label)).size, tasks.length);
 	for (const task of tasks) {
 		assert.equal(task.type, "process");

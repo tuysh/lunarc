@@ -69,6 +69,8 @@ Uso desde Linux
   lunarc analyze [PROYECTO] [--place MAPA] Comprueba tipos de Luau con la API de Roblox
   lunarc sourcemap [PROYECTO] [--write]   Genera el árbol de Rojo para el editor
   lunarc why RUTA [--instance] [--json]   Localiza archivos e instancias en cada lugar
+  lunarc logs [--follow] [--file RUTA]    Sigue Output de Studio con trazas a tus archivos
+    --level error --frames-only --jsonl     Limita los datos para el editor o un agente
   lunarc trace [TRAZA] [--place MAPA]     Busca las líneas de Output en Luau o TypeScript
   lunarc watch PROYECTO [OPCIONES ...]    Compila al guardar
   lunarc serve PROYECTO [LUGAR [PUERTO]]  Sincroniza con Rojo en localhost
@@ -126,7 +128,7 @@ case "${1:-}" in
 		if [[ $# != 3 || ! -f "$2" || ! -f "$3" ]]; then usage >&2; exit 2; fi
 		exec lune run "$root/scripts/lunarc/compare.luau" "$2" "$3"
 		;;
-	completion|__complete_word__|new|init|editor|context|skills|model|studio|syncback|mcp|tunnel|doctor|rehearse|test|verify|contract|sourcemap|analyze|why|trace|list|check|compile|dev|build|watch|serve|bench) ;;
+	completion|__complete_word__|new|init|editor|context|skills|model|studio|syncback|mcp|tunnel|doctor|rehearse|test|verify|contract|sourcemap|analyze|why|trace|logs|list|check|compile|dev|build|watch|serve|bench) ;;
 	*) usage >&2; exit 2 ;;
 esac
 command=$1
@@ -149,7 +151,7 @@ manager() {
 }
 
 case "$command" in
-	completion|__complete_word__|new|init|editor|context|skills|model|studio|syncback|mcp|tunnel|doctor|rehearse|test|verify|contract|sourcemap|analyze|why|trace) manager "$@" ;;
+	completion|__complete_word__|new|init|editor|context|skills|model|studio|syncback|mcp|tunnel|doctor|rehearse|test|verify|contract|sourcemap|analyze|why|trace|logs) manager "$@" ;;
 esac
 project=${1:-.}
 if [[ "$command" != bench ]]; then

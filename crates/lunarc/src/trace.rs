@@ -1,6 +1,7 @@
 //! Locate Studio Output frames against the current Rojo tree without compiling or running the project.
 
 mod frames;
+pub mod logs;
 #[cfg(feature = "typescript-traces")]
 mod typescript;
 
