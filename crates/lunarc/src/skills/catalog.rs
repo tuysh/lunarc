@@ -109,7 +109,7 @@ pub(super) const CATALOG: &[Skill] = &[
 		Design,
 		"ui",
 		"Interfaz móvil, mando, teclado y accesibilidad",
-		"hud ux menu botones tactil pantalla traduccion controles gamepad ui mobile"
+		"hud ux menu botones tactil pantalla pantallas traduccion controles gamepad ui mobile textfits recorte resoluciones emulador safe insets tablet"
 	),
 	skill!(
 		Design,

@@ -34,3 +34,10 @@ lunarc smoke prepare -o Arranque --expect-server Workspace/Meta --expect-client 
 ```
 
 Abre `Arranque/Play.rbxlx` en Studio sin conectar Rojo. Inicia Play con un jugador. Ejecuta `lunarc smoke check Arranque --wait 75`. Si Studio está en otro equipo, usa una copia del registro del servidor con `--file Salida.log`. La prueba comprueba la meta en el servidor, el panel en el cliente y un intercambio entre ambos. Aún tienes que probar los saltos. Cierra esta copia sin guardarla ni publicarla. Consulta la [guía de arranque](https://github.com/tuysh/lunarc/blob/main/docs/arranque.md) para revisar el resultado con un agente.
+
+## ¿Cabe el mensaje de la meta en el móvil?
+
+1. Genera `lunarc ui probe Mision/Progreso -o Medir.luau`. Revisa la consulta y abre el juego en Studio.
+2. Llega a la meta en Play. En el **cliente**, ejecuta el contenido de `Medir.luau` en la barra de comandos cuando veas el mensaje. Copia la línea desde `LunarcUI1` en `Medidas.log`.
+3. Repite con un tamaño de móvil en el emulador de dispositivos. Añade la segunda línea al archivo. Conserva el mismo mensaje en ambas pruebas.
+4. Ejecuta `lunarc ui check Medidas.log --min-screens 2 -o Pantallas`. Abre `Pantallas/Comparar.html`. Además de comprobar si el texto cabe, intenta leerlo mientras saltas. La [guía de interfaz](https://github.com/tuysh/lunarc/blob/main/docs/interfaz.md) explica cómo interpretar cada aviso.

@@ -147,6 +147,20 @@ impl Ui {
 					for item in items {
 						writeln!(io::stdout(), "{item}")?;
 					}
+					// Print paths once for humans. Agents opt in to each
+					// name separately by requesting an individual control.
+					let issues = report["issues"].as_array().ok_or("Faltan avisos de interfaz.")?;
+					let controls = report["views"][0]["controls"].as_array().ok_or("Faltan controles.")?;
+					for (n, control) in controls.iter().enumerate() {
+						let id = format!("C{}", n + 1);
+						if issues.iter().any(|i| i["control"] == id || i["other"] == id) {
+							writeln!(
+								io::stdout(),
+								"{id} · {}",
+								control["path"].as_str().ok_or("Falta la ruta.")?
+							)?;
+						}
+					}
 					if args.output.is_some() {
 						writeln!(io::stdout(), "Abre Comparar.html en la carpeta nueva.")?;
 					}

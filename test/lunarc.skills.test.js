@@ -151,6 +151,7 @@ test("local skill search ranks topics without returning entire files", (t) => {
 		["upload_directories", "studio"], ["beta", "release"], ["jugar con dos clientes", "playtest"],
 		["sincronizar recursos", "assets"], ["rbxassetid", "assets"], ["smoke arranque", "playtest"],
 		["publish staging", "release"], ["logs en vivo", "debug"], ["jsonl", "debug"],
+		["TextFits pantallas", "ui"], ["safe insets", "ui"],
 	]) {
 		const [first] = search(topic);
 		assert.equal(first?.name, "lunarc-" + best, topic);

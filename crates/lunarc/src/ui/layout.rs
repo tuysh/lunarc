@@ -210,6 +210,24 @@ pub(super) fn describe(data: &Value, focus: Option<&str>) -> Result<(String, Vec
 	let controls = views[0]["controls"].as_array().ok_or(INVALID)?;
 	let issues = report["issues"].as_array().ok_or(INVALID)?;
 	let mut rows = Vec::new();
+	// Context keeps whole rows up to its byte budget. Report a concrete
+	// problem before the optional path and the per-screen measurements.
+	for issue in issues {
+		let Some(screen) = issue["screen"].as_u64() else {
+			rows.push(issue["message"].as_str().ok_or(INVALID)?.to_owned());
+			continue;
+		};
+		if focus.is_some_and(|id| issue["control"] != id && issue["other"] != id) {
+			continue;
+		}
+		let view = &views[usize::try_from(screen)? - 1];
+		rows.push(format!(
+			"{} · {} · {}",
+			view["label"].as_str().ok_or(INVALID)?,
+			issue["control"].as_str().ok_or(INVALID)?,
+			issue["message"].as_str().ok_or(INVALID)?
+		));
+	}
 	if let Some(id) = focus {
 		let n = (0..controls.len())
 			.find(|i| format!("C{}", i + 1) == id)
@@ -236,22 +254,6 @@ pub(super) fn describe(data: &Value, focus: Option<&str>) -> Result<(String, Vec
 				crate::cli::count(count as u64, "aviso", "avisos")
 			));
 		}
-	}
-	for issue in issues {
-		let Some(screen) = issue["screen"].as_u64() else {
-			rows.push(issue["message"].as_str().ok_or(INVALID)?.to_owned());
-			continue;
-		};
-		if focus.is_some_and(|id| issue["control"] != id && issue["other"] != id) {
-			continue;
-		}
-		let view = &views[usize::try_from(screen)? - 1];
-		rows.push(format!(
-			"{} · {} · {}",
-			view["label"].as_str().ok_or(INVALID)?,
-			issue["control"].as_str().ok_or(INVALID)?,
-			issue["message"].as_str().ok_or(INVALID)?
-		));
 	}
 	Ok((heading, rows))
 }

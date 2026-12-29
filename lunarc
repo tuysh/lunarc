@@ -28,7 +28,8 @@ Uso desde Linux
   lunarc smoke prepare -o CARPETA         Crea una copia para comprobar el arranque en Play
   lunarc smoke check CARPETA [--file LOG] Revisa el intercambio entre servidor y cliente
   lunarc ui probe RUTA…                   Muestra una consulta Luau de solo lectura para Play
-  lunarc ui check ARCHIVO… [-o CARPETA]    Compara la interfaz medida en varias pantallas
+  lunarc ui check ARCHIVO… [-o CARPETA]   Compara la interfaz medida en varias pantallas
+  lunarc ui check --example -o CARPETA    Genera un ejemplo sin Studio con dos avisos deliberados
   lunarc rehearse [--json]                Ensaya en local con dos mapas y SSH y MCP simulados
   lunarc new [CARPETA] [--name NOMBRE]    Crea un juego con --language typescript o luau
     --skills [--skills-client CLIENTE]      Añade guías para el agente de este proyecto
@@ -111,7 +112,7 @@ EOF
 if [[ "${1:-}" == help && $# -ge 2 ]]; then
 	shift
 	if (( $# > 2 )) || [[ ! "$1" =~ ^[a-z]+$ || ! "${2:-sub}" =~ ^[a-z]+$ ]] ||
-		[[ $# == 2 && "$1" != mcp && "$1" != studio && "$1" != skills && "$1" != model ]]; then
+		[[ $# == 2 && ! "$1" =~ ^(mcp|studio|skills|model|smoke|ui)$ ]]; then
 		echo "Uso: lunarc help COMANDO [SUBCOMANDO]" >&2
 		exit 2
 	fi

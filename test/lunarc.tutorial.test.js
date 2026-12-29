@@ -14,6 +14,7 @@ test("the wizard offers a guided first mission without changing the previous cho
 	assert.match(result.stderr, /Mi primera misión/);
 	assert.match(result.stdout, /Salta al puente naranja/);
 	assert.match(read("islas-del-alba/README.md"), /distancia de 12/);
+	assert.match(read("islas-del-alba/README.md"), /lunarc ui probe Mision\/Progreso/);
 	assert.equal(JSON.parse(ok(["list", "--json"], { cwd: file("islas-del-alba") })).places.length, 1);
 });
 

@@ -159,12 +159,20 @@ fn parse(data: &[u8], out: &mut Vec<Capture>) -> Result<()> {
 	}
 	for raw in data.split(|b| *b == b'\n') {
 		let s = String::from_utf8_lossy(raw);
-		let line = s
-			.split_once("[FLog::Output]")
-			.map_or_else(|| s.as_ref(), |(_, body)| body)
-			.trim();
-		let line = line.strip_prefix("[Client]").unwrap_or(line).trim_start();
+		// A literal log prefix can also be part of a control's name. Do
+		// not split a line that already starts with the measurement.
+		let line = client_line(&s);
+		let line = if line.starts_with("LunarcUI") {
+			line
+		} else if let Some((_, body)) = line.split_once("[FLog::Output]") {
+			client_line(body)
+		} else {
+			continue;
+		};
 		if let Some(rest) = line.strip_prefix(MARKER) {
+			if !rest.starts_with(char::is_whitespace) || matches!(s, std::borrow::Cow::Owned(_)) {
+				return Err(INVALID.into());
+			}
 			push(rest.trim_start().as_bytes())?;
 		} else if line.starts_with("LunarcUI") {
 			return Err(INVALID.into());
@@ -174,6 +182,11 @@ fn parse(data: &[u8], out: &mut Vec<Capture>) -> Result<()> {
 		return Err("Falta la línea LunarcUI1 en uno de los archivos.".into());
 	}
 	Ok(())
+}
+
+fn client_line(text: &str) -> &str {
+	let line = text.trim();
+	line.strip_prefix("[Client]").unwrap_or(line).trim_start()
 }
 
 pub(super) fn read(files: &[PathBuf], example: bool) -> Result<Vec<Capture>> {

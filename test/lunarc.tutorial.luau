@@ -96,6 +96,7 @@ end
 local function touch(island, owner)
 	islands[island].Touched.fire({ Parent = { owner = owner, IsA = function(_, name) return name == "Model" end } })
 end
+assert(hint.Name == "Progreso" and hint.Parent.Name == "Mision")
 assert(string.find(hint.Text, "0 / 2"))
 touch(1, first)
 touch(3, first)
