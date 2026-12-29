@@ -26,6 +26,10 @@ Desde `v0.10.0`, puedes [comprobar tipos y pruebas al guardar](lunarc.md#comprob
 
 Desde `v0.11.0`, la [revisión de vuelta desde Studio](lunarc.md#comparar-los-scripts-con-el-original-y-con-linux) permite detectar una edición simultánea y preparar un parche de Git. La prueba abre una copia de la misión, modifica la distancia y verifica que el parche conserva un cambio independiente del servidor.
 
+Desde `v0.12.0`, [la consulta de ventanas de Studio](studio.md#revisar-y-subir-un-modelo-desde-linux) permite identificar el lugar antes de revisar una subida. La prueba con dos ventanas exige elegir una. La [consulta de permisos](studio.md#si-studio-devuelve-una-lista-de-carpetas-vacía) permite investigar una lista vacía sin subir nada.
+
+El [taller de modelado](modelado.md) de `v0.13.0` y las [skills de desarrollo](skills.md) de `v0.14.0` se combinan desde `v0.15.0` en el [flujo de mapas](mapas.md). De `v0.16.0` a `v0.19.0` incorporamos pruebas para [localizar cambios de forma y textura](fidelidad.md) y [preguntar solo por una pieza](contexto.md#un-mapa-con-texturas).
+
 ## Próximos experimentos
 
 ### Entender un juego sin abrir Studio
@@ -37,4 +41,4 @@ Desde `v0.11.0`, la [revisión de vuelta desde Studio](lunarc.md#comparar-los-sc
 ### Trabajar entre Linux y Studio
 
 - **Ensayo de latencia en Play.** Comparar los tiempos del reloj virtual con una grabación de prueba hecha de forma explícita en Studio. Usar jugadores ficticios y limitar los datos a identificadores de sesión temporales y acciones del ejercicio.
-- **Más de una ventana.** Comprobar que un cliente de MCP puede identificar el lugar correcto entre dos ventanas de Studio antes de pedir ningún cambio. El caso ambiguo debe pedir una elección al desarrollador.
+- **Medir el recorrido con un avatar.** Recorrer las mismas puertas, rampas y puentes en la maqueta y en la importación detallada. Registrar dónde se atasca el avatar y comparar la pieza con sus volúmenes de colisión.

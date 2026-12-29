@@ -94,7 +94,21 @@ Esta medición cuenta el texto de cuatro ejecuciones locales correctas. Usamos `
 
 Con una lectura completa de [lunarc-context](../crates/lunarc/templates/skills/lunarc-context/SKILL.md) se suman 358 tokens, para un total de 453 con las cuatro salidas de texto. Las cifras dependen de las rutas, duración, fallos y tokenizador. Excluyen el resto de la conversación, las herramientas y cualquier consulta posterior del informe original. En una entrada muy pequeña, resumir puede aumentar el consumo.
 
-Para repetir la medición si ya dispones de `js-tiktoken`, usa este ejemplo en un archivo `medir.cjs` junto al módulo y ejecuta `node medir.cjs informe.json`.
+### Un mapa con texturas
+
+También medimos el inventario de [Costa](mapas.md) en v0.19.0, generado con `--textured` y exportado con `--bake 512 --compare`. Incluía cuatro zonas, 64 mallas, 29 marcadores y tres pares de vistas. Si una puerta perdiera el relieve, el agente podría consultar solo la malla afectada.
+
+| Consulta | Tokens de entrada en el archivo | Resumen de texto | Resumen con `--json` |
+| --- | ---: | ---: | ---: |
+| `context --from Entrega/map.json` | 31 123 | 126 | 150 |
+| Mismo archivo con `--focus Z003_0007` | 31 123 | 90 | 111 |
+| Informe simulado de `model verify` con un `NormalMap` ausente | 181 | 70 | 88 |
+
+La primera columna numérica cuenta los tokens que consumiría pegar el archivo completo. Lunarc lee el archivo localmente. Las otras dos columnas cuentan solo el texto que devuelve cada consulta.
+
+### Repetir la medición
+
+Si ya dispones de `js-tiktoken`, guarda este ejemplo en un archivo `medir.cjs` junto al módulo. Ejecuta `node medir.cjs informe.json` o `node medir.cjs Entrega/map.json --focus Z003_0007`.
 
 ```js
 const { readFileSync } = require("node:fs")
@@ -104,7 +118,7 @@ const input = readFileSync(process.argv[2], "utf8")
 const tokens = text => codec.encode(text, [], []).length
 console.log("Original", tokens(input))
 for (const flags of [[], ["--json"]]) {
-  const run = spawnSync("lunarc", ["context", "--from", "-", ...flags], { input, encoding: "utf8" })
+  const run = spawnSync("lunarc", ["context", "--from", "-", ...process.argv.slice(3), ...flags], { input, encoding: "utf8" })
   if (![0, 1].includes(run.status)) throw run.error ?? new Error(run.stderr)
   console.log(flags.length ? "JSON" : "Texto", tokens(run.stdout))
 }
