@@ -35,6 +35,43 @@ En Luau, el perfil de Zed o Neovim pide a `lunarc lsp --stdio --init-map` que pr
 
 Detén la tarea que escribe el mapa antes de elegir otro lugar o iniciar un segundo seguimiento. `safe` está disponible para rutas de Luau definidas en el manifiesto, con la carpeta de fuentes separada de la raíz. Cambiar el mapa de autocompletado no cambia el lugar abierto en Studio.
 
+## Diagnosticar el editor
+
+Si «Ir a definición» sigue saltando al vestíbulo, averigua qué lugar está guardado y cuál esperabas abrir.
+
+```bash
+lunarc editor status
+lunarc editor status --editor zed --place game
+lunarc editor status --editor neovim --place game --json
+```
+
+En el ejemplo anterior sigue activo `lobby`. El segundo comando devuelve 1 y recomienda `lunarc sourcemap --place game --write`. Cuando quieras cambiar de lugar, ejecuta la recomendación y repite la comprobación. Si hay un proceso que mantiene el mapa, cambia primero su lugar o detenlo.
+
+| Estado de `sourcemap` | Qué conviene hacer |
+| --- | --- |
+| `current` | El árbol coincide con Rojo. Si el editor aún muestra el otro lugar, revisa el registro del servidor de lenguaje y la detección de cambios. |
+| `notNeeded` | No hay lugares en el manifiesto. |
+| `missing` | Guarda un mapa con `lunarc sourcemap --place game --write`. Sustituye `game` por el alias de tu proyecto. |
+| `missingOutput` | Compila el proyecto de TypeScript o espera a que termine `dev`. |
+| `otherPlace` | Comprueba `activePlace` y `selectedPlace` antes de cambiar. |
+| `ambiguous` | Varios alias usan el mismo archivo de Rojo. Indica `--place` para contrastar el árbol. El alias guardado sigue siendo desconocido. |
+| `stale` | Cambió una instancia, su clase o su ruta. Si usas `--safe-sync`, corrige antes el error que retiene el mapa. |
+| `invalid`, `unknown` | Examina la raíz y el formato del archivo antes de reemplazarlo. |
+| `unreadable`, `unavailable` | Revisa el archivo, las rutas del proyecto y la instalación de Rojo con `lunarc doctor`. |
+
+Lunarc compara la jerarquía en disco, incluidas las instancias duplicadas. Cambiar el cuerpo de un script o reordenar hermanos conserva el mapa. En TypeScript se lee la salida existente. Si cambiaste un `.ts` sin compilar, el diagnóstico puede seguir indicando `current`. Esta comprobación puede ejecutar Rojo y usar archivos temporales. No importa los ajustes en un editor ni compila el juego.
+
+### Interpretar los archivos del perfil
+
+- `current` indica coincidencia con el perfil generado. En JSON se admiten comentarios, sangría diferente y comas finales. El script `.nvim.lua` se compara como texto y nunca se ejecuta.
+- `compatible` indica que se conservan los campos y tareas de Lunarc junto a ajustes propios. Las tareas se buscan por etiqueta. El orden de los argumentos de cada tarea sí importa. Revisa las entradas adicionales antes de confiar en un proyecto.
+- `custom` indica diferencias que hay que revisar. Usa [la vista previa](#revisar-y-compartir-ajustes) para decidir qué integrar. `missing`, `invalid` y `unreadable` corresponden a archivos ausentes, JSON no válido y problemas de lectura.
+- Los ajustes y el mapa deben ser archivos normales, sin enlaces, de hasta 1 MiB por archivo de configuración y 16 MiB para el mapa. La comparación espera hasta 15 segundos a Rojo.
+
+El código 0 indica que el perfil solicitado, el mapa y las herramientas comprobadas están listos. Sin `--editor`, basta con que uno de los perfiles encontrados coincida. El código 1 indica puntos pendientes y el 2 un error de uso o de proyecto. `--json` incluye `next` con sugerencias. Los indicadores de herramientas comprueban la presencia de los ejecutables y, según el lenguaje, una declaración de `game` o la carpeta de paquetes `@rbxts`. Las extensiones instaladas, la confianza del proyecto y los cambios sin guardar se revisan dentro del editor.
+
+Un agente puede hacer [la misma consulta por MCP](agentes.md#qué-puede-pedir-el-agente) sin recibir el contenido de los ajustes.
+
 ## Zed
 
 1. Para Luau, instala la extensión [Luau de teapo](https://zed.dev/extensions/luau). El perfil usa el servidor y las definiciones que instala Lunarc. La extensión no necesita descargar otros tipos de Roblox.

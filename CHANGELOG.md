@@ -4,6 +4,12 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- [`lunarc editor status`](docs/editores.md#diagnosticar-el-editor) compara los perfiles de Zed, Neovim y VS Code, las herramientas locales y el árbol de Rojo. Con `--place` distingue otro lugar de un mapa que necesita actualizarse. Admite `--editor` y `--json`.
+- [`lunarc_project`](docs/agentes.md#qué-puede-pedir-el-agente) acepta `editor` y `place` para revisar el perfil sin enviar sus ajustes. La skill opcional `lunarc-dev` incluye este procedimiento.
+- [Zed como cliente MCP](docs/agentes.md#conectar-el-agente-a-zed) con dos entradas independientes para integrar manualmente. `lunarc agent --config zed` muestra la del agente local y `lunarc mcp config --format zed` la de Studio.
+
 ## [v0.28.0] - 2026-12-29
 
 Actualiza el [paquete de Luau](docs/portatil.md) o ejecuta `git pull --ff-only` y `./lunarc setup` en el repositorio. Para TypeScript actualiza también Sloptor con ese mismo comando. Las configuraciones existentes se conservan. Consulta la propuesta con `lunarc editor zed --print` o `lunarc editor neovim --print`.

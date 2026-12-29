@@ -145,6 +145,7 @@ test("local skill search ranks topics without returning entire files", (t) => {
 	const { dir, ok, cli } = sandbox(t);
 	const search = (topic, ...args) => JSON.parse(ok(["skills", "search", topic, ...args, "--json"]));
 	for (const [topic, best] of [
+		["Zed LSP", "dev"], ["Neovim sourcemap", "dev"],
 		["ahorrar tokens", "context"], ["MÓVIL", "ui"], ["movil", "ui"], ["mo\u0301vil", "ui"],
 		["diseño de niveles", "level"], ["pasar un mapa de Blender a Roblox Studio", "blender-map"], ["economía", "balance"], ["datos", "data"], ["seguridad", "network"],
 		["memoria", "performance"], ["errores de CI", "debug"], ["git diff", "review"], ["uv", "modeling"],

@@ -42,6 +42,10 @@ En `v0.26.0` la [prueba de arranque en Play](arranque.md) requiere un intercambi
 
 En `v0.27.0` la [comparación de pantallas](interfaz.md) usa el diseño calculado por el cliente. En el ejemplo de cuatro tamaños detecta un botón que rebasa 12 px el área segura en horizontal y un texto que deja de caber en vertical. Un agente puede investigar uno de ellos sin pedir capturas de imagen.
 
+En `v0.28.0` los [perfiles de Zed y Neovim](editores.md) permiten alternar lugares del mismo juego. En las pruebas se reemplazó el mapa durante la sesión y se comprobó que el servidor de Luau detectaba el cambio. Neovim también resolvió una traza a una línea local.
+
+Con `v0.29.0` el [diagnóstico del editor](editores.md#diagnosticar-el-editor) distingue un lugar equivocado de un árbol desactualizado. En Linux se probó el inicio del servidor MCP local desde Zed 1.33 con la configuración generada.
+
 ## Cómo elegimos las próximas herramientas
 
 Priorizamos acciones del ciclo diario que puedan repetirse desde una terminal, un editor o un agente. Cada operación de escritura en Roblox necesita una vista previa local y una confirmación vinculada a lo revisado. Para leer datos basta con un comando acotado y una salida que permita decidir el siguiente paso.

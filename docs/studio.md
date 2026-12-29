@@ -85,6 +85,8 @@ En el asistente puedes crear el archivo del cliente o elegir la configuración m
 | VS Code | `.vscode/mcp.json` | `lunarc mcp config --format vscode` |
 | Cursor | `.cursor/mcp.json` | `lunarc mcp config --format cursor` |
 
+En **Zed**, usa `lunarc mcp config --format zed`. Abre la configuración personal con `zed: open settings file` e integra `roblox-studio` en `context_servers`. Esta entrada apunta al juego desde el que ejecutaste la orden. Desactívala si trabajas en otro proyecto. El [agente local de Lunarc](agentes.md#conectar-el-agente-a-zed) funciona por separado. Los comandos de reparación automática de clientes dejan intactos los ajustes de Zed.
+
 Reinicia el cliente o recarga la ventana, y acepta la configuración del proyecto si confías en ella. El cliente ejecuta `lunarc mcp run` por **stdio**. No hace falta iniciar manualmente ese proceso. En Studio comprueba el indicador de conexión. Si hay varias ventanas, pide al cliente que consulte `list_roblox_studios` y use el `studio_id` del lugar correcto.
 
 ### Si cambias el proyecto o Lunarc de carpeta

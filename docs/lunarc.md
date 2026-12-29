@@ -256,6 +256,8 @@ Si solo hay un lugar, puedes omitir `--place`. Los archivos se expresan desde la
 
 Crea un juego con `lunarc new isla --language luau --editor zed` o usa `lunarc editor neovim` desde un juego existente. La [guía de editores](editores.md) explica cómo abrir las tareas, seguir el mapa de Rojo y localizar las líneas de Studio en el código. El asistente también ofrece estas opciones al importar con `init`.
 
+Si el editor muestra definiciones de otro lugar, ejecuta [`lunarc editor status --editor zed --place game`](editores.md#diagnosticar-el-editor). Sustituye el editor y el lugar por los tuyos. Añade `--json` para comprobar los estados en un script.
+
 ### Configurar VS Code
 
 Con `lunarc` en el `PATH` del editor, abre la carpeta que contiene `lunarc.toml`. Para incluir la configuración al crear un juego, usa `lunarc new isla --language luau --editor vscode`. En un proyecto existente puedes revisar la propuesta antes de crear los archivos.

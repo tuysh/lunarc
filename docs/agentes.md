@@ -41,11 +41,18 @@ Si el archivo ya existe, integra solo la entrada `lunarc` bajo la sección corre
 
 Si cambias de carpeta, `lunarc mcp status --check-clients` comprueba las rutas base. `lunarc mcp repair --client codex` propone reparar entradas locales, de Studio o combinadas creadas por el asistente. Revisa la propuesta antes de añadir `--apply`. Si editaste el archivo o añadiste `--map`, `--log`, `--smoke` o `--ui`, vuelve a generar la entrada con tus rutas actuales. Para usar de nuevo Studio en una carpeta trasladada hay que [configurar su perfil](studio.md#si-cambias-el-proyecto-o-lunarc-de-carpeta).
 
+### Conectar el agente a Zed
+
+Desde el juego, ejecuta `lunarc agent --config zed`. En Zed usa `zed: open settings file` e integra la entrada `lunarc` en `context_servers`. Revisa el estado en [AI → MCP Servers](https://zed.dev/docs/ai/mcp). El servidor responde desde la carpeta fijada en `args`, incluso si abres otro proyecto. Desactívalo o actualiza esa ruta al cambiar de juego. Mantén ese ajuste personal fuera del repositorio.
+
+`lunarc editor zed` prepara el lenguaje y las tareas por separado. La configuración MCP se imprime para revisión manual. `--client` y `mcp repair` no cambian los ajustes de Zed. Si también quieres dar acceso a Studio, consulta [la entrada independiente](studio.md#conectar-el-cliente).
+
 ## Qué puede pedir el agente
 
 | Herramienta | Argumentos de ejemplo | Qué devuelve |
 | --- | --- | --- |
 | `lunarc_project` | `{}` o `{"place":"lobby"}` | Lenguaje, rutas de Rojo, alias, entornos y entradas habilitadas. |
+| `lunarc_project` | `{"editor":"zed","place":"game"}` | [Perfil, herramientas y mapa de ese editor](editores.md#diagnosticar-el-editor) en disco. Admite `zed`, `neovim` y `vscode`. Omite el contenido de los ajustes. |
 | `lunarc_skill_search` | `{"query":"texturas de Blender"}` | Hasta cuatro guías integradas por tema. |
 | `lunarc_skill` | `{"name":"lunarc-blender-map","reference":"materiales"}` | Una guía o una referencia. También admite `formas` y `studio` para mapas. |
 | `lunarc_assets` | `{}` | Archivos, contenidos que faltan por tipo, pendientes, estado del módulo y selección de modelos. Requiere `[assets]`. |

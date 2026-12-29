@@ -67,7 +67,7 @@ pub(super) const CATALOG: &[Skill] = &[
 		Core,
 		"dev",
 		"Luau, TypeScript, Rojo, depuración y pruebas locales",
-		"desarrollo programar codigo linux lune scripts"
+		"desarrollo programar codigo linux lune scripts editor zed neovim nvim vscode lsp sourcemap autocompletado"
 	),
 	skill!(
 		Core,
