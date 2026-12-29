@@ -76,6 +76,7 @@ pub(super) fn assets(data: &Value, ok: bool) -> Result<Digest> {
 		"planned" if !sent => "solo revisión",
 		"current" | "synced" if ok && data["module"]["current"] == true => "módulo al día",
 		"resolved" if ok && !sent => "inventario corregido",
+		"queried" if ok && !sent && data["pendingOnly"] == true => "sin operaciones pendientes",
 		"pending" if ok => "consultar operaciones",
 		"invalid" if !ok && !sent => "revisar el plan",
 		"blocked" | "unconfirmed" | "interrupted" if !ok => "revisar recibos · no repetir",
@@ -103,6 +104,9 @@ pub(super) fn assets(data: &Value, ok: bool) -> Result<Digest> {
 		if pending + blocked > 0 {
 			digest.push(format!("Plan · pendientes={pending} sin_confirmar={blocked}"));
 		}
+	} else if data["pendingOnly"] == true && !sent {
+		let operations = data["items"].as_array().ok_or(INVALID)?.len();
+		digest.push(format!("Solo consultas · operaciones={operations}"));
 	} else if !(matches!(state, "invalid" | "resolved") || state == "planned" && data["resolution"].is_object()) {
 		return Err(INVALID.into());
 	}

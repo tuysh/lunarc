@@ -149,6 +149,16 @@ impl Store {
 		self.data.records.get(key)
 	}
 
+	pub fn pending(&self) -> impl Iterator<Item = (&str, Kind, &str)> {
+		self.data.records.iter().filter_map(|(key, item)| {
+			if let Receipt::Pending { operation } = &item.receipt {
+				Some((key.as_str(), item.kind, operation.as_str()))
+			} else {
+				None
+			}
+		})
+	}
+
 	pub const fn module(&self) -> Option<&Generated> {
 		self.data.module.as_ref()
 	}

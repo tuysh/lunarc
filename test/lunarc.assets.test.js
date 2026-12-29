@@ -345,3 +345,37 @@ test("assets limits submissions, keeps earlier receipts after quota errors and a
 	assert.match(read(generated), /rbxassetid:\/\/43/);
 	assert.match(read(generated), /rbxassetid:\/\/45/);
 });
+
+test("a pending-only plan can reconcile old operations after moving the sources without authorizing a new upload", t => {
+	const { write, file, check, ok, simulate, requests } = game(t);
+	const pic = "Juego/assets/Antigua.png";
+	write(pic, png);
+	simulate({ data: { path: "operations/op-x" } });
+	check(apply(check(cmd)));
+	const normal = check(cmd);
+	const only = [...cmd, "--pending-only"];
+	const review = check(only, 0, offline);
+	assert.equal(review.pendingOnly, true);
+	assert.equal(review.items[0].operation, "op-x");
+	assert.notEqual(review.confirmation, normal.confirmation);
+	assert.equal(check(apply(review), 2).state, "invalid");
+	assert.equal(check(apply(normal, only), 2).state, "invalid");
+	assert.equal(requests().length, 1);
+	fs.unlinkSync(file(pic));
+	write("Juego/assets/otra.wav", wav);
+	assert.equal(check(cmd).summary.uploads, 1);
+	fs.renameSync(file("Juego/assets"), file("Offline"));
+	assert.deepEqual(check(only, 0, offline), review);
+	simulate(created("515", "Image", "op-x"));
+	const result = check(apply(review, only));
+	assert.equal(result.state, "queried");
+	assert.equal(result.uploadAttempted, false);
+	assert.deepEqual(requests().map(c => c.method), ["POST", "GET"]);
+	assert.match(ok(["context", "--from", "-"], { input: JSON.stringify(result) }), /Solo consultas/);
+	assert.equal(check(only, 0, offline).items.length, 0);
+	assert(!fs.existsSync(file(moduleFile)));
+	write(pic, png);
+	assert.equal(check(cmd).summary.cached, 1);
+	assert.equal(check(apply(check(cmd)), 0, offline).state, "synced");
+	assert.equal(requests().length, 2);
+});

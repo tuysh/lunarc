@@ -28,6 +28,8 @@ lunarc context --from informe.json --max-bytes 900
 | --- | --- |
 | `doctor --json` o `doctor --share` | Controles, errores y avisos. Los errores aparecen primero. |
 | [`logs --json`](lunarc.md#seguir-output-en-directo) | Eventos por nivel y repeticiones por ubicación local. Distingue una lectura parcial, las rutas ambiguas y los mapas obsoletos. El estado corresponde a la lectura. |
+| [`publish --env staging --json`](open-cloud.md) | Estado, modo, bytes, reglas, aviso de instancias que requieren Studio y necesidad de consultar una operación. |
+| [`assets --json`](open-cloud.md#sincronizar-recursos) | Recuento del plan, subidas previstas, caché, bloqueos y resultados de operaciones. Omite propietario, IDs, rutas y huellas. |
 | `test --json` | Resultados, parada anticipada, pruebas fallidas, código, semilla e intento. |
 | `verify --json` | Código, pasos, pruebas omitidas o ejecutadas, mapas construidos, fallos y métricas de scripts. |
 | `contract --json` | Reglas, incumplimientos y rutas de instancias afectadas. |
@@ -74,6 +76,15 @@ código=1 seed=72 intento=2 · tests/route.test.luau
 ```
 
 Repite el caso con `lunarc test --filter route --seed 72`. Para leer solo el fallo almacenado, si tienes `jq` usa `jq '.tests[] | select(.ok == false and .seed == 72)' "$informe"`. Revisa el contenido antes de compartirlo. El resumen puede incluir nombres del proyecto, rutas relativas, identificadores de controles y nombres de piezas. Para un diagnóstico sin esos nombres usa `lunarc doctor --share`.
+
+### Revisar los cambios de Open Cloud
+
+```bash
+lunarc assets --json | lunarc context --from -
+lunarc publish --env staging --json | lunarc context --from -
+```
+
+El resumen permite decidir si conviene inspeccionar el detalle. Los recuentos de **Plan** describen lo previsto al iniciar el comando. **Resultado** resume lo que llegó a completarse en esa ejecución. Confirma el destino, propietario y archivos en el informe completo antes de autorizar una escritura. Un resumen omite las huellas de confirmación.
 
 ### Un fallo que se repite en Studio
 

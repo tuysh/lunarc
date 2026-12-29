@@ -63,6 +63,9 @@ pub struct Assets {
 	/// Con --apply, espera adicional por operación en segundos (0 a 300).
 	#[usage(long, value_name = "SEGUNDOS", requires = "--apply")]
 	wait: Option<u64>,
+	/// Solo consulta las operaciones del inventario. No envía archivos ni toca el módulo.
+	#[usage(long, conflicts = "--resolve")]
+	pending_only: bool,
 	/// Tras comprobar el panel, prepara una corrección local de una subida incierta.
 	#[usage(long, value_name = "SHA256=ID|SHA256=retry")]
 	resolve: Option<String>,
@@ -195,6 +198,9 @@ impl Assets {
 		if let Some(text) = &self.resolve {
 			return self.resolve(text, settings, &mut store, report);
 		}
+		if self.pending_only {
+			return self.pending(&settings.owner, &mut store, report);
+		}
 		let catalog = Catalog::read(settings.root())?;
 		let (module, current) = Module::review(&config.project, settings.module.as_deref(), &catalog, &store)?;
 		let counts = describe(&catalog, &store, self.all, report)?;
@@ -227,7 +233,13 @@ impl Assets {
 			return Ok(());
 		}
 		if counts.uploads + counts.pending > 0 {
-			sync::run(&settings.owner, &catalog, &mut store, report, self.wait.unwrap_or(0))?;
+			sync::run(
+				&settings.owner,
+				sync::Selection::Files(&catalog),
+				&mut store,
+				report,
+				self.wait.unwrap_or(0),
+			)?;
 			if report["state"] != "planned" {
 				return Ok(());
 			}
@@ -238,6 +250,29 @@ impl Assets {
 		module.write(&catalog, &mut store)?;
 		report["module"]["current"] = json!(true);
 		report["state"] = json!("synced");
+		Ok(())
+	}
+
+	fn pending(&self, owner: &str, store: &mut Store, report: &mut Value) -> Result<()> {
+		if self.check || self.all {
+			return Err("Usa --pending-only sin --check ni --all.".into());
+		}
+		let items: Vec<_> = store
+			.pending()
+			.map(|(key, kind, operation)| json!({"sha256":key,"kind":kind,"operation":operation,"action":"query"}))
+			.collect();
+		report["pendingOnly"] = json!(true);
+		report["items"] = json!(items);
+		self.confirm(
+			&json!({"schema":1, "command":"pending", "owner":owner, "lock":store.stamp}),
+			report,
+		)?;
+		if self.apply && !items.is_empty() {
+			sync::run(owner, sync::Selection::Pending, store, report, self.wait.unwrap_or(0))?;
+		}
+		if (self.apply || items.is_empty()) && report["state"] == "planned" {
+			report["state"] = json!("queried");
+		}
 		Ok(())
 	}
 
@@ -288,6 +323,10 @@ fn display(report: &Value) -> io::Result<()> {
 	}
 	if let Some(items) = report["items"].as_array() {
 		for item in items {
+			if let Some(op) = item["operation"].as_str() {
+				writeln!(out, "Consultar · {} · {op}", item["kind"])?;
+				continue;
+			}
 			let action = match item["action"].as_str() {
 				Some("create") => "Crear",
 				Some("query") => "Consultar",
@@ -335,6 +374,10 @@ fn display(report: &Value) -> io::Result<()> {
 		Some("resolved") => writeln!(
 			out,
 			"Inventario corregido. Revisa de nuevo los recursos antes de sincronizar."
+		),
+		Some("queried") => writeln!(
+			out,
+			"Sin operaciones pendientes. Revisa el plan de archivos para actualizar el módulo."
 		),
 		_ => writeln!(
 			out,

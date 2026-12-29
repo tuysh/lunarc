@@ -55,3 +55,10 @@ port = 34873
 # [publish.prod]
 # mode = "publish"
 # places = { puerto = 333333, isla = 444444 }
+
+# Sincronización opcional con Open Cloud. Usa tu ID de usuario o grupo.
+# La carpeta de destino del módulo debe existir dentro de project.source.
+# [assets]
+# owner = "group:123456"
+# directory = "assets"
+# module = "src/shared/Assets.ts"  # Usa Assets.luau para proyectos Luau.

@@ -32,14 +32,14 @@ El [taller de modelado](modelado.md) de `v0.13.0` y las [skills de desarrollo](s
 
 Desde `v0.21.0`, el [seguimiento de Output](lunarc.md#seguir-output-en-directo) permite aislar una traza en una sesión local o analizar una copia del registro remoto. Las pruebas reproducen escritura parcial, cambio de archivo, pilas de dos hilos y una fuente TypeScript modificada.
 
+Desde `v0.22.0` la [publicación por entorno](open-cloud.md) comprueba el lugar y el destino antes de guardar o publicar. En `v0.23.0` la [sincronización de recursos](open-cloud.md#sincronizar-recursos) aprovecha los contenidos ya subidos y genera referencias tipadas. Los ensayos se hacen con respuestas simuladas y HTTPS local. Para probar permisos y moderación hace falta una cuenta de Roblox.
+
 ## Cómo elegimos las próximas herramientas
 
 Priorizamos acciones del ciclo diario que puedan repetirse desde una terminal, un editor o un agente. Cada operación de escritura en Roblox necesita una vista previa local y una confirmación vinculada a lo revisado. Para leer datos basta con un comando acotado y una salida que permita decidir el siguiente paso.
 
 | Prioridad | Qué probar | Cómo saber si funciona |
 | --- | --- | --- |
-| Publicación por entorno | Separar la copia de pruebas de la publicada. | Un cambio de destino o del archivo después de la revisión impide el envío. Se puede consultar la operación sin repetirla. |
-| Recursos por contenido | Generar referencias tipadas de imágenes, sonidos y modelos. | Una segunda ejecución sin cambios no sube archivos. Interrumpir la primera permite reanudar sin crear duplicados. |
 | Arranque en el motor | Ejecutar una comprobación corta en un lugar privado de pruebas. | El informe identifica la versión, los pasos completados y los que faltan. Una simulación local o un registro sin errores no bastan para confirmar el arranque. |
 | Interfaz en varias pantallas | Comparar capturas reales con zonas seguras e identificar controles cortados. | Un botón fuera del área táctil falla en móvil y conserva la evidencia de qué cambió en escritorio. |
 | Rendimiento | Comparar dos capturas del mismo recorrido en hardware equivalente. | Separar un cambio reproducible de las diferencias de escena, caché o dispositivo. |

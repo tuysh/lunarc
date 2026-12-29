@@ -44,19 +44,25 @@ fn accepted(kind: Kind, returned: Option<&str>) -> bool {
 	}
 }
 
-fn settle(store: &mut Store, owner: &str, group: &Group, reply: Reply, sent: bool, result: &mut Value) -> Result<bool> {
+fn settle(
+	store: &mut Store,
+	owner: &str,
+	key: &str,
+	kind: Kind,
+	reply: Reply,
+	sent: bool,
+	result: &mut Value,
+) -> Result<bool> {
 	result["operation"] = json!(reply.operation);
 	match reply.outcome {
 		Ok(None) => {
 			result["state"] = json!("pending");
 			Ok(true)
 		}
-		Ok(Some(asset))
-			if accepted(group.kind, asset.kind.as_deref()) && asset.owner.as_ref().is_none_or(|s| s == owner) =>
-		{
+		Ok(Some(asset)) if accepted(kind, asset.kind.as_deref()) && asset.owner.as_ref().is_none_or(|s| s == owner) => {
 			result["state"] = json!("ready");
 			result["assetId"] = json!(asset.id);
-			record(store, group, Some(Receipt::Ready { id: asset.id }))?;
+			store.record(key, kind, Some(Receipt::Ready { id: asset.id }))?;
 			Ok(true)
 		}
 		other => {
@@ -72,7 +78,7 @@ fn settle(store: &mut Store, owner: &str, group: &Group, reply: Reply, sent: boo
 							}
 					)) {
 				// A definite rejection is eligible for a future, explicitly approved plan.
-				record(store, group, None)?;
+				store.record(key, kind, None)?;
 				result["state"] = json!("rejected");
 			} else {
 				result["state"] = json!("unconfirmed");
@@ -84,18 +90,41 @@ fn settle(store: &mut Store, owner: &str, group: &Group, reply: Reply, sent: boo
 	}
 }
 
-pub(super) fn run(owner: &str, catalog: &Catalog, store: &mut Store, report: &mut Value, wait: u64) -> Result<()> {
+#[derive(Clone, Copy)]
+pub(super) enum Selection<'a> {
+	Files(&'a Catalog),
+	Pending,
+}
+
+pub(super) fn run(
+	owner: &str,
+	selection: Selection<'_>,
+	store: &mut Store,
+	report: &mut Value,
+	wait: u64,
+) -> Result<()> {
 	let api = Api::load()?;
 	let mut pending = 0;
-	for (key, group) in &catalog.groups {
-		let (reply, sent) = match store.get(key).map(|item| &item.receipt) {
-			Some(Receipt::Ready { .. }) => continue,
-			Some(Receipt::Uncertain) => return Err("Hay un recurso sin confirmar. Revisa el inventario.".into()),
-			Some(Receipt::Pending { operation }) => (Reply::query(&api, operation, 30), false),
-			None => (post(&api, store, owner, group, report)?, true),
+	let keys: Vec<_> = match selection {
+		Selection::Files(catalog) => catalog.groups.keys().cloned().collect(),
+		Selection::Pending => store.pending().map(|(key, _, _)| key.to_owned()).collect(),
+	};
+	for key in keys {
+		let (reply, kind, sent) = if let Some(saved) = store.get(&key) {
+			match &saved.receipt {
+				Receipt::Ready { .. } => continue,
+				Receipt::Uncertain => return Err("Hay un recurso sin confirmar. Revisa el inventario.".into()),
+				Receipt::Pending { operation } => (Reply::query(&api, operation, 30), saved.kind, false),
+			}
+		} else {
+			let Selection::Files(catalog) = selection else {
+				return Err("La operación no está en el inventario.".into());
+			};
+			let group = catalog.groups.get(&key).ok_or("Falta el archivo de esta subida.")?;
+			(post(&api, store, owner, group, report)?, group.kind, true)
 		};
 		let mut result = json!({"sha256": key, "requested":if sent {"create"} else {"query"}});
-		let success = settle(store, owner, group, reply.wait(&api, wait), sent, &mut result)?;
+		let success = settle(store, owner, &key, kind, reply.wait(&api, wait), sent, &mut result)?;
 		if result["state"] == "pending" {
 			pending += 1;
 		}

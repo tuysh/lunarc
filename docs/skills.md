@@ -1,6 +1,6 @@
 # Skills opcionales para tu juego
 
-Lunarc incluye 18 guías en español que puedes leer sin crear un juego, instalar herramientas externas ni abrir una cuenta de Roblox. Elige una por tarea o un grupo completo. Si solo quieres que un agente aprenda a resumir diagnósticos, empieza por [lunarc-context](../crates/lunarc/templates/skills/lunarc-context/SKILL.md).
+Lunarc incluye 19 guías en español que puedes leer sin crear un juego, instalar herramientas externas ni abrir una cuenta de Roblox. Elige una por tarea o un grupo completo. Si solo quieres que un agente aprenda a resumir diagnósticos, empieza por [lunarc-context](../crates/lunarc/templates/skills/lunarc-context/SKILL.md).
 
 ```bash
 lunarc skills search "ahorrar tokens"
@@ -30,6 +30,7 @@ La guía de mapas instala tres referencias de texto en su propia carpeta `refere
 | `systems` | [lunarc-architecture](../crates/lunarc/templates/skills/lunarc-architecture/SKILL.md) | Ordenar dependencias y código compartido entre mapas. |
 | `systems` | [lunarc-network](../crates/lunarc/templates/skills/lunarc-network/SKILL.md) | Definir qué valida el servidor y probar solicitudes repetidas. |
 | `systems` | [lunarc-data](../crates/lunarc/templates/skills/lunarc-data/SKILL.md) | Ensayar fallos de guardado, migraciones y sesiones simultáneas. |
+| `systems` | [lunarc-assets](../crates/lunarc/templates/skills/lunarc-assets/SKILL.md) | [Sincronizar recursos](open-cloud.md#sincronizar-recursos), generar referencias tipadas y recuperar operaciones pendientes. |
 | `quality` | [lunarc-playtest](../crates/lunarc/templates/skills/lunarc-playtest/SKILL.md) | Observar una partida y reproducir el fallo con dos clientes. |
 | `quality` | [lunarc-performance](../crates/lunarc/templates/skills/lunarc-performance/SKILL.md) | Medir picos de tiempo por fotograma y crecimiento de memoria. |
 | `quality` | [lunarc-release](../crates/lunarc/templates/skills/lunarc-release/SKILL.md) | Revisar el [destino de Open Cloud](open-cloud.md), los bloqueos de una beta y la vuelta atrás. |
