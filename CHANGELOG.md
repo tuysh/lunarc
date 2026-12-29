@@ -4,6 +4,20 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.21.0] - 2026-12-29
+
+Actualiza con `git pull --ff-only` y `./lunarc setup`. En cada proyecto puedes renovar la guía con `lunarc skills install --only lunarc-debug --update`. Si ya tienes tareas de VS Code, consulta `lunarc editor vscode --print` y añade solo las tareas que quieras.
+
+### Añadido
+
+- [`lunarc logs --follow`](docs/lunarc.md#seguir-output-en-directo) sigue Output de Studio con Vinegar y TuxBlox, también en Flatpak. Acepta archivos o entrada estándar, separa pilas por hilo, filtra por nivel y muestra rutas de Luau o TypeScript. `--messages` incluye voluntariamente el texto de consola.
+- Para agentes, `--json` entrega una consulta breve. `--jsonl` emite cada evento y admite seguimiento con `--timeout` y `--limit`. [`lunarc context --from -`](docs/contexto.md#un-fallo-que-se-repite-en-studio) agrupa las ubicaciones repetidas y omite mensajes.
+- La skill `lunarc-debug` incluye un flujo de reproducción acotado. Las tareas de VS Code permiten seguir las trazas de un mapa.
+
+### Corregido
+
+- `trace` reconoce fragmentos de Luau con `[string "…"]`, comillas tipográficas y sufijos con comas.
+
 ## [v0.20.0] - 2026-12-29
 
 Actualiza con `git pull --ff-only` y `./lunarc setup`. En la carpeta de tu juego puedes renovar la guía con `lunarc skills install --only lunarc-blender-map --update`. Para probar el importador, genera el patrón en una carpeta nueva y ejecuta `lunarc model map Patron.blend -o Control --compare --strict`.
@@ -283,7 +297,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.20.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.21.0...dev
+[v0.21.0]: https://github.com/tuysh/lunarc/compare/v0.20.0...v0.21.0
 [v0.20.0]: https://github.com/tuysh/lunarc/compare/v0.19.0...v0.20.0
 [v0.19.0]: https://github.com/tuysh/lunarc/compare/v0.18.0...v0.19.0
 [v0.18.0]: https://github.com/tuysh/lunarc/compare/v0.17.0...v0.18.0
