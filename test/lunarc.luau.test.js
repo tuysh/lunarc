@@ -140,6 +140,44 @@ test("native check --watch emits JSON events for edits, new directories, atomic 
 	}
 });
 
+test("native watch reports a missing source tree and follows replacements of its parent", { timeout: 25000 }, async (t) => {
+	const { file, write, read, ok } = sandbox(t);
+	ok(["new", "isla", "--language", "luau", "--yes"]);
+	fs.mkdirSync(file("isla/code"));
+	fs.renameSync(file("isla/src"), file("isla/code/src"));
+	write("isla/lunarc.toml", read("isla/lunarc.toml").replace('source = "src"', 'source = "code/src"'));
+	const proc = spawn(launcher, ["watch", "--json"], { cwd: file("isla"), stdio: ["ignore", "pipe", "pipe"] });
+	const exited = once(proc, "exit");
+	let output = "";
+	let errors = "";
+	proc.stdout.on("data", (chunk) => { output += chunk; });
+	proc.stderr.on("data", (chunk) => { errors += chunk; });
+	const next = async (check) => {
+		const deadline = Date.now() + 4500;
+		while (Date.now() < deadline && proc.exitCode === null) {
+			const end = output.indexOf("\n");
+			if (end < 0) { await delay(30); continue; }
+			const row = JSON.parse(output.slice(0, end));
+			output = output.slice(end + 1);
+			if (row.event === "buildEnd" && check(row)) return;
+		}
+		assert.fail(errors + output);
+	};
+	try {
+		await next((row) => row.ok && row.files === 3);
+		fs.renameSync(file("isla/code"), file("isla/previous"));
+		await next((row) => !row.ok && row.diagnostics[0].code === "MissingSource");
+		write("isla/previous/src/extra.luau", "local = 10");
+		fs.renameSync(file("isla/previous"), file("isla/code"));
+		await next((row) => !row.ok && row.files === 4 && row.diagnostics[0].file === "code/src/extra.luau");
+		write("isla/code/src/extra.luau", "return 10");
+		await next((row) => row.ok && row.files === 4);
+	} finally {
+		if (proc.exitCode === null) proc.kill("SIGINT");
+		assert.equal((await exited)[0], 130, errors + output);
+	}
+});
+
 test("native dev keeps Rojo online while correcting a syntax error and cleans up on Ctrl+C", { timeout: 18000 }, async (t) => {
 	const { file, ok, write } = sandbox(t);
 	const server = net.createServer().listen(0, "127.0.0.1");

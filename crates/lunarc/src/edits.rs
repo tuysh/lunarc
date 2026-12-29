@@ -1,5 +1,4 @@
-//! Share filesystem events between test --watch and protected sync.
-//! One pending save suffices because both commands read a complete revision.
+//! Watch project inputs and their ancestors for tests, Luau syntax checks and protected sync.
 
 use std::collections::BTreeSet;
 use std::env;
@@ -35,70 +34,94 @@ fn ignored(path: &Path) -> bool {
 	})
 }
 
-impl Listener {
-	pub fn open(roots: &[PathBuf], files: Vec<PathBuf>, links: Links) -> Result<Self> {
-		let cwd = env::current_dir()?;
-		// Watch ancestor directories too, so deleting tests/ or atomically
-		// replacing a source directory doesn't silence future notifications.
-		let mut parents = BTreeSet::new();
-		for path in roots.iter().chain(&files) {
-			for parent in path.ancestors().skip(1).take_while(|p| p.starts_with(&cwd)) {
-				parents.insert(parent.to_owned());
+pub struct Edit {
+	pub paths: Vec<PathBuf>,
+	pub reload: bool,
+}
+
+pub fn watch(
+	roots: &[PathBuf],
+	files: Vec<PathBuf>,
+	links: Links,
+	mut report: impl FnMut(notify::Result<Edit>) + Send + 'static,
+) -> Result<RecommendedWatcher> {
+	let cwd = env::current_dir()?;
+	// Watch ancestor directories too, so deleting tests/ or atomically
+	// replacing a source directory doesn't silence future notifications.
+	let mut parents = BTreeSet::new();
+	for path in roots.iter().chain(&files) {
+		for parent in path.ancestors().skip(1).take_while(|p| p.starts_with(&cwd)) {
+			parents.insert(parent.to_owned());
+		}
+	}
+	let inputs = roots.to_vec();
+	let mut watcher = RecommendedWatcher::new(
+		move |result: notify::Result<notify::Event>| {
+			let event = match result {
+				Ok(event) if event.kind.is_access() => return,
+				Ok(event) => event,
+				Err(err) => {
+					report(Err(err));
+					return;
+				}
+			};
+			let reload = event.need_rescan()
+				|| event.paths.is_empty()
+				|| event
+					.paths
+					.iter()
+					.any(|p| files.iter().chain(&inputs).any(|input| input.starts_with(p)));
+			let paths: Vec<_> = event
+				.paths
+				.into_iter()
+				.filter(|path| {
+					inputs
+						.iter()
+						.any(|dir| path.strip_prefix(dir).is_ok_and(|local| !ignored(local)))
+				})
+				.collect();
+			if reload || !paths.is_empty() {
+				report(Ok(Edit { paths, reload }));
+			}
+		},
+		notify::Config::default().with_follow_symlinks(false),
+	)?;
+
+	for path in parents.iter().filter(|p| !roots.contains(*p)).chain(roots) {
+		if path.is_symlink() || (path.is_dir() && path.canonicalize()? != *path) {
+			match links {
+				Links::Reject => {
+					return Err(format!("Para --watch usa carpetas sin enlaces: {}", path.display()).into());
+				}
+				Links::Skip => continue,
 			}
 		}
+		if path.is_dir() {
+			let mode = if roots.contains(path) {
+				RecursiveMode::Recursive
+			} else {
+				RecursiveMode::NonRecursive
+			};
+			watcher.watch(path, mode)?;
+		}
+	}
+	Ok(watcher)
+}
+
+impl Listener {
+	// One pending save suffices when a command rereads a complete revision.
+	pub fn open(roots: &[PathBuf], files: Vec<PathBuf>, links: Links) -> Result<Self> {
 		let (send, saves) = mpsc::sync_channel(1);
 		let reload = Arc::new(AtomicBool::new(false));
 		let signal = Arc::clone(&reload);
-		let inputs = roots.to_vec();
-		let mut watcher = RecommendedWatcher::new(
-			move |result: notify::Result<notify::Event>| {
-				let event = match result {
-					Ok(event) if event.kind.is_access() => return,
-					Ok(event) => event,
-					Err(err) => {
-						let _ = send.try_send(Err(err));
-						return;
-					}
-				};
-				let reload = event.need_rescan()
-					|| event.paths.is_empty()
-					|| event
-						.paths
-						.iter()
-						.any(|p| files.iter().chain(&inputs).any(|input| input.starts_with(p)));
-				if reload {
+		let watcher = watch(roots, files, links, move |event| {
+			let result = event.map(|edit| {
+				if edit.reload {
 					signal.store(true, Ordering::Relaxed);
 				}
-				if reload
-					|| event.paths.iter().any(|path| {
-						inputs
-							.iter()
-							.any(|dir| path.strip_prefix(dir).is_ok_and(|local| !ignored(local)))
-					}) {
-					let _ = send.try_send(Ok(()));
-				}
-			},
-			notify::Config::default().with_follow_symlinks(false),
-		)?;
-
-		for path in parents.iter().filter(|p| !roots.contains(*p)).chain(roots) {
-			if path.is_symlink() || (path.is_dir() && path.canonicalize()? != *path) {
-				match links {
-					Links::Reject => {
-						return Err(format!("Para --watch usa carpetas sin enlaces: {}", path.display()).into());
-					}
-					Links::Skip => continue,
-				}
-			}
-			if path.is_dir() {
-				let mode = if roots.contains(path) {
-					RecursiveMode::Recursive
-				} else {
-					RecursiveMode::NonRecursive
-				};
-				watcher.watch(path, mode)?;
-			}
-		}
+			});
+			let _ = send.try_send(result);
+		})?;
 		Ok(Self {
 			_watcher: watcher,
 			saves,

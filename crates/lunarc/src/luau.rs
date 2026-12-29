@@ -10,11 +10,10 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use notify::{RecommendedWatcher, RecursiveMode, Watcher as _};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::{INTERRUPTED, Result, run};
+use crate::{INTERRUPTED, Result, edits, run};
 
 #[derive(Serialize, Deserialize)]
 struct Diagnostic {
@@ -115,8 +114,23 @@ fn pass_at(
 			json!({"event":"buildStart", "at":jiff::Timestamp::now().to_string(), "version":version, "changed":files});
 		writeln!(out, "{event}")?;
 	}
-	let files = scripts(source)?;
-	let mut diagnostics = compile(&files)?;
+	let (files, mut diagnostics) = if changes.is_some() && !source.is_dir() {
+		(
+			Vec::new(),
+			vec![Diagnostic {
+				file: display.display().to_string(),
+				line: 1,
+				col: 1,
+				code: "MissingSource".to_owned(),
+				severity: "error".to_owned(),
+				message: "Falta la carpeta de fuentes. Esperando a que vuelva a estar disponible.".to_owned(),
+			}],
+		)
+	} else {
+		let files = scripts(source)?;
+		let diagnostics = compile(&files)?;
+		(files, diagnostics)
+	};
 	if INTERRUPTED.load(Ordering::Relaxed) {
 		return Ok(130);
 	}
@@ -172,17 +186,17 @@ pub fn check(source: &Path, args: &[String], mut watch: bool) -> Result<u8> {
 	if !watch {
 		return pass(source, as_json, None, io::stdout().lock());
 	}
-	let (tx, rx) = mpsc::channel();
-	let mut watcher = RecommendedWatcher::new(
-		move |event: notify::Result<notify::Event>| {
-			if !matches!(&event, Ok(e) if e.kind.is_access()) {
-				let _ = tx.send(event);
-			}
-		},
-		notify::Config::default().with_follow_symlinks(false),
-	)?;
 	let root = std::env::current_dir()?;
-	watcher.watch(&root.join(source), RecursiveMode::Recursive)?;
+	let code = root.join(source);
+	let listen = || -> Result<_> {
+		let (tx, rx) = mpsc::channel();
+		let watcher = edits::watch(std::slice::from_ref(&code), vec![], edits::Links::Reject, move |edit| {
+			let _ = tx.send(edit);
+		})?;
+		Ok((watcher, rx))
+	};
+	let (mut _watcher, mut rx) = listen()?;
+	let mut reload = false;
 	let mut changes = BTreeSet::new();
 	pass(source, as_json, Some(&changes), io::stdout().lock())?;
 	let mut first = Instant::now();
@@ -193,7 +207,8 @@ pub fn check(source: &Path, args: &[String], mut watch: bool) -> Result<u8> {
 				if changes.is_empty() {
 					first = Instant::now();
 				}
-				if event.need_rescan() || event.paths.is_empty() {
+				if event.reload {
+					reload = true;
 					changes.insert(source.to_owned());
 				}
 				for path in event.paths {
@@ -209,6 +224,12 @@ pub fn check(source: &Path, args: &[String], mut watch: bool) -> Result<u8> {
 			Err(RecvTimeoutError::Disconnected) => return Err("Se interrumpió la vigilancia de archivos.".into()),
 		}
 		if !changes.is_empty() {
+			if reload {
+				// Rebind before taking the next snapshot, including when only
+				// an ancestor of project.source currently exists.
+				(_watcher, rx) = listen()?;
+				reload = false;
+			}
 			pass(source, as_json, Some(&changes), io::stdout().lock())?;
 			changes.clear();
 		}
