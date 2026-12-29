@@ -17,6 +17,8 @@ test("VS Code tasks are opt-in, portable, and use the selected place without a s
 	}
 	const { tasks, version } = files[".vscode/tasks.json"];
 	assert.equal(version, "2.0.0");
+	assert.deepEqual(tasks.find(task => task.args.includes("--watch")).args, ["test", "--watch"]);
+	assert.equal(tasks.filter(task => task.args.includes("--watch")).length, 1);
 	assert(tasks.some((task) => task.args[0] === "verify"));
 	assert.equal(files[".vscode/tasks.json"].inputs[0].id, "lunarcTrace");
 	assert.deepEqual(tasks.find((task) => task.args[0] === "trace").args, ["trace", "--", "${input:lunarcTrace}"]);
@@ -56,6 +58,8 @@ test("editor and MCP files are independent, existing settings and symlinks are p
 	const mcp = read("game/.vscode/mcp.json");
 	const settings = JSON.parse(read("game/.vscode/settings.json"));
 	assert.equal(settings["typescript.tsdk"], "node_modules/typescript/lib");
+	const watches = JSON.parse(read("game/.vscode/tasks.json")).tasks.filter(task => task.args.includes("--watch"));
+	assert.deepEqual(watches.map(task => task.args), [["test", "--watch"], ["test", "--watch", "--no-compile"]]);
 	assert(!JSON.parse(read("game/.vscode/tasks.json")).tasks.some((task) => task.args.includes("analyze")));
 	assert(!JSON.parse(read("game/.vscode/tasks.json")).tasks.some((task) => task.args.includes("--safe-sync")));
 	write("game/.vscode/settings.json", "// my config");

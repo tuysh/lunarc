@@ -1,5 +1,7 @@
 //! Local, explicitly requested tests. Every file runs in its own Lune process.
 
+mod watch;
+
 use std::env;
 use std::fs::File;
 use std::io::{self, Read, Seek, Write};
@@ -25,6 +27,12 @@ struct Trials {
 	/// Detiene la ejecución tras el primer fallo.
 	#[usage(long)]
 	fail_fast: bool,
+	/// Muestra los archivos seleccionados sin compilar ni ejecutar el proyecto.
+	#[usage(long)]
+	list: bool,
+	/// Repite las pruebas al guardar fuentes, datos o pruebas. Con --json emite una línea por ejecución.
+	#[usage(long, short = 'w', conflicts = "--list")]
+	watch: bool,
 }
 
 #[derive(Debug, usage_rs::Args)]
@@ -36,9 +44,6 @@ pub struct Tests {
 	filter: Option<String>,
 	#[usage(flatten)]
 	trials: Trials,
-	/// Muestra los archivos seleccionados sin compilar ni ejecutar el proyecto.
-	#[usage(long)]
-	list: bool,
 	/// Usa el Luau ya generado por una sesión activa de dev.
 	#[usage(long)]
 	no_compile: bool,
@@ -116,13 +121,17 @@ pub fn command(path: &Path) -> Command {
 impl Tests {
 	pub fn run(&self) -> Result<u8> {
 		env::set_current_dir(self.project.root()?)?;
-		let files = files(self.filter.as_deref())?;
 		let count = self.trials.repeat.unwrap_or(1);
 		let first = self.trials.seed.or_else(|| self.trials.repeat.map(|_| 1));
 		if count == 0 || first.is_some_and(|seed| seed.checked_add(count - 1).is_none()) {
 			return Err("Usa --repeat mayor que cero y semillas entre 0 y 4294967295.".into());
 		}
-		if self.list {
+		if self.trials.watch {
+			ctrlc::set_handler(|| INTERRUPTED.store(true, Ordering::Relaxed))?;
+			return self.watch(count, first);
+		}
+		let files = files(self.filter.as_deref())?;
+		if self.trials.list {
 			if self.json {
 				writeln!(io::stdout(), "{}", json!({"files":files, "repeat":count, "seed":first}))?;
 			} else {
@@ -134,10 +143,13 @@ impl Tests {
 		}
 
 		ctrlc::set_handler(|| INTERRUPTED.store(true, Ordering::Relaxed))?;
-		let config = Config::load()?;
+		self.run_once(&Config::load()?, &files, count, first)
+	}
+
+	fn run_once(&self, config: &Config, files: &[PathBuf], count: u32, first: Option<u32>) -> Result<u8> {
 		if config.project.language == Language::Typescript && !self.no_compile {
 			let mut inputs = Inputs::default();
-			let compiler = inputs.compiler(&config, &crate::compiler_path())?;
+			let compiler = inputs.compiler(config, &crate::compiler_path())?;
 			let result = execute(compiler, None, self.json)?;
 			if result.code != 0 {
 				if self.json {
@@ -146,7 +158,7 @@ impl Tests {
 				return Ok(result.code);
 			}
 		}
-		self.run_files(&files, count, first)
+		self.run_files(files, count, first)
 	}
 
 	fn run_files(&self, files: &[PathBuf], count: u32, first: Option<u32>) -> Result<u8> {

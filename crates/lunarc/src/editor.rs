@@ -139,6 +139,14 @@ fn vscode(language: Language, aliases: &[(&str, bool)]) -> [(&'static str, Value
 	let mut tests = task("Pruebas", &["test"], &json!([]));
 	tests["group"] = json!({ "kind": "test", "isDefault": true });
 	tasks.push(tests);
+	tasks.push(task("Pruebas al guardar", &["test", "--watch"], &json!([])));
+	if language == Language::Typescript {
+		tasks.push(task(
+			"Pruebas al guardar con dev activo",
+			&["test", "--watch", "--no-compile"],
+			&json!([]),
+		));
+	}
 	if !aliases.is_empty() {
 		let mut build = task("Empaquetar", &["build"], &syntax);
 		build["group"] = json!({ "kind": "build", "isDefault": true });

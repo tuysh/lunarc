@@ -38,6 +38,17 @@ test("real dev session serves distinct maps, recompiles edits, recovers from typ
 		await wait(() => log.includes("TS2322"));
 		write("islas/src/shared/config.ts", 'export const projectName = "corregido";\n');
 		await wait(() => output().includes("corregido"));
+		const tests = session(cwd, ["test", "--watch", "--no-compile"]);
+		try {
+			await tests.wait(text => text.includes("OK · tests/config.test.luau"));
+			write("islas/src/shared/config.ts", 'export const projectName = "";\n');
+			await tests.wait(text => text.includes("ERROR · tests/config.test.luau"));
+			write("islas/src/shared/config.ts", 'export const projectName = "restaurado";\n');
+			await tests.wait(text => text.lastIndexOf("OK · tests/config.test.luau") > text.lastIndexOf("ERROR · tests/config.test.luau"));
+			assert(output().includes("restaurado"));
+		} finally {
+			await tests.stop();
+		}
 	} finally {
 		if (proc.exitCode === null) proc.kill("SIGINT");
 		const [code] = await exited;

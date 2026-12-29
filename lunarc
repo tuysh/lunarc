@@ -37,6 +37,7 @@ Uso desde Linux
   lunarc check PROYECTO [--watch] [--json]  Comprueba tipos de TypeScript o sintaxis de Luau
   lunarc test [PROYECTO] [--filter TEXTO] Ejecuta las pruebas locales de tests/ con Lune
     --seed N --repeat VECES --fail-fast   Prueba semillas consecutivas y reproduce los fallos
+    --watch [--no-compile]                Repite las pruebas al guardar cambios
   lunarc verify [PROYECTO] [--json]       Comprueba tipos, pruebas y lugares temporales
   lunarc contract [PROYECTO] --input ARCHIVO  Revisa las reglas de lunarc.toml en un lugar guardado
   lunarc analyze [PROYECTO] [--place MAPA] Comprueba tipos de Luau con la API de Roblox

@@ -207,7 +207,7 @@ En la paleta de VS Code busca **Tareas → Ejecutar tarea** y elige una opción 
 - **Desarrollar** empaqueta el lugar elegido, mantiene Rojo y actualiza el mapa del editor. Con **Mapa del editor** puedes generar el mapa una sola vez. Si cambias de lugar, termina la sesión anterior antes de iniciar otra.
 - **Sincronización protegida** ejecuta esa sesión con `--safe-sync` en mapas de Luau con rutas en el TOML.
 - **Comprobar** y, en Luau, **Analizar tipos de Roblox** envían diagnósticos al panel de problemas. **Localizar archivo activo** muestra sus rutas en Roblox. En TypeScript, primero genera el Luau con una compilación o una sesión de desarrollo.
-- **Empaquetar** y **Pruebas** son las tareas predeterminadas de compilación y pruebas. Revisa los scripts de un proyecto importado antes de ejecutar las pruebas.
+- **Empaquetar** y **Pruebas** son las tareas predeterminadas de compilación y pruebas. Revisa los scripts de un proyecto importado antes de ejecutar las pruebas. La tarea **Pruebas al guardar** se inicia manualmente y permanece activa. Si usas TypeScript con `dev`, selecciona **Pruebas al guardar con dev activo**.
 
 Puedes compartir `.vscode/tasks.json`, `.vscode/settings.json` y `.vscode/extensions.json`. Las extensiones recomendadas son [Luau Language Server](https://marketplace.visualstudio.com/items?itemName=JohnnyMorganz.luau-lsp) y [Rojo](https://marketplace.visualstudio.com/items?itemName=evaera.vscode-rojo). Las tareas usan `lunarc` y se inician a petición. Si ya tienes archivos personalizados o añades mapas al TOML, integra manualmente los cambios que muestre `--print`. La opción independiente [`--client vscode`](studio.md) crea el archivo local de conexión MCP, que contiene rutas de tu equipo.
 
@@ -257,6 +257,22 @@ lunarc test --timeout 10 --json
 En TypeScript, `test` compila una vez y utiliza el Luau generado. Si ya tienes `dev` activo, usa `lunarc test --no-compile` para probar la última salida. En Luau, importa tus módulos directamente desde `src`. Para empezar, prueba cálculos, reglas y datos que no dependan de servicios en vivo de Roblox.
 
 El tiempo límite predeterminado es de 30 segundos por archivo. Usa `--timeout 0` para desactivarlo. En JSON, `passed` y `failed` resumen la ejecución y `tests` detalla la ruta, el resultado, la duración y hasta 64 KiB de salida por archivo. Las pruebas que agotan el tiempo devuelven el código 124 en el informe. Un fallo de compilación impide ejecutar las pruebas.
+
+### Probar al guardar
+
+Para ejecutar pruebas automáticamente en un proyecto de confianza, deja abierta una segunda terminal. Usa uno de estos comandos.
+
+```bash
+lunarc test --watch
+lunarc test --watch --filter replay --seed 921
+lunarc test --watch --no-compile    # TypeScript con dev activo
+```
+
+Lunarc ejecuta la selección al arrancar y cada vez que cambian las fuentes o los archivos de `tests/`, incluidos los datos de prueba. Si sigues editando durante una ejecución, agrupa los guardados pendientes y vuelve a probar cuando termina. Descubre pruebas nuevas, vuelve a leer `lunarc.toml` al editarlo y sigue esperando cambios incluso si falla una prueba o la compilación. Ctrl+C detiene la sesión.
+
+En TypeScript se compila una vez por ejecución. Si ya tienes `dev` activo, añade `--no-compile` para observar la salida de ese compilador, normalmente `out/`. Un error de tipos puede dejar intacta la salida anterior. Consulta el diagnóstico de `dev` al editar. En Luau, se observa la carpeta de fuentes definida en el proyecto.
+
+Elige carpetas sin enlaces simbólicos. Guarda informes y archivos temporales fuera de las carpetas observadas para evitar repeticiones. Con `--json` cada ejecución emite un objeto en una línea. Si falla la lectura del manifiesto o la selección de pruebas durante la sesión, la línea contiene `ok` con el valor `false`, `error` y `tests` vacío. Usa `--list` por separado para revisar qué se ejecutaría.
 
 ### Reproducir una secuencia de prueba
 

@@ -27,6 +27,8 @@ lunarc dev --build
 
 Las [pruebas locales con Lune](docs/lunarc.md#probar-módulos-sin-abrir-studio) comprueban los módulos compartidos. Para jugar, abre el archivo de `dist/` en Studio y conecta el plugin de Rojo al puerto que muestra `dev`. Con Studio en otro equipo puedes iniciar el [túnel SSH](docs/studio.md#studio-en-otro-equipo) en esa misma terminal.
 
+En una segunda terminal, [`lunarc test --watch`](docs/lunarc.md#probar-al-guardar) repite las pruebas al guardar. Para TypeScript con `dev` activo, añade `--no-compile` para usar la salida del compilador en marcha. Ejecuta las pruebas solo en proyectos de confianza.
+
 Si todavía necesitas el [plugin de Rojo](docs/studio.md#preparar-el-plugin-de-rojo), ejecuta `lunarc studio plugin` para localizar la copia verificada incluida en la instalación.
 
 Para [abrir el lugar local](docs/studio.md#abrir-un-lugar-local) desde la terminal, prueba `lunarc dev main --open --launcher vinegar` o `lunarc dev main --open --launcher tuxblox`.
