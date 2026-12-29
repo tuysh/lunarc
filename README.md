@@ -55,6 +55,8 @@ Puedes [comprobar tipos y pruebas antes de sincronizar](docs/lunarc.md#comprobar
 
 **Interfaz en varias pantallas.** Genera un [comparador sin conexión](docs/interfaz.md) con `lunarc ui check --example -o Ejemplo`. El ejemplo trae dos avisos y devuelve 1. Para medir el contador del tutorial desde el cliente de Play, empieza por `lunarc ui probe Mision/Progreso`.
 
+**Rendimiento en Play.** [Compara el mismo recorrido](docs/rendimiento.md) antes y después de añadir modelos. Prueba `lunarc profile diff --example -o Datos` y abre `Datos/Comparar.html`. Comparte solo el resumen con tu agente mediante `--profile Datos`.
+
 **Open Cloud.** Configura un [entorno de publicación](docs/open-cloud.md) y revisa el paquete con `lunarc publish --env staging --json`. La revisión es local y funciona sin clave. Puedes guardar una versión sin publicarla o publicar en el lugar elegido tras confirmar la huella del plan.
 
 **Recursos del juego.** Con [`lunarc assets`](docs/open-cloud.md#sincronizar-recursos) revisa qué imágenes, audio y modelos faltan. Tras confirmar el plan genera un módulo tipado para Luau o TypeScript. Dos archivos idénticos comparten ID y puedes recuperar operaciones pendientes sin volver a enviarlos.

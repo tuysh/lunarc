@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>{scene} · Comparación de rendimiento · Lunarc</title>
+<style>{css}</style>
+</head>
+<body>
+<main>
+<header><b><svg aria-hidden="true" width="32" height="24" viewBox="0 0 32 24"><path d="M1 18h6L15 3l5 16 4-9h7" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="3"/></svg>LUNARC</b><span>{mode}</span></header>
+<p class="eyebrow">Rendimiento en Play</p>
+<h1>{scene}</h1>
+<p class="meta">{context} · {setup} · Motor {engine} · {players}</p>
+<article class="hero">
+<div class="lead"><h2>{metric} · p95</h2><strong>{delta} <small>ms</small></strong><p>{description}.</p></div>
+<div class="bars">{bars}</div>
+</article>
+<p class="range">El p95 varía entre {base_min} y {base_max} ms en la base y entre {candidate_min} y {candidate_max} ms en la candidata.</p>
+<div class="grid">{metrics}</div>
+<section class="checks"><p class="eyebrow">Criterios</p><h2 class="{state}">{status}</h2><ul>{limits}</ul></section>
+<section class="data">
+<p class="eyebrow">Datos por vuelta</p>
+<h2>{frames} muestras tras {warmup} de calentamiento</h2>
+<p>{note}</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Tiempos en milisegundos y memoria en megabytes">
+<table><thead><tr><th scope="col">Vuelta</th><th scope="col">p50 · ms</th><th scope="col">p95 · ms</th><th scope="col">Pico · ms</th><th scope="col">Física p95 · ms</th><th scope="col">Inicio · MB</th><th scope="col">Final · MB</th></tr></thead><tbody>{rows}</tbody></table>
+</div></section>
+<footer>
+<h2>Cómo leer el cambio</h2>
+<p>El 95 % de las muestras de una vuelta tarda como máximo lo que indica su p95. Comparamos la mediana de los percentiles por vuelta. Una diferencia positiva significa más tiempo o más memoria. Los tiempos de física pueden coincidir con otras tareas y no se suman al tiempo principal.</p>
+<p>Repite el mismo recorrido con la misma cámara y calidad gráfica. La memoria procede del sistema operativo y puede excluir páginas enviadas a disco. Para localizar el origen de un pico, revisa MicroProfiler en Studio.</p>
+</footer>
+</main>
+</body>
+</html>

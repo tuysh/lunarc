@@ -156,8 +156,8 @@ pub(super) const CATALOG: &[Skill] = &[
 	skill!(
 		Quality,
 		"performance",
-		"Rendimiento, FPS, memoria y MicroProfiler",
-		"optimizar optimizacion tiempo carga lentitud lag gpu cpu picos trafico perfilado"
+		"Rendimiento, FPS, memoria, profile diff y MicroProfiler",
+		"optimizar optimizacion tiempo carga lentitud lag gpu cpu picos trafico perfilado p95 regression regresion frametime heartbeat physics tirones"
 	),
 	skill!(
 		Quality,

@@ -32,6 +32,9 @@ Uso desde Linux
   lunarc ui sweep RUTA… --phone ID        Genera un recorrido por varias pantallas en un Play
   lunarc ui check ARCHIVO… [-o CARPETA]   Compara la interfaz medida en varias pantallas
   lunarc ui check --example -o CARPETA    Genera un ejemplo sin Studio con dos avisos deliberados
+  lunarc profile probe --side client --scene RUTA --setup EQUIPO --build REV   Prepara una medición
+  lunarc profile diff BASE CANDIDATA      Compara tiempos y memoria del mismo recorrido de Play
+  lunarc profile diff --example -o DATOS  Prueba el informe sin acceder a Studio
   lunarc scene kit -o Taller              Prepara una plaza, cuatro ejercicios y el complemento de Studio
   lunarc scene demo -o Plaza.rbxlx        Crea una plaza para ensayar colocaciones
   lunarc scene list --input LUGAR         Explora Workspace y sus puntos de encaje
@@ -125,7 +128,7 @@ EOF
 if [[ "${1:-}" == help && $# -ge 2 ]]; then
 	shift
 	if (( $# > 2 )) || [[ ! "$1" =~ ^[a-z]+$ || ! "${2:-sub}" =~ ^[a-z]+$ ]] ||
-		[[ $# == 2 && ! "$1" =~ ^(mcp|studio|skills|model|smoke|ui|scene|editor)$ ]]; then
+		[[ $# == 2 && ! "$1" =~ ^(mcp|studio|skills|model|smoke|ui|profile|scene|editor)$ ]]; then
 		echo "Uso: lunarc help COMANDO [SUBCOMANDO]" >&2
 		exit 2
 	fi
@@ -166,7 +169,7 @@ case "${1:-}" in
 		if [[ $# != 3 || ! -f "$2" || ! -f "$3" ]]; then usage >&2; exit 2; fi
 		exec lune run "$root/scripts/lunarc/compare.luau" "$2" "$3"
 		;;
-	completion|__complete_word__|new|init|editor|lsp|context|agent|skills|model|studio|syncback|mcp|tunnel|doctor|rehearse|test|smoke|ui|scene|verify|contract|sourcemap|analyze|why|trace|logs|publish|assets|list|check|compile|dev|build|watch|serve|bench) ;;
+	completion|__complete_word__|new|init|editor|lsp|context|agent|skills|model|studio|syncback|mcp|tunnel|doctor|rehearse|test|smoke|ui|profile|scene|verify|contract|sourcemap|analyze|why|trace|logs|publish|assets|list|check|compile|dev|build|watch|serve|bench) ;;
 	*) usage >&2; exit 2 ;;
 esac
 command=$1
@@ -194,7 +197,7 @@ manager() {
 }
 
 case "$command" in
-	completion|__complete_word__|new|init|editor|lsp|context|agent|skills|model|studio|syncback|mcp|tunnel|doctor|rehearse|test|smoke|ui|scene|verify|contract|sourcemap|analyze|why|trace|logs|publish|assets) manager "$@" ;;
+	completion|__complete_word__|new|init|editor|lsp|context|agent|skills|model|studio|syncback|mcp|tunnel|doctor|rehearse|test|smoke|ui|profile|scene|verify|contract|sourcemap|analyze|why|trace|logs|publish|assets) manager "$@" ;;
 esac
 project=${1:-.}
 if [[ "$command" != bench ]]; then

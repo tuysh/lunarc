@@ -1,15 +1,15 @@
 ---
 name: lunarc-performance
-description: Diagnosticar caídas de FPS, memoria, tráfico o tiempo de carga en Roblox. Usar con MicroProfiler, dispositivos modestos, escenas 3D o regresiones al reaparecer.
+description: Medir tirones, FPS, física y memoria en Roblox con lunarc profile, revisar regresiones de Play y aislar picos con MicroProfiler.
 ---
 
 # Aislar el coste de una escena
 
-Elige un recorrido reproducible, un dispositivo objetivo y una métrica. Con 60 FPS el fotograma dispone de unos 16,7 ms y con 30 FPS de 33,3 ms. Separa el tiempo de CPU, GPU, servidor y red.
+1. Pregunta qué recorrido empeora. Mantén iguales dispositivo, motor, calidad, cámara, jugadores y caché. Cambia un único factor. Empieza con tres vueltas por revisión. A 60 FPS cada fotograma dispone de unos 16,7 ms.
+2. Si ya hay un informe, usa `lunarc_profile` con `{}` o `lunarc context --from Datos/profile.json`. Comprueba `example`, `ok` y las vueltas. Un ejemplo solo comprueba la herramienta.
+3. Para medir usa `lunarc profile probe --side client --scene Puente --setup Linux --build Base --runs 3 -o Base.luau`. Con permiso ejecuta la consulta en la barra del cliente de Play. Para el servidor genera otra con `--side server`. Repite con `--build Nueva` y otro archivo.
+4. Compara las líneas de Output con `lunarc profile diff Sesion.log --base Base --candidate Nueva --min-runs 3 -o Datos`. Aplica `--max-regression-ms` solo con un presupuesto acordado.
+5. Compara p50, p95, intervalos y memoria. FrameTime mide el fotograma y HeartbeatTime las tareas del servidor. No sumes la física al tiempo principal. Si las vueltas varían mucho, repite.
+6. Para localizar la causa usa [MicroProfiler](https://create.roblox.com/docs/performance-optimization/microprofiler). Acota código con `debug.profilebegin` y `debug.profileend` sin esperas. Para fugas comprueba conexiones e instancias tras varias reapariciones. Usa `lunarc model check MODELO` si sospechas de la geometría.
 
-1. Registra versión, dispositivo, calidad, número de jugadores y duración de la muestra. Distingue el primer acceso de una segunda vuelta con caché. Mide un tramo tranquilo y otro con la carga problemática.
-2. Busca picos en MicroProfiler. Para aislar código propio añade temporalmente `debug.profilebegin` y `debug.profileend` emparejados alrededor de un tramo corto sin esperas. Compara varias vueltas. Para fugas comprueba si conexiones, instancias o memoria siguen creciendo después de varias reapariciones.
-3. Cambia un solo factor, por ejemplo el número de efectos simultáneos. Repite el recorrido en las mismas condiciones y compara tiempo típico y percentil 95. Comprueba también imagen, entrada y comportamiento con dos clientes.
-4. `lunarc model check MODELO` permite localizar geometría costosa y `lunarc verify` comprueba el código. La tasa de fotogramas requiere una medición durante la partida.
-
-Entrega la captura o medida que respalda el diagnóstico, el cambio reversible y la diferencia observada. Si solo hay una sospecha, indica la próxima medición. [MicroProfiler](https://create.roblox.com/docs/performance-optimization/microprofiler).
+Entrega una medida, el cambio reversible y la siguiente comprobación. Evita atribuir un pico a un script sin evidencia.

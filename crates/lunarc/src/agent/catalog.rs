@@ -95,6 +95,9 @@ impl Server {
 			all.push(tool("lunarc_ui","Medidas de las pantallas autorizadas. Compara los avisos o pide un control C1, C2… No incluye texto del juego ni capturas de imagen.",
 				json!({"focus":field(3,"ID del control en orden de la consulta, por ejemplo C1.")}), &[]));
 		}
+		if self.profile.is_some() {
+			all.push(tool("lunarc_profile","Compara p95, p50, física, memoria y presupuestos del informe autorizado. Comprueba si los datos son de ejemplo y cuántas vueltas se midieron.",json!({}),&[]));
+		}
 		Value::Array(all)
 	}
 
@@ -117,6 +120,7 @@ impl Server {
 			"lunarc_skill" => skills::guide(args["name"].as_str()?, args["reference"].as_str())
 				.ok_or("Guía o referencia desconocida. Usa lunarc_skill_search."),
 			"lunarc_map" => self.delivery(self.map.as_deref()?, args["focus"].as_str()),
+			"lunarc_profile" => self.performance(self.profile.as_deref()?),
 			"lunarc_ui" => self.interface(self.ui.as_deref()?, args["focus"].as_str()),
 			"lunarc_smoke" => {
 				let binding = self.smoke.as_ref()?;
