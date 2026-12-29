@@ -8,6 +8,7 @@ pub mod paths;
 mod plugin;
 mod probe;
 pub mod profile;
+pub mod scene;
 pub mod transport;
 
 use std::env;

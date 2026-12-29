@@ -36,6 +36,8 @@ pub(super) struct Report {
 	tools: Vec<String>,
 	#[serde(skip)]
 	cloud_input: Option<Value>,
+	#[serde(skip)]
+	pub(super) execute_input: Option<Value>,
 }
 
 impl Report {
@@ -252,12 +254,15 @@ impl Session {
 		self.send(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }))?;
 		let mut tools = Vec::new();
 		let mut cloud_input = None;
+		let mut execute_input = None;
 		let mut params = json!({});
 		for _ in 0..32 {
 			let page = self.request("tools/list", &params)?;
 			for tool in page["tools"].as_array().ok_or("Lista de herramientas MCP inválida.")? {
 				if tool["name"] == "open_cloud_invoke" {
 					cloud_input = tool.get("inputSchema").cloned();
+				} else if tool["name"] == "execute_luau" {
+					execute_input = tool.get("inputSchema").cloned();
 				}
 				tools.push(
 					tool["name"]
@@ -276,6 +281,7 @@ impl Session {
 					protocol: protocol.into(),
 					tools,
 					cloud_input,
+					execute_input,
 				});
 			};
 			params = json!({ "cursor": cursor });

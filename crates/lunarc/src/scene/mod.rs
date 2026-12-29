@@ -14,14 +14,14 @@ use tempfile::NamedTempFile;
 
 use crate::{Result, sha256};
 
-const KERNEL: &str = concat!(
+pub const KERNEL: &str = concat!(
 	include_str!("tree.luau"),
 	"\n",
 	include_str!("geometry.luau"),
 	"\n",
 	include_str!("plan.luau")
 );
-const CHANGED: &str = "La escena o la propuesta ha cambiado. Vuelve a previsualizar la colocación.";
+pub const CHANGED: &str = "La escena o la propuesta ha cambiado. Vuelve a previsualizar la colocación.";
 
 #[derive(Debug, usage_rs::Args)]
 pub struct Scene {
@@ -50,12 +50,57 @@ struct Demo {
 
 #[derive(Debug, usage_rs::Args)]
 struct Source {
-	/// Copia local .rbxlx o .rbxl del lugar.
-	#[usage(long, value_name = "LUGAR", value_hint = usage_rs::ValueHint::FilePath)]
-	input: PathBuf,
+	#[usage(flatten)]
+	target: Target,
 	/// Escribe un informe JSON.
 	#[usage(long)]
 	json: bool,
+}
+
+#[derive(Debug, usage_rs::Args)]
+struct Target {
+	/// Copia local .rbxlx o .rbxl del lugar.
+	#[usage(long, value_name = "LUGAR", value_hint = usage_rs::ValueHint::FilePath)]
+	input: Option<PathBuf>,
+	/// Ventana concreta de Studio, de lunarc mcp studios. Requiere modo edición.
+	#[usage(long, value_name = "ID", conflicts = "--input")]
+	studio_id: Option<String>,
+	/// Proyecto con el perfil MCP de Studio. Se busca desde la carpeta actual.
+	#[usage(long, value_name="PROYECTO",value_hint=usage_rs::ValueHint::DirPath)]
+	project: Option<PathBuf>,
+	/// Límite de la sesión MCP en segundos, entre 1 y 120. Por defecto 30.
+	#[usage(long)]
+	timeout: Option<u16>,
+}
+
+enum Binding {
+	File(PathBuf),
+	Studio(crate::studio::scene::Target),
+}
+
+impl Target {
+	fn bind(self) -> Result<Binding> {
+		match (self.input, self.studio_id) {
+			(Some(path), None) if self.project.is_none() && self.timeout.is_none() => {
+				Ok(Binding::File(local::bind(&path)?))
+			}
+			(None, Some(id)) => Ok(Binding::Studio(crate::studio::scene::Target::bind(
+				id,
+				self.project,
+				self.timeout,
+			)?)),
+			_ => Err("Elige --input LUGAR o --studio-id ID con --project y --timeout opcionales.".into()),
+		}
+	}
+}
+
+impl Binding {
+	fn read(&self, request: &Value) -> Result<Value> {
+		match self {
+			Self::File(path) => local::execute(path, request, None),
+			Self::Studio(studio) => studio.execute(request, None),
+		}
+	}
 }
 
 #[derive(Debug, usage_rs::Args)]
@@ -98,7 +143,7 @@ struct Place {
 	/// Guarda un plano SVG de la propuesta en un archivo nuevo.
 	#[usage(long,value_name="PLANO.svg",value_hint=usage_rs::ValueHint::FilePath, conflicts="--apply")]
 	preview: Option<PathBuf>,
-	/// Confirma la propuesta. Requiere --confirm y una salida nueva.
+	/// Confirma la propuesta con --confirm. En local requiere una salida nueva.
 	#[usage(long)]
 	apply: bool,
 	/// Huella devuelta por la vista previa.
@@ -158,7 +203,7 @@ struct Placement {
 	opposed: bool,
 }
 
-fn label(text: &str) -> bool {
+pub fn label(text: &str) -> bool {
 	!text.trim().is_empty() && text.len() <= 512 && !text.chars().any(char::is_control)
 }
 
@@ -223,7 +268,7 @@ impl Placement {
 	}
 }
 
-fn intent(request: &Value, source: &str) -> Result<String> {
+pub fn intent(request: &Value, source: &str) -> Result<String> {
 	let mut args = request.clone();
 	if let Some(opts) = args.as_object_mut() {
 		opts.remove("draw");
@@ -246,8 +291,15 @@ fn save(path: &Path, data: &[u8], extension: &str) -> Result<()> {
 	Ok(())
 }
 
-fn reason(code: &str) -> &'static str {
+pub fn reason(code: &str) -> &'static str {
 	match code {
+		"editOnly" => "Usa Studio en modo edición. Detén Play, incluida una partida en pausa.",
+		"studioError" => "No se pudo examinar el modelo en la ventana de Studio indicada.",
+		"noRevision" => "Studio no permite identificar la revisión. Solo se puede previsualizar.",
+		"history" => "Studio no permitió iniciar el historial. No se hicieron cambios. Prueba una copia local .rbxlx.",
+		"cancelled" => "Studio canceló la colocación tras un error de verificación. Revisa la escena.",
+		"uncertain" => crate::studio::scene::UNKNOWN,
+		"stale" => CHANGED,
 		"notFound" => "Revisa las rutas con scene list. Se escriben desde Workspace.",
 		"ambiguous" => "Hay nombres repetidos. Usa la ruta con el sufijo #N de scene list.",
 		"target" | "empty" => "Elige una pieza o un modelo con piezas.",
@@ -314,7 +366,10 @@ fn show(mut report: Value, json: bool) -> Result<u8> {
 			)?;
 		}
 	} else {
-		let status = if report["applied"] == true {
+		let live = report["source"] == "studio";
+		let status = if report["applied"] == true && live {
+			"Cambio en Studio · usa Deshacer para revertir"
+		} else if report["applied"] == true {
 			"Copia verificada"
 		} else {
 			"Vista previa"
@@ -334,7 +389,14 @@ fn show(mut report: Value, json: bool) -> Result<u8> {
 			p[1].as_f64().unwrap_or_default(),
 			p[2].as_f64().unwrap_or_default()
 		)?;
-		if let Some(hash) = report["confirmation"].as_str() {
+		if live && let Some(hash) = report["confirmation"].as_str() {
+			writeln!(
+				out,
+				"Para cambiar esta ventana repite la orden con --apply --confirm {hash}"
+			)?;
+		} else if live && report["editable"] == false {
+			writeln!(out, "{}", reason("noRevision"))?;
+		} else if let Some(hash) = report["confirmation"].as_str() {
 			writeln!(
 				out,
 				"Para guardar, repite la orden con --apply --confirm {hash} -o Propuesta.rbxlx"
@@ -359,21 +421,28 @@ impl Scene {
 				Ok(0)
 			}
 			Action::List(args) => show(
-				local::execute(&args.source.input, &args.query.request()?, None)?,
+				args.source.target.bind()?.read(&args.query.request()?)?,
 				args.source.json,
 			),
 			Action::Place(p) => {
-				let apply = match (p.apply, p.confirm.as_deref(), p.output.as_deref()) {
-					(false, None, None) => None,
-					(true, Some(code), Some(path)) => Some((code, path)),
-					_ => return Err("Para aplicar la propuesta usa --apply --confirm HUELLA -o NUEVO.rbxlx.".into()),
-				};
+				let target = p.source.target.bind()?;
 				let mut request = p.placement.request()?;
 				if p.preview.is_some() {
 					request["draw"] = Value::Bool(true);
 				}
-				let mut report = local::execute(&p.source.input, &request, apply)?;
-				if let Some(path) = p.preview {
+				let mut report = match (&target, p.apply, p.confirm.as_deref(), p.output.as_deref()) {
+					(_, false, None, None) => target.read(&request)?,
+					(Binding::File(path), true, Some(code), Some(output)) => {
+						local::execute(path, &request, Some((code, output)))?
+					}
+					(Binding::Studio(studio), true, Some(code), None) => studio.execute(&request, Some(code))?,
+					_ => return Err("Usa --apply --confirm HUELLA. Añade -o NUEVO.rbxlx solo para --input.".into()),
+				};
+				// A rejected object (locked, wrong mode, etc.) has no geometry.
+				// Preserve that diagnostic instead of failing to draw an empty plan.
+				if let Some(path) = p.preview
+					&& (report["ok"] == true || report.get("boxes").is_some())
+				{
 					preview::save(&path, &report)?;
 					if let Some(map) = report.as_object_mut() {
 						map.remove("boxes");

@@ -3,7 +3,7 @@
 mod cloud;
 mod file;
 mod permissions;
-mod wire;
+pub(super) mod wire;
 
 use std::io::{self, Write};
 use std::path::PathBuf;

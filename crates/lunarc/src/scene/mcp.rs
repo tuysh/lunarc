@@ -1,11 +1,11 @@
 //! A separate, explicitly bound MCP server. Even an editing session cannot
-//! change the source, select a filesystem path or ask Lune to execute code.
+//! select a filesystem path, Studio window or arbitrary code to execute.
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-use super::{Placement, Query, decorate, local};
+use super::{Binding, Placement, Query, Target, decorate, local};
 use crate::agent::{
 	Answer,
 	protocol::{self, Service},
@@ -14,9 +14,11 @@ use crate::{Result, studio};
 
 #[derive(Debug, usage_rs::Args)]
 pub(super) struct Mcp {
-	/// Lugar local. Se lee sin ejecutar sus scripts.
-	#[usage(long,value_name="LUGAR",value_hint=usage_rs::ValueHint::FilePath)]
-	input: PathBuf,
+	#[usage(flatten)]
+	target: Target,
+	/// Autoriza cambios con historial en la ventana indicada por --studio-id.
+	#[usage(long, conflicts = "--copies")]
+	allow_edit: bool,
 	/// Autoriza al agente a guardar revisiones .rbxlx en esta carpeta existente.
 	#[usage(long,value_name="CARPETA",value_hint=usage_rs::ValueHint::DirPath)]
 	copies: Option<PathBuf>,
@@ -38,7 +40,8 @@ struct Pending {
 }
 
 struct Server {
-	file: PathBuf,
+	target: Binding,
+	allow_edit: bool,
 	copies: Option<PathBuf>,
 	pending: Option<Pending>,
 }
@@ -53,21 +56,46 @@ fn directory(path: &Path) -> Result<PathBuf> {
 
 impl Mcp {
 	pub fn run(self) -> Result<u8> {
-		let file = local::bind(&self.input)?;
+		let target = self.target.bind()?;
+		if (self.allow_edit && matches!(target, Binding::File(_)))
+			|| (self.copies.is_some() && matches!(target, Binding::Studio(_)))
+		{
+			return Err("--allow-edit solo sirve con --studio-id. Para --input usa --copies.".into());
+		}
 		let copies = self.copies.as_deref().map(directory).transpose()?;
-		if copies.is_some() && file.extension().is_none_or(|x| x != "rbxlx") {
+		if copies.is_some()
+			&& let Binding::File(file) = &target
+			&& file.extension().is_none_or(|x| x != "rbxlx")
+		{
 			return Err("Para guardar revisiones usa una copia de origen .rbxlx.".into());
 		}
 		let mut server = Server {
-			file,
+			target,
+			allow_edit: self.allow_edit,
 			copies,
 			pending: None,
 		};
 		if let Some(format) = self.config {
 			let launcher = studio::client::launcher()?.canonicalize()?;
-			let mut args = vec!["scene", "mcp", "--input", server.file.to_str().ok_or("Ruta no UTF-8.")?];
+			let mut args = vec![String::from("scene"), String::from("mcp")];
+			match &server.target {
+				Binding::File(path) => args.extend(["--input".into(), path.to_str().ok_or("Ruta no UTF-8.")?.into()]),
+				Binding::Studio(studio) => {
+					args.extend([
+						"--studio-id".into(),
+						studio.id.clone(),
+						"--project".into(),
+						studio.root.to_str().ok_or("Ruta no UTF-8.")?.into(),
+						"--timeout".into(),
+						studio.timeout.to_string(),
+					]);
+					if self.allow_edit {
+						args.push("--allow-edit".into());
+					}
+				}
+			}
 			if let Some(dest) = &server.copies {
-				args.extend(["--copies", dest.to_str().ok_or("Ruta no UTF-8.")?]);
+				args.extend(["--copies".into(), dest.to_str().ok_or("Ruta no UTF-8.")?.into()]);
 			}
 			let config = studio::client::entry(server.name(), &format, &launcher, &args)?;
 			io::stdout().write_all(config.as_bytes())?;
@@ -135,9 +163,22 @@ impl Service for Server {
 				true,
 			),
 		];
-		if self.copies.is_some() {
-			tools.push(tool("lunarc_scene_apply","Guarda la última propuesta en una copia nueva y continúa sobre ella. Comprueba la intención del usuario antes de aplicar.",
+		if self.can_edit() {
+			let message = if self.allow_edit {
+				"Modifica la ventana vinculada de Studio con historial. Solo para cambios autorizados. No guarda el lugar ni lo publica."
+			} else {
+				"Guarda la última propuesta en una copia nueva y continúa sobre ella. Comprueba la intención del usuario antes de aplicar."
+			};
+			tools.push(tool("lunarc_scene_apply", message,
 				&json!({"confirmation":{"type":"string","pattern":"^[0-9a-f]{64}$","description":"Huella de la propuesta revisada."}}),&["confirmation"],false));
+		}
+		if matches!(self.target, Binding::Studio(_)) {
+			for tool in &mut tools {
+				tool["annotations"]["openWorldHint"] = true.into();
+				if tool["annotations"]["readOnlyHint"] == false {
+					tool["annotations"]["destructiveHint"] = true.into();
+				}
+			}
 		}
 		Value::Array(tools)
 	}
@@ -157,7 +198,7 @@ impl Service for Server {
 				let request = placement.request().ok()?;
 				self.plan(request)
 			}
-			"lunarc_scene_apply" if self.copies.is_some() && args.as_object()?.len() == 1 => {
+			"lunarc_scene_apply" if self.can_edit() && args.as_object()?.len() == 1 => {
 				let code = args["confirmation"].as_str()?;
 				if code.len() != 64 || !code.bytes().all(|b| b.is_ascii_hexdigit()) {
 					return None;
@@ -180,15 +221,21 @@ fn compact(mut result: Value) -> Value {
 }
 
 impl Server {
+	const fn can_edit(&self) -> bool {
+		self.copies.is_some() || self.allow_edit
+	}
+
 	fn read(&self, request: &Value) -> Answer {
-		let result =
-			local::execute(&self.file, request, None).map_err(|_| "Revisa la copia local y la instalación de Lune.")?;
+		let result = self
+			.target
+			.read(request)
+			.map_err(|_| "Revisa la conexión, la ventana en modo edición o el archivo local con lunarc scene list.")?;
 		Ok(compact(result))
 	}
 
 	fn plan(&mut self, request: Value) -> Answer {
 		let mut result = self.read(&request)?;
-		let allowed = self.copies.is_some();
+		let allowed = self.can_edit() && result["editable"] == true;
 		result["editable"] = allowed.into();
 		if allowed && let Some(code) = result["confirmation"].as_str() {
 			self.pending = Some(Pending {
@@ -203,16 +250,29 @@ impl Server {
 	}
 
 	fn apply(&mut self, code: &str) -> Answer {
-		const HINT: &str = "No se aplicó la propuesta. Revisa la copia y vuelve a usar lunarc_place.";
+		const HINT: &str = "No se aplicó la propuesta. Revisa la escena y vuelve a usar lunarc_place.";
 		let pending = self.pending.take().filter(|p| p.confirmation == code).ok_or(HINT)?;
+		let file = match &self.target {
+			Binding::File(file) => file,
+			Binding::Studio(studio) => {
+				let result = studio.execute(&pending.request, Some(code)).map_err(|e| {
+					if e.to_string() == studio::scene::UNKNOWN {
+						studio::scene::UNKNOWN
+					} else {
+						HINT
+					}
+				})?;
+				return Ok(compact(result));
+			}
+		};
 		let name = format!("Escena-{}.rbxlx", &code[..16]);
 		let dir = directory(self.copies.as_deref().ok_or(HINT)?).map_err(|_| HINT)?;
 		let dest = dir.join(&name);
-		let report = local::execute(&self.file, &pending.request, Some((code, &dest))).map_err(|_| HINT)?;
+		let report = local::execute(file, &pending.request, Some((code, &dest))).map_err(|_| HINT)?;
 		if report["applied"] != true {
 			return Err(HINT);
 		}
-		self.file = dest;
+		self.target = Binding::File(dest);
 		let mut result = compact(report);
 		result["revision"] = name.into();
 		Ok(result)

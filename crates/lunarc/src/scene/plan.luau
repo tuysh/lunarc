@@ -18,7 +18,10 @@ if not fit and request.findFree then
 	if request.beside then
 		-- Keep the requested side and gap. Search along the edge.
 		for i = 1, 64 do
-			if try(0, i * step) or try(0, -i * step) then fit = true break end
+			if try(0, i * step) or try(0, -i * step) then
+				fit = true
+				break
+			end
 		end
 	else
 		-- Sample expanding rings on the support. Stop at the first fit.
@@ -26,7 +29,8 @@ if not fit and request.findFree then
 			for k = -i, i do
 				if try(k * step, -i * step) or try(k * step, i * step)
 					or (math.abs(k) ~= i and (try(i * step, k * step) or try(-i * step, k * step))) then
-					fit = true break
+					fit = true
+					break
 				end
 			end
 			if fit then break end
@@ -87,6 +91,6 @@ if request.draw then
 end
 
 return report, {
-	root = root, parts = parts, byObject = byObject, moving = moving, delta = delta, desired = desired,
+	root = root, parts = parts, byObject = byObject, objects = objects, moving = moving, delta = delta, desired = desired,
 	destination = resultPath, pathOf = pathOf, selectPath = selectPath, initial = initial,
 }

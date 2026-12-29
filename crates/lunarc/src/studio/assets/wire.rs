@@ -47,6 +47,13 @@ fn data(reply: &Value) -> Result<Value> {
 }
 
 pub fn call(session: &mut Session, name: &str, args: &Value) -> Result<Value> {
+	let value = payload(session, name, args)?;
+	reject_error(&value)?;
+	Ok(value)
+}
+
+// Scene queries have their own typed negative results (e.g. obstacles).
+pub fn payload(session: &mut Session, name: &str, args: &Value) -> Result<Value> {
 	let mut value = data(&session.call(name, args)?)?;
 	if let Some(result) = value.get_mut("result")
 		&& result.is_string()
@@ -59,7 +66,6 @@ pub fn call(session: &mut Session, name: &str, args: &Value) -> Result<Value> {
 	{
 		value = result.clone();
 	}
-	reject_error(&value)?;
 	Ok(value)
 }
 
