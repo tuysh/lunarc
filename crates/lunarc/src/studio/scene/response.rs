@@ -53,16 +53,18 @@ fn items(data: &mut Value, request: &Value) -> Result<()> {
 	Ok(())
 }
 
-fn destination(request: &Value, key: &str) -> Result<String> {
+fn destination(request: &Value, key: &str, index: usize) -> Result<String> {
 	let source = request[key].as_str().ok_or(INVALID)?;
 	Ok(request["copy"].as_str().map_or_else(
 		|| source.to_owned(),
 		|name| {
 			let prefix = source.rfind('/').map_or("", |i| &source[..=i]);
-			format!(
-				"{prefix}{}",
-				name.replace('~', "~0").replace('/', "~1").replace('#', "~2")
-			)
+			let escaped = name.replace('~', "~0").replace('/', "~1").replace('#', "~2");
+			if request["count"].as_u64().unwrap_or(1) > 1 {
+				format!("{prefix}{escaped} {index}")
+			} else {
+				format!("{prefix}{escaped}")
+			}
 		},
 	))
 }
@@ -103,13 +105,59 @@ fn contacts(data: &Value, request: &Value) -> Result<()> {
 	Ok(())
 }
 
+fn line(data: &Value, request: &Value) -> Result<()> {
+	if request.get("from").is_some() {
+		if data["segment"]
+			.as_array()
+			.is_none_or(|ends| ends.len() != 2 || !ends.iter().all(|v| numeric(v, 3)))
+		{
+			return Err(INVALID.into());
+		}
+	} else if data.get("segment").is_some() {
+		return Err(INVALID.into());
+	}
+	let count = request["count"].as_u64().unwrap_or(1);
+	if count == 1 {
+		if data.get("placements").is_some() || data.get("failedIndex").is_some() {
+			return Err(INVALID.into());
+		}
+		return Ok(());
+	}
+	let entries = data["placements"].as_array().ok_or(INVALID)?;
+	if u64::try_from(entries.len())? != count
+		|| data["attempts"] != count
+		|| data["parts"].as_u64().is_none_or(|total| !total.is_multiple_of(count))
+		|| (data["ok"] == true && data.get("failedIndex").is_some())
+		|| (data["ok"] == false && data["failedIndex"].as_u64().is_none_or(|n| !(1..=count).contains(&n)))
+	{
+		return Err(INVALID.into());
+	}
+	for (i, item) in entries.iter().enumerate() {
+		let pair = request.get("with").is_some();
+		if item.as_object().is_none_or(|r| r.len() != 3 + usize::from(pair))
+			|| !label(&item["destination"])
+			|| item["destination"] != destination(request, "object", i + 1)?
+			|| (pair
+				&& (!label(&item["withDestination"])
+					|| item["withDestination"] != destination(request, "with", i + 1)?))
+			|| !numeric(&item["after"], 3)
+			|| !numeric(&item["forward"], 3)
+			|| (i == 0 && (item["after"] != data["after"] || item["forward"] != data["forward"]))
+		{
+			return Err(INVALID.into());
+		}
+	}
+	Ok(())
+}
+
 fn placement(data: &mut Value, request: &Value, commit: bool) -> Result<()> {
 	contacts(data, request)?;
+	line(data, request)?;
 	if data["object"] != request["object"]
-		|| data["destination"] != destination(request, "object")?
+		|| data["destination"] != destination(request, "object", 1)?
 		|| data.get("with") != request.get("with")
 		|| data.get("withDestination").is_some() != request.get("with").is_some()
-		|| (request.get("with").is_some() && data["withDestination"] != destination(request, "with")?)
+		|| (request.get("with").is_some() && data["withDestination"] != destination(request, "with", 1)?)
 		|| !label(&data["destination"])
 		|| data["parts"].as_u64().is_none_or(|n| !(1..=512).contains(&n))
 		|| data["attempts"].as_u64().is_none_or(|n| !(1..=289).contains(&n))
@@ -163,6 +211,9 @@ fn placement(data: &mut Value, request: &Value, commit: bool) -> Result<()> {
 				| "clipped"
 				| "boxes"
 				| "blockers"
+				| "segment"
+				| "placements"
+				| "failedIndex"
 				| "contactCount"
 				| "lostCount"
 				| "lostContacts"

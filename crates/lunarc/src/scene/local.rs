@@ -84,8 +84,11 @@ pub(super) fn execute(path: &Path, request: &Value, apply: Option<(&str, &Path)>
 		if confirmation != hash {
 			return Err(super::CHANGED.into());
 		}
-		let edits: Vec<xml::Edit> = serde_json::from_slice(&fs::read(dir.join("edits.json"))?)?;
-		let trial = xml::apply(&original, &edits, request["copy"].as_str(), &hash)?;
+		let edits: Vec<Vec<xml::Edit>> = serde_json::from_slice(&fs::read(dir.join("edits.json"))?)?;
+		if edits.len() as u64 != request["count"].as_u64().unwrap_or(1) {
+			return Err(super::CHANGED.into());
+		}
+		let trial = xml::apply(&original, &edits, request["copy"].as_str(), &hash, LIMIT)?;
 		if trial.len() as u64 > LIMIT {
 			return Err("El resultado supera 128 MiB.".into());
 		}

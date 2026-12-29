@@ -4,6 +4,16 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- `scene place`, `scene intent` y `lunarc_place` centran un objeto entre dos referencias de la escena. Con `--count` y `--copy` colocan hasta 16 copias numeradas, cada una orientada hacia su objetivo. Si alguna se cruza con otra o sale de la base, la fila completa queda bloqueada.
+- El panel de Studio permite elegir los extremos en el Explorador. Los planos muestran los dos extremos y el frente de cada copia. El taller incluye `Fila.json`, `Fila.svg` y `ConFila.rbxlx`.
+- La skill opcional `lunarc-scene` explica cómo revisar `placements` y `failedIndex` antes de guardar una revisión local o registrar el cambio en Studio.
+
+### Corregido
+
+- El terminal acepta giros negativos como `--turn -90` tanto en `place` como en `intent`.
+
 ## [v0.35.0] - 2026-12-29
 
 Actualiza el [paquete para Linux](docs/portatil.md) o usa `git pull --ff-only` y `./lunarc setup`. Prueba `lunarc profile diff --example -o Ejemplo` y abre `Ejemplo/Comparar.html`. Para renovar la skill opcional ejecuta `lunarc skills install --only lunarc-performance --update`.

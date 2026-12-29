@@ -47,6 +47,9 @@ local function drawScene(report)
 	showing = nil
 	if not report or not report.boxes then return end
 	local center = Vector3.new(table.unpack(if before then report.before else report.after))
+	if report.placements and not before then
+		center = center:Lerp(Vector3.new(table.unpack(report.placements[#report.placements].after)),0.5)
+	end
 	local radius = 0.5
 	local top = -math.huge
 	local state = if before then "before" else "after"
@@ -66,20 +69,24 @@ local function drawScene(report)
 			local position = CFrame.new(table.unpack(box.frame))
 			local size = Vector3.new(table.unpack(box.size))
 			if (position.Position-center).Magnitude <= radius*6 + size.Magnitude/2 then
-				previewPart(if not report.ok and kind=="after" then "conflict" else kind,position,size)
+				local conflict = not report.ok and kind=="after" and (not report.failedIndex or box.slot == report.failedIndex)
+				previewPart(if conflict then "conflict" else kind,position,size)
 			end
 		end
 	end
 	if not before then
-		local front = Vector3.new(table.unpack(report.forward))
-		local flat = Vector3.new(front.X,0,front.Z)
-		if flat.Magnitude > 0.001 then
-			local start = Vector3.new(center.X,top+0.035*radius,center.Z)
-			local arrow = CFrame.lookAt(start,start+flat.Unit)
-			previewPart("arrow",arrow*CFrame.new(0,0,-radius*0.26), Vector3.new(0.045,0.025,0.52)*radius)
-			for _, sign in {-1,1} do
-				local tip=arrow*CFrame.new(0,0,-0.52*radius)*CFrame.Angles(0,sign*0.60,0)*CFrame.new(0,0,0.10*radius)
-				previewPart("arrow",tip,Vector3.new(0.048,0.025,0.21)*radius)
+		local length = if report.placements then Vector3.new(table.unpack(report.size)).Magnitude/2 else radius
+		for _, site in report.placements or {report} do
+			local front = Vector3.new(table.unpack(site.forward))
+			local flat = Vector3.new(front.X,0,front.Z)
+			if flat.Magnitude > 0.001 then
+				local start = Vector3.new(site.after[1],top+0.035*length,site.after[3])
+				local arrow = CFrame.lookAt(start,start+flat.Unit)
+				previewPart("arrow",arrow*CFrame.new(0,0,-length*0.26), Vector3.new(0.045,0.025,0.52)*length)
+				for _, sign in {-1,1} do
+					local tip=arrow*CFrame.new(0,0,-0.52*length)*CFrame.Angles(0,sign*0.60,0)*CFrame.new(0,0,0.10*length)
+					previewPart("arrow",tip,Vector3.new(0.048,0.025,0.21)*length)
+				end
 			end
 		end
 	end

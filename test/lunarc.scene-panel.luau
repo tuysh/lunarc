@@ -78,12 +78,12 @@ return function(globals,services,trace)
 	local function click(id)
 		assert(ui[id],id).MouseButton1Click.fire()
 	end
-	local function previewCount()
+	local function previewCount(name)
 		local n=0
 		for obj in props do
 			if obj.Parent then
 				assert(obj.Parent.Parent==ui.Preview and obj.Anchored and not obj.CanCollide)
-				n+=1
+				if not name or obj.Name == name then n+=1 end
 			end
 		end
 		return n
@@ -136,6 +136,25 @@ return function(globals,services,trace)
 		assert(not ui.Apply.Active and previewCount()==0)
 		click("Apply")
 		assert(#trace==0)
+		ui.Intent.Text = '{"object":"Banco","on":"Plaza","copy":"Fila","count":3,"face":"Fuente"}'
+		choice={world.Plaza.Inicio}
+		click("from")
+		choice={world.Plaza.Fin}
+		click("to")
+		click("Review")
+		assert(ui.Apply.Active and string.find(ui.Details.Text,"3 posiciones"),ui.Details.Text)
+		assert(previewCount("after")==12 and previewCount("arrow")==9 and previewCount("conflict")==0)
+		click("Before")
+		assert(previewCount("before")==4 and previewCount("after")==0 and previewCount("arrow")==0)
+		click("Before")
+		local row = serde.decode("json",ui.Intent.Text)
+		row.count=5
+		ui.Intent.Text=serde.encode("json",row)
+		click("Review")
+		assert(not ui.Apply.Active and string.find(ui.Summary.Text,"Posición 2"),ui.Summary.Text)
+		assert(previewCount("conflict")==4 and previewCount("after")==16)
+		click("Apply")
+		assert(#world:GetDescendants()==size and #trace==0)
 		ui.Intent.Text = '{"object":"Farol","snap":"Farol/Base","to":"Farola/Arriba"}'
 		click("Review")
 		assert(ui.Apply.Active and string.find(ui.Details.Text,"Plaza"),ui.Details.Text)
@@ -145,6 +164,11 @@ return function(globals,services,trace)
 		click("Apply")
 		assert(#trace==0)
 		for _,text in {
+			'{"object":"Banco","on":"Plaza","from":"Plaza/Inicio"}',
+			'{"object":"Banco","on":"Plaza","count":1}',
+			'{"object":"Banco","on":"Plaza","from":"Plaza/Inicio","to":"Plaza/Fin","count":2}',
+			'{"object":"Banco","on":"Plaza","from":"Plaza/Inicio","to":"Plaza/Fin","count":1.5,"copy":"Fila"}',
+			'{"object":"Banco","on":"Plaza","from":"Plaza/Inicio","to":"Plaza/Fin","count":17,"copy":"Fila"}',
 			'{"object":"Farol","turn":1,"keepContacts":1}',
 			'{"object":"Farol","turn":1,"keepContacts":true,"copy":"Otro"}',
 			'{"object":"Banco","on":"Plaza","code":"print(1)"}',

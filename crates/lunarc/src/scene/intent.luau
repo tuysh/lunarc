@@ -3,9 +3,9 @@
 local maxBytes = 12288
 local textFields = {
 	object=true, with=true, on=true, at=true, near=true, beside=true,
-	side=true, face=true, front=true, copy=true, snap=true, to=true,
+	from=true, side=true, face=true, front=true, copy=true, snap=true, to=true,
 }
-local numericFields = {step={0.05,100}, turn={-360,360}, gap={0,10000}}
+local numericFields = {count={1,16}, step={0.05,100}, turn={-360,360}, gap={0,10000}}
 local sides = {left=true, right=true, front=true, back=true}
 local function validText(value)
 	return type(value) == "string" and #value <= 512 and utf8.len(value)
@@ -64,7 +64,16 @@ local function parseIntent(body)
 		if args.beside or args.at then return nil,"Elige solo una referencia entre at, near y beside." end
 		args.at, args.near, args.findFree = args.near, nil, true
 	end
-	if args.snap or args.to or args.opposed then
+	if args.from then
+		if not args.on or not args.to or args.from == args.to or args.at or args.beside or args.findFree or args.step or args.snap or args.opposed then
+			return nil,"Usa on, from y to con dos puntos distintos sin otra ubicación ni búsqueda."
+		end
+		if args.count and (args.count%1~=0 or (args.count>1 and (not args.copy or #args.copy+1+#tostring(args.count)>100))) then
+			return nil,"Usa count entero de 1 a 16 y copy con espacio para la numeración."
+		end
+	elseif args.count then
+		return nil,"Usa count con from y to."
+	elseif args.snap or args.to or args.opposed then
 		if not args.snap or not args.to or args.face or args.turn or args.on then
 			return nil,"Para encajar usa snap y to sin face, turn ni on."
 		end

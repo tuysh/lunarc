@@ -289,7 +289,7 @@ test("paired Blender groups move and copy together, with a door defining the vis
 	const made = spawnSync(lune, ["run", sample], { cwd: dir, encoding: "utf8" });
 	assert.equal(made.status, 0, made.stderr + made.stdout);
 	const initial = read("Scene.rbxlx");
-	const rows = file => JSON.parse(ok(["scene", "list", "--input", file, "--find", "a", "--json"])).items;
+	const rows = file => JSON.parse(ok(["scene", "list", "--input", file, "--find", "a", "--limit", "40", "--json"])).items;
 	const house = "Maqueta/Casa", bounds = "Colisiones/Casa";
 	const row = name => rows("Scene.rbxlx").find(item => item.path === name);
 	assert.equal(row(house).pairedWith, bounds);
@@ -340,6 +340,15 @@ test("paired Blender groups move and copy together, with a door defining the vis
 	check("Copy.rbxlx", "Otra");
 	assert.equal(rows("Copy.rbxlx").find(row => row.path === "Maqueta/Otra").pairedWith, "Colisiones/Otra");
 	assert.deepEqual(rows("Copy.rbxlx").find(row => row.path === house), row(house));
+	const batch = ["--with", bounds, "--on", "Plaza", "--from", "Marca A", "--to", "Marca B", "--count", "3", "--copy", "Casa", "--turn", "-90"];
+	const built = plan(house, [...batch, ...save(batch, "Street.rbxlx")]);
+	assert.equal(built.parts, 9);
+	for (const [i, item] of built.placements.entries()) {
+		assert.equal(item.withDestination, "Colisiones/Casa " + (i + 1));
+		near(item.after[0], (i - 1) * 11);
+		near(item.after[2], 12);
+		check("Street.rbxlx", "Casa " + (i + 1));
+	}
 	assert.equal(read("Scene.rbxlx"), initial);
 });
 
@@ -391,4 +400,85 @@ test("the nearest free cell can break a contact, so search continues on a rotate
 	assert.equal(tight.lostContacts, undefined);
 	near(Math.hypot(...tight.after.map((n, i) => n - loose.after[i])), 2);
 	near(Math.hypot(...tight.after.map((n, i) => n - tight.before[i])), 1);
+});
+
+test("a segment supports a midpoint move, numbered independent copies and an all-or-nothing conflict plan", t => {
+	const { plan, report, apply, read, ok, cli, file } = scene(t);
+	const source = read(original);
+	const base = ["Banco", "--on", "Plaza", "--from", "Plaza/Inicio", "--to", "Plaza/Fin", "--face", "Fuente"];
+	const center = plan(base);
+	near(center.after[0], 15);
+	near(center.after[2], 0);
+	assert.equal(center.destination, "Banco");
+	assert.equal(center.placements, undefined);
+	assert.deepEqual(center.segment, [[15, 0, -13], [15, 0, 13]]);
+	const row = [...base, "--copy", "Banco Este", "--count"];
+	const trio = [...row, "3"];
+	const preview = plan([...trio, "--preview", "Fila.svg"]);
+	assert.equal(preview.parts, 12);
+	assert.equal(preview.placements.length, 3);
+	assert.equal(preview.confirmation, plan(trio).confirmation);
+	assert.deepEqual(preview.placements[0].after, preview.after);
+	assert.equal(preview.placements[0].destination, preview.destination);
+	assert.match(read("Fila.svg"), /Banco Este × 3/);
+	assert.match(read("Fila.svg"), /Primera.*Última/);
+	assert.equal((read("Fila.svg").match(/\) rotate\(/g) ?? []).length, 3);
+	assert.equal(cli(["scene", "place", ...input, ...row, "2", "--apply", "--confirm", preview.confirmation, "-o", "Wrong.rbxlx"]).status, 2);
+	assert(!fs.existsSync(file("Wrong.rbxlx")));
+	const applied = apply(trio, preview.confirmation, "Tres.rbxlx");
+	assert(applied.applied);
+	assert.deepEqual(applied.placements, preview.placements);
+	const list = report(["list", "--input", "Tres.rbxlx"]);
+	const after = read("Tres.rbxlx");
+	const refs = Array.from(after.matchAll(/ referent="([^"]+)"/g), m => m[1]);
+	assert.equal(new Set(refs).size, refs.length);
+	const models = after.split('<Item class="Model"').slice(1);
+	assert.equal(models.length, 4);
+	for (const model of models) {
+		const ref = /<Ref name="PrimaryPart">([^<]*)/.exec(model)[1];
+		assert(model.includes('referent="' + ref + '"'));
+	}
+	for (const [i, part] of preview.placements.entries()) {
+		assert.equal(part.destination, "Banco Este " + (i + 1));
+		const z = (i - 1) * 6.5;
+		near(part.after[0], 15);
+		near(part.after[2], z);
+		near(part.forward[0], -24 / Math.hypot(24, z));
+		near(part.forward[2], -z / Math.hypot(24, z));
+		const item = list.items.find(k => k.path === part.destination);
+		item.center.forEach((v, j) => near(v, part.after[j]));
+	}
+	const bad = plan([...row, "5", "--preview", "Blocked.svg"], 1);
+	assert.deepEqual(bad.blockers, ["Banco Este 1"]);
+	assert.equal(bad.failedIndex, 2);
+	assert.equal(bad.confirmation, undefined);
+	assert.doesNotMatch(bad.hint, /find-free/);
+	assert.match(read("Blocked.svg"), /Revisa la posición 2/);
+	assert.match(ok(["scene", "place", ...trio, ...input]), /Fila · 3 posiciones/);
+	assert.equal(read(original), source);
+	for (const flags of [["--count", "0"], ["--count", "2"], ["--count", "17", "--copy", "Fila"], ["--count", "3.5", "--copy", "Otra"],
+		["--at", "Fuente"], ["--near", "Camino"], ["--find-free"], ["--step", "1"], ["--snap", "Banco/Pie"]]) {
+		assert.equal(cli(["scene", "place", ...base, ...flags, ...input]).status, 2);
+	}
+});
+
+test("agent tools expose row placement with bounded arguments and concise per-copy results", t => {
+	const { ok } = scene(t);
+	const args = ["scene", "mcp", ...input];
+	const schema = JSON.parse(ok([...args, "--list"])).find(tool => tool.name === "lunarc_place").inputSchema;
+	assert.equal(schema.properties.count.minimum, 1);
+	assert.equal(schema.properties.count.maximum, 16);
+	const params = { object: "Banco", on: "Plaza", from: "Plaza/Inicio", to: "Plaza/Fin", count: 3, copy: "Fila", face: "Fuente" };
+	const bad = [{ from: undefined }, { to: undefined }, { copy: undefined }, { count: 0 }, { count: 17 }, { count: "3" }, { step: 1 }, { findFree: true }];
+	const lines = [params, { ...params, count: 5 }, ...bad.map(x => ({ ...params, ...x }))].map((v, i) => JSON.stringify(call(i + 1, "lunarc_place", v)));
+	const [good, blocked, ...errors] = ok(args, { input: lines.join("\n") + "\n" }).trim().split("\n").map(JSON.parse);
+	const row = data(good);
+	assert.equal(row.placements.length, 3);
+	assert.deepEqual(row.placements.map(x => x.destination), ["Fila 1", "Fila 2", "Fila 3"]);
+	assert.equal(row.pivot, undefined);
+	assert.equal(row.boxes, undefined);
+	assert.equal(blocked.result.structuredContent.failedIndex, 2);
+	assert.equal(blocked.result.structuredContent.confirmation, undefined);
+	assert.equal(errors.length, bad.length);
+	assert(errors.every(o => o.error?.code === -32602 || o.result?.isError === true));
 });

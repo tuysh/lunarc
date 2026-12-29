@@ -30,4 +30,6 @@ building.PrimaryPart,bounds.PrimaryPart = wall,collision
 visuals.WorldPivotData,physical.WorldPivotData = CF.new(),CF.new()
 part(world,"Plaza",0,-0.5,0,64,1,48)
 part(world,"Torre",0,3,-12,2,6,2)
+part(world,"Marca A",-22,3,12,1,1,1)
+part(world,"Marca B",22,8,12,1,1,1)
 fs.writeFile("Scene.rbxlx",r.serializePlace(game,true))

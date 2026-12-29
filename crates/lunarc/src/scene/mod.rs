@@ -196,7 +196,7 @@ struct Placement {
 	#[usage(long, value_name = "MARCA")]
 	front: Option<String>,
 	/// Giro adicional alrededor de Y local en grados.
-	#[usage(long)]
+	#[usage(long, allow_negative_numbers)]
 	turn: Option<f64>,
 	/// Copia el objeto con este nombre nuevo en su carpeta.
 	#[usage(long, value_name = "NOMBRE")]
@@ -212,10 +212,16 @@ struct Placement {
 	/// Separación de la búsqueda en studs, por defecto 1.
 	#[usage(long)]
 	step: Option<f64>,
+	/// Inicio del tramo sobre --on. Con --to centra el objeto entre ambos extremos.
+	#[usage(long, value_name = "INICIO")]
+	from: Option<String>,
+	/// Copias equidistantes entre --from y --to (1 a 16). Para varias indica --copy.
+	#[usage(long, value_name = "CANTIDAD")]
+	count: Option<usize>,
 	/// Encaja este Attachment del objeto en el de destino.
 	#[usage(long, value_name = "ORIGEN")]
 	snap: Option<String>,
-	/// Attachment de destino para --snap.
+	/// Final del tramo para --from o Attachment de destino para --snap.
 	#[usage(long, value_name = "DESTINO")]
 	to: Option<String>,
 	/// Con --snap, enfrenta los dos conectores girando 180° en Y.
@@ -269,7 +275,37 @@ impl Placement {
 		}
 		let on = self.on.is_some();
 		let snap = self.snap.is_some();
-		if snap != self.to.is_some()
+		let line = self.from.is_some();
+		if line {
+			if !on
+				|| snap
+				|| self.to.is_none()
+				|| self.from == self.to
+				|| self.at.is_some()
+				|| beside
+				|| self.find_free
+				|| self.step.is_some()
+			{
+				return Err(
+					"Para un tramo usa --on BASE --from INICIO --to FIN, sin otra ubicación ni búsqueda.".into(),
+				);
+			}
+			if let Some(n) = self.count
+				&& (!(1..=16).contains(&n)
+					|| (n > 1
+						&& self
+							.copy
+							.as_ref()
+							.is_none_or(|s| s.len() + 1 + n.to_string().len() > 100)))
+			{
+				return Err(
+					"Usa --count de 1 a 16. Para varias posiciones indica --copy con espacio para el número.".into(),
+				);
+			}
+		} else if self.count.is_some() {
+			return Err("--count requiere --from INICIO --to FIN.".into());
+		}
+		if (!line && snap != self.to.is_some())
 			|| self.opposed && !snap
 			|| snap && (on || self.face.is_some() || self.turn.is_some())
 		{
@@ -340,6 +376,7 @@ pub fn reason(code: &str) -> &'static str {
 		"notFound" => "Revisa las rutas con scene list. Se escriben desde Workspace.",
 		"ambiguous" => "Hay nombres repetidos. Usa la ruta con el sufijo #N de scene list.",
 		"target" | "empty" => "Elige una pieza o un modelo con piezas.",
+		"segment" => "Los extremos coinciden al proyectarlos sobre la base. Elige dos puntos separados.",
 		"support" => "Elige como apoyo una pieza rectangular, por ejemplo un Part de tipo Block.",
 		"selfReference" => "La referencia debe estar fuera del objeto y de sus antecesores.",
 		"direction" => "La dirección no está definida sobre el plano. Elige otra referencia.",
@@ -370,7 +407,13 @@ fn decorate(report: &mut Value) {
 	report["kind"] = "scene".into();
 	report["schemaVersion"] = 1.into();
 	if let Some(code) = report["reason"].as_str() {
-		report["hint"] = reason(code).into();
+		report["hint"] = match (code, report["segment"].is_array()) {
+			("collision", true) => {
+				"Hay solapamientos. Aleja las marcas, cambia su posición o reduce el número de copias."
+			}
+			_ => reason(code),
+		}
+		.into();
 	}
 }
 
@@ -386,10 +429,14 @@ fn amount(value: &Value, noun: &str) -> String {
 	)
 }
 
-fn show(mut report: Value, json: bool) -> Result<u8> {
-	decorate(&mut report);
-	let mut out = io::stdout().lock();
-	if !json && let Some(lost) = report["lostContacts"].as_array() {
+fn summarize(out: &mut impl io::Write, report: &Value) -> Result<()> {
+	if let Some(positions) = report["placements"].as_array() {
+		writeln!(out, "Fila · {} posiciones entre las referencias", positions.len())?;
+		if let Some(i) = report["failedIndex"].as_u64() {
+			writeln!(out, "Revisa la posición {i}. No se aplica la fila.")?;
+		}
+	}
+	if let Some(lost) = report["lostContacts"].as_array() {
 		writeln!(
 			out,
 			"Contactos que se pierden · {} de {}",
@@ -398,6 +445,15 @@ fn show(mut report: Value, json: bool) -> Result<u8> {
 		for name in lost.iter().filter_map(Value::as_str) {
 			writeln!(out, "  · {name}")?;
 		}
+	}
+	Ok(())
+}
+
+fn show(mut report: Value, json: bool) -> Result<u8> {
+	decorate(&mut report);
+	let mut out = io::stdout().lock();
+	if !json {
+		summarize(&mut out, &report)?;
 	}
 	if json {
 		writeln!(out, "{report}")?;
@@ -444,13 +500,24 @@ fn show(mut report: Value, json: bool) -> Result<u8> {
 		if let Some(other) = report["withDestination"].as_str() {
 			writeln!(out, "Segundo grupo · {other}")?;
 		}
-		writeln!(
-			out,
-			"Centro en studs · {:.3}, {:.3}, {:.3}",
-			p[0].as_f64().unwrap_or_default(),
-			p[1].as_f64().unwrap_or_default(),
-			p[2].as_f64().unwrap_or_default()
-		)?;
+		if let Some(items) = report["placements"].as_array() {
+			for item in items {
+				writeln!(
+					out,
+					"  {} · {}",
+					item["destination"].as_str().unwrap_or("?"),
+					item["after"]
+				)?;
+			}
+		} else {
+			writeln!(
+				out,
+				"Centro en studs · {:.3}, {:.3}, {:.3}",
+				p[0].as_f64().unwrap_or_default(),
+				p[1].as_f64().unwrap_or_default(),
+				p[2].as_f64().unwrap_or_default()
+			)?;
+		}
 		if live && let Some(hash) = report["confirmation"].as_str() {
 			writeln!(
 				out,

@@ -12,9 +12,10 @@ description: Colocar, mover, orientar, encajar o duplicar modelos en Roblox con 
    {"object":"Banco","copy":"Banco Este","on":"Plaza","beside":"Camino","side":"right","gap":1,"face":"Fuente","findFree":true}
    ```
 3. Para `on` busca `support=true`. `at` centra, `near` busca hueco y `beside` usa lados locales. `face` orienta −Z. `front` señala una puerta o Attachment. `turn` añade grados. `snap` y `to` encajan dos Attachment. `opposed` enfrenta los conectores.
-4. En Blender revisa `group` y `pairedWith`. Úsalos como `object` y `with` solo para mover la zona completa con sus colisiones.
-5. Revisa `lostCount` y `lostContacts` aunque `ok` sea verdadero. Un puente puede caber y separarse de las orillas. Para conservar los contactos usa `keepContacts` al mover. Confirma las separaciones intencionadas.
-6. Comprueba `hint`, `blockers`, `forward` y margen. Con autorización llama a `lunarc_scene_apply` con la última `confirmation`. Verifica `applied` y vuelve a listar. Comprueba terreno, mallas y recorrido en Studio.
+4. `on`, `from` y `to` centran entre dos marcas. Para una fila añade `copy` y `count` de 2 a 16. Revisa `placements` y `failedIndex`. Si algo choca, cambia la separación sin `findFree`.
+5. En Blender revisa `group` y `pairedWith`. Úsalos como `object` y `with` solo para mover la zona completa con sus colisiones.
+6. Revisa `lostCount` y `lostContacts` aunque `ok` sea verdadero. Un puente puede caber y separarse de las orillas. Para conservar los contactos usa `keepContacts` al mover. Confirma las separaciones intencionadas.
+7. Comprueba `hint`, `blockers`, `forward` y margen. Con autorización llama a `lunarc_scene_apply` con la última `confirmation`. Verifica `applied` y vuelve a listar. Comprueba terreno, mallas y recorrido en Studio.
 
 Terminal · `lunarc scene place Banco --input Plaza.rbxlx --on Plaza --preview Plano.svg`.
 

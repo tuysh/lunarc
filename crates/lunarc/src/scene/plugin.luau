@@ -100,10 +100,16 @@ input.MultiLine,input.ClearTextOnFocus,input.TextWrapped = true,false,true
 input.TextXAlignment,input.TextYAlignment = Enum.TextXAlignment.Left,Enum.TextYAlignment.Top
 input.Font,input.TextSize = Enum.Font.Code,15
 
-caption("PickLabel","Usar la selección del Explorador como",155,24,13,false)
+local pickLabel = caption("PickLabel","Usar la selección como",155,24,13,false)
+pickLabel.Size = UDim2.new(1,-178,0,24)
 local role = row(182,6,28)
 local slots = {{"object","Objeto"},{"on","Apoyo"},{"near","Cerca"},{"face","Mira a"},{"front","Frente"},{"with","+Grupo"}}
 local pickers = {}
+for i, pair in {{"from","Inicio A"},{"to","Fin B"}} do
+	local btn = control(surface,pair[1],pair[2])
+	btn.Position,btn.Size=UDim2.new(1,-158+76*(i-1),0,154),UDim2.fromOffset(70,26)
+	pickers[pair[1]] = btn
+end
 for i,entry in slots do pickers[entry[1]] = role(i,entry[1],entry[2]) end
 local viewport = element("ViewportFrame",surface,"Preview",12,222,0,0) :: ViewportFrame
 viewport.Size = UDim2.new(1,-24,1,-405)
@@ -156,6 +162,7 @@ local problems = {
 	selfReference = "La referencia debe quedar fuera del objeto y sus antecesores.",
 	externalLink = "Hay una unión con otro objeto. Revisa el modelo.",
 	lostContacts = "Se perderían contactos. Revisa los apoyos o elige otro destino.",
+	segment = "Elige dos extremos separados sobre el apoyo.",
 	collision = "Hay obstáculos. Cambia la referencia o prueba findFree.",
 	outside = "El objeto sobresale de la base. Busca una posición más cerca del centro.",
 	direction = "No hay una dirección definida. Elige otra referencia o usa near.",
@@ -196,6 +203,7 @@ local function isEdit()
 end
 local function operation(args)
 	local title = if args.copy then "Duplicar " .. args.object .. " → " .. args.copy else "Mover " .. args.object
+	if args.count and args.count > 1 then title ..= " × " .. args.count end
 	if args.with then title ..= "  +  " .. args.with end
 	return title
 end
@@ -219,8 +227,12 @@ local function inspect()
 	end
 	if not response.ok then
 		local reason = problems[response.reason] or "Revisa los objetos, sus dimensiones y los límites de la escena."
+		if response.reason == "collision" and response.segment then
+			reason = "Mueve las marcas o reduce el número de copias. No se ha colocado ninguna pieza."
+		end
 		local first = if response.blockers then response.blockers[1] elseif response.lostContacts then response.lostContacts[1] else response.pairedWith
-		message(if first then "Revisar · " .. first else "Sin colocación válida",reason,alert)
+		local prefix = if response.failedIndex then "Posición " .. response.failedIndex .. " · " else "Revisar · "
+		message(if first then prefix .. first else prefix .. "Sin colocación válida",reason,alert)
 		return
 	end
 	if not response.revision then
@@ -229,6 +241,7 @@ local function inspect()
 	end
 	local point = response.after
 	local description = string.format("%d piezas · Centro (%.2f, %.2f, %.2f) studs",response.parts,point[1],point[2],point[3])
+	if response.placements then description = string.format("%d posiciones · %d piezas · Un solo cambio",#response.placements,response.parts) end
 	if response.clipped then description ..= " · Vista parcial" end
 	if response.lostContacts then
 		message(operation(args),string.format("Pérdidas de contacto · %d de %d\n%s",response.lostCount,response.contactCount,response.lostContacts[1]),alert)
@@ -268,7 +281,8 @@ local function commit()
 			problem or problems.uncertain,alert)
 		return
 	end
-	invalidate("Cambio registrado · " .. result.destination,"Comprueba la escena. En Studio puedes usar Deshacer para revertir.",accent)
+	local name = if result.placements then #result.placements .. " posiciones" else result.destination
+	invalidate("Cambio registrado · " .. name,"Comprueba la escena. En Studio puedes usar Deshacer para revertir.",accent)
 end
 
 for key,button in pickers do

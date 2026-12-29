@@ -41,6 +41,9 @@ function dispatch(name, args) {
 	if (Array.isArray(data.items) && data.items[0]) data.items[0].source = "SECRET-CODE";
 	if (mode === "wrong-destination") data.destination = "SECRET-DESTINATION";
 	if (mode === "untrusted-reply") data.after = ["SECRET-TEXT", 0, 0];
+	if (mode === "untrusted-site") data.placements[1].extra = "SECRET-SITE";
+	if (mode === "missing-site") data.placements.pop();
+	if (mode === "wrong-site") data.placements[1].destination = data.placements[0].destination;
 	return { result: JSON.stringify(data) };
 }
 

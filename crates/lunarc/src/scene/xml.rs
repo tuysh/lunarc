@@ -235,35 +235,76 @@ impl Patches {
 	}
 }
 
-pub(super) fn apply(bytes: &[u8], edits: &[Edit], copy: Option<&str>, hash: &str) -> Result<Vec<u8>> {
-	let [first, rest @ ..] = edits else {
-		return Err(INVALID.into());
-	};
-	if !first.root {
+// Resolve all slots in the same source document. Insert a complete row
+// next to each original while preserving unrelated XML byte for byte.
+// Independent namespaces keep PrimaryPart, attachments and internal refs
+// local to the corresponding copy. No intermediate file is published.
+pub(super) fn apply(
+	bytes: &[u8],
+	batches: &[Vec<Edit>],
+	copy: Option<&str>,
+	hash: &str,
+	limit: u64,
+) -> Result<Vec<u8>> {
+	let edits = batches.first().ok_or(INVALID)?;
+	if !edits.first().is_some_and(|edit| edit.root) || batches.len() > 16 || (batches.len() > 1 && copy.is_none()) {
 		return Err(INVALID.into());
 	}
-	// A paired edit acts on disjoint subtrees. Patch the later one first,
-	// so cloning it cannot change the index of the earlier subtree.
-	if let Some(offset) = rest.iter().position(|e| e.root) {
-		let (earlier, later) = edits.split_at(offset + 1);
-		if later.iter().skip(1).any(|e| e.root) || later[0].slot < first.slot + earlier.len() {
-			return Err(INVALID.into());
-		}
-		let suffix = crate::sha256(format!("{hash}/second").as_bytes())?;
-		let stage = subtree(bytes, later, copy, &suffix)?;
-		return subtree(&stage, earlier, copy, hash);
+	let mut starts = edits
+		.iter()
+		.enumerate()
+		.filter_map(|(i, e)| e.root.then_some(i))
+		.collect::<Vec<_>>();
+	if starts.len() > 2 {
+		return Err(INVALID.into());
 	}
-	subtree(bytes, edits, copy, hash)
-}
-
-fn subtree(bytes: &[u8], edits: &[Edit], copy: Option<&str>, hash: &str) -> Result<Vec<u8>> {
-	let first = edits.first().ok_or(INVALID)?;
-	let range = locate(bytes, first.slot)?;
-	let data = &bytes[range.clone()];
-	let prefix = format!("RBX{}", hash[..24].to_ascii_uppercase());
+	starts.push(edits.len());
+	let prefix = format!("RBX{}", hash[..20].to_ascii_uppercase());
 	if copy.is_some() && std::str::from_utf8(bytes)?.contains(&prefix) {
 		return Err(INVALID.into());
 	}
+	let mut trial = Vec::with_capacity(bytes.len());
+	let mut cursor = 0;
+	for (group, bounds) in starts.windows(2).enumerate() {
+		let (start, end) = (bounds[0], bounds[1]);
+		let range = locate(bytes, edits[start].slot)?;
+		if range.start < cursor {
+			return Err(INVALID.into());
+		}
+		let data = &bytes[range.clone()];
+		let keep = if copy.is_some() { range.end } else { range.start };
+		trial.extend_from_slice(&bytes[cursor..keep]);
+		cursor = range.end;
+		for (i, batch) in batches.iter().enumerate() {
+			let part = batch.get(start..end).ok_or(INVALID)?;
+			if batch.len() != edits.len()
+				|| !part[0].root
+				|| part[0].slot != edits[start].slot
+				|| part.iter().skip(1).any(|e| e.root)
+			{
+				return Err(INVALID.into());
+			}
+			let name = copy.map(|name| {
+				if batches.len() == 1 {
+					name.to_owned()
+				} else {
+					format!("{name} {}", i + 1)
+				}
+			});
+			let id = format!("{prefix}{group:02X}{i:02X}");
+			let patch = subtree(data, part, name.as_deref(), &id)?;
+			if (trial.len() + patch.len() + bytes.len() - cursor) as u64 > limit {
+				return Err("El resultado supera 128 MiB.".into());
+			}
+			trial.extend_from_slice(&patch);
+		}
+	}
+	trial.extend_from_slice(&bytes[cursor..]);
+	Ok(trial)
+}
+
+fn subtree(data: &[u8], edits: &[Edit], copy: Option<&str>, prefix: &str) -> Result<Vec<u8>> {
+	let first = edits.first().ok_or(INVALID)?;
 	let mut reader = Reader::from_reader(data);
 	let mut patches = Patches::default();
 	let mut index = 0;
@@ -305,11 +346,5 @@ fn subtree(bytes: &[u8], edits: &[Edit], copy: Option<&str>, hash: &str) -> Resu
 	if index != edits.len() || pending.is_some() {
 		return Err(INVALID.into());
 	}
-	let patch = patches.render(data)?;
-	let mut trial = Vec::new();
-	let position = if copy.is_some() { range.end } else { range.start };
-	trial.extend_from_slice(&bytes[..position]);
-	trial.extend(patch);
-	trial.extend_from_slice(&bytes[range.end..]);
-	Ok(trial)
+	patches.render(data)
 }

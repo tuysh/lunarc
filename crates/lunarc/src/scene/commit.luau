@@ -18,17 +18,20 @@ local function close(actual, expected)
 		and (actual.ZVector - expected.ZVector).Magnitude <= 0.0001
 end
 local function perform()
-	-- Prepare every target first. Both transforms use the same rigid
-	-- motion and share one undo recording, even for detached colliders.
-	for _, root in context.roots do
-		local obj = if request.copy then assert(root:Clone()) else root
-		local initial = context.poses[root]
-		local change = {obj = obj, root = root, initial = initial, desired = context.delta * initial, attempted = false}
-		table.insert(changes, change)
-		if request.copy then obj.Name = request.copy end
-		if obj:IsA("BasePart") then originals[obj] = obj.CFrame end
-		for _, child in obj:GetDescendants() do
-			if child:IsA("BasePart") then originals[child] = child.CFrame end
+	-- Clone every member of the row before attaching any of them to the
+	-- world. A single cancelled recording removes all of these instances.
+	local function remember(obj, delta)
+		if obj:IsA("BasePart") then originals[obj] = {frame=obj.CFrame, delta=delta} end
+	end
+	for _,site in context.sites do
+		for _, root in context.roots do
+			local obj = if request.copy then assert(root:Clone()) else root
+			local initial = context.poses[root]
+			local change = {obj = obj, root = root, initial = initial, desired = site.delta * initial, attempted = false}
+			table.insert(changes, change)
+			if request.copy then obj.Name = site.name end
+			remember(obj,site.delta)
+			for _, child in obj:GetDescendants() do remember(child,site.delta) end
 		end
 	end
 	for _, change in changes do
@@ -42,7 +45,7 @@ local function perform()
 	end
 	local total = 0
 	for part, original in originals do
-		assert(close(part.CFrame, context.delta * original))
+		assert(close(part.CFrame, original.delta * original.frame))
 		total += 1
 	end
 	assert(total == result.parts)
@@ -65,7 +68,7 @@ if not changed then
 	end
 	if not request.copy then
 		restored = pcall(function()
-			for part, original in originals do assert(close(part.CFrame, original)) end
+			for part, original in originals do assert(close(part.CFrame, original.frame)) end
 		end) and restored
 	end
 	local cancelled = pcall(function()

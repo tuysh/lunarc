@@ -16,7 +16,11 @@ local function socket(parent, name, y)
 	obj.Name, obj.Parent, obj.CFrame = name, parent, CF.new(0,y,0)
 end
 
-part(world, "Plaza", 0,-0.5,0, 42,1,30, "a8c8a0")
+local plaza = part(world, "Plaza", 0,-0.5,0, 42,1,30, "a8c8a0")
+for _, endPoint in {{"Inicio",-13},{"Fin",13}} do
+	local marker = r.Instance.new("Attachment")
+	marker.Name, marker.Parent, marker.CFrame = endPoint[1], plaza, CF.new(15,0.5,endPoint[2])
+end
 part(world, "Camino", 0,0.06,0, 6,0.12,30, "ecdbb8")
 part(world, "Fuente", -9,1,0, 5,2,5, "3a9eb7")
 local pole = part(world, "Farola", 5,3,0, 0.8,6,0.8, "3e5561")

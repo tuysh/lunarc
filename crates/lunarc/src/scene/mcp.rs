@@ -159,8 +159,10 @@ impl Service for Server {
 					"keepContacts":{"type":"boolean","description":"Al mover, exige conservar el contacto con cada pieza externa con colisión. Incompatible con copy."},
 					"findFree":{"type":"boolean","description":"Buscar un hueco si no cabe en el primer intento sobre on."},
 					"step":{"type":"number","minimum":0.05,"maximum":100,"description":"Paso de findFree en studs."},
+					"from":field("Inicio de un tramo sobre on. Con to centra el objeto entre los dos puntos. Excluye at, near, beside, snap y findFree."),
+					"count":{"type":"integer","minimum":1,"maximum":16,"description":"Posiciones equidistantes en el interior del tramo de from a to. Con varias usa copy para numerarlas. Se aplican juntas."},
 					"snap":field("Ruta completa a un Attachment del objeto."),
-					"to":field("Ruta completa al Attachment de destino para snap."),
+					"to":field("Fin del tramo con from o Attachment de destino para snap."),
 					"opposed":{"type":"boolean","description":"Enfrentar los conectores en vez de alinear sus ejes."}
 				}),
 				&["object"],
