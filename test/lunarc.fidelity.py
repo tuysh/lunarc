@@ -127,3 +127,66 @@ for poly in o.data.polygons:
 save("warp")
 o.scale = (-1.3, 0.8, 0.5)
 save("mirrored")
+
+# An alpha mask on a flat, scene-linear BSDF color used to produce a dark GLB.
+o = start()
+m, b = surface(o, (0.09, 0.55, 0.8, 1))
+tex = m.node_tree.nodes.new("ShaderNodeTexChecker")
+tex.inputs["Scale"].default_value = 3
+m.node_tree.links.new(tex.outputs["Fac"], b.inputs["Alpha"])
+if hasattr(m, "surface_render_method"):
+    m.surface_render_method = "BLENDED"
+else:
+    m.blend_method = "BLEND"
+save("cutout")
+
+o = start()
+m, b = surface(o)
+tex = pattern(m, "color")
+m.node_tree.links.new(tex.outputs["Color"], b.inputs["Base Color"])
+while o.data.uv_layers:
+    o.data.uv_layers.remove(o.data.uv_layers[0])
+save("nouv")
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.curve.primitive_bezier_curve_add()
+curve = bpy.context.object
+curve.data.bevel_depth = 0.2
+curve.data.bevel_resolution = 4
+curve.data.use_fill_caps = True
+surface(curve)
+save("curve")
+bpy.ops.object.text_add(location=(1.5, 0.6, 0.25))
+letters = bpy.context.object
+letters.data.body = "Costa"
+letters.data.extrude = 0.09
+surface(letters, (0.3, 0.6, 0.75, 1))
+save("text")
+
+# Geometry Nodes can mix ordinary mesh faces and unrealized object instances.
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.mesh.primitive_cube_add(size=3)
+source = bpy.context.object
+source.name = "Bosque"
+subsurf = source.modifiers.new("Suavizar", "SUBSURF")
+subsurf.levels = 1
+subsurf.render_levels = 2
+save("levels")
+source.modifiers.remove(subsurf)
+modifier = source.modifiers.new("Arboleda", "NODES")
+graph = bpy.data.node_groups.new("Árboles", "GeometryNodeTree")
+modifier.node_group = graph
+for direction in ("INPUT", "OUTPUT"):
+    graph.interface.new_socket(name="Geometry", in_out=direction, socket_type="NodeSocketGeometry")
+input_node = graph.nodes.new("NodeGroupInput")
+result = graph.nodes.new("NodeGroupOutput")
+points = graph.nodes.new("GeometryNodeInstanceOnPoints")
+tree = graph.nodes.new("GeometryNodeMeshCube")
+tree.inputs["Size"].default_value = (0.2, 0.3, 2)
+join = graph.nodes.new("GeometryNodeJoinGeometry")
+graph.links.new(input_node.outputs[0], points.inputs["Points"])
+graph.links.new(tree.outputs["Mesh"], points.inputs["Instance"])
+graph.links.new(input_node.outputs[0], join.inputs["Geometry"])
+graph.links.new(points.outputs["Instances"], join.inputs["Geometry"])
+graph.links.new(join.outputs["Geometry"], result.inputs[0])
+save("instances")

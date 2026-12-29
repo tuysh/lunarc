@@ -133,15 +133,10 @@ def bake_image(materials, name, resolution, uv_name, key, channel):
     return image
 
 
-def rgba(color, alpha, value, resolution, name):
+def rgba(color, alpha, resolution):
     """A single RGBA image avoids applying the alpha twice during export."""
-    if not color:
-        color = bpy.data.images.new(name + "_color", resolution, resolution, alpha=True)
-        color.colorspace_settings.name = "sRGB"
-        pixels = np.tile(np.array(value, dtype=np.float32), resolution ** 2)
-    else:
-        pixels = np.empty(resolution ** 2 * 4, dtype=np.float32)
-        color.pixels.foreach_get(pixels)
+    pixels = np.empty(resolution ** 2 * 4, dtype=np.float32)
+    color.pixels.foreach_get(pixels)
     mask = np.empty_like(pixels)
     alpha.pixels.foreach_get(mask)
     pixels[3::4] = mask[::4]
@@ -169,8 +164,10 @@ def atlas_material(materials, name, resolution, uv_name):
         images[key] = bake_image(materials, name, resolution, uv_name, key, channel)
     mask = images.pop("Alpha", None)
     if mask:
-        images["Base Color"] = rgba(images.get("Base Color"), mask, target.inputs["Base Color"].default_value,
-                                    resolution, name)
+        # Even a constant Principled color is scene-linear. Bake it to sRGB
+        # before combining alpha instead of interpreting linear values as bytes.
+        color = images.get("Base Color") or bake_image(materials, name, resolution, uv_name, "Base Color", "color")
+        images["Base Color"] = rgba(color, mask, resolution)
     for key, image in images.items():
         image.pack()
         tex = tree.nodes.new("ShaderNodeTexImage")

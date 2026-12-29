@@ -41,18 +41,30 @@ pub(super) struct Map {
 	/// Studs por unidad de Blender. Por defecto se usa la escala de la escena y 0,28 m por stud.
 	#[usage(long, value_name = "FACTOR")]
 	studs_per_unit: Option<f64>,
-	/// Hornea materiales no portátiles con Cycles en una copia. Resolución por malla de 128 a 2048.
-	#[usage(long, value_name = "PX")]
-	bake: Option<u16>,
-	/// Compara el original y los GLB en tres vistas de Cycles con la misma cámara y luz.
-	#[usage(long)]
-	compare: bool,
+	#[usage(flatten)]
+	conversion: Conversion,
 	/// Exporta las zonas separadas sin crear el GLB combinado.
 	#[usage(long)]
 	zones_only: bool,
 	/// Revisa nombres, coordenadas y dimensiones sin escribir archivos de entrega.
 	#[usage(long)]
 	dry_run: bool,
+}
+
+#[derive(Debug, usage_rs::Args)]
+struct Conversion {
+	/// Hornea materiales no portátiles con Cycles en una copia. Resolución por malla de 128 a 2048.
+	#[usage(long, value_name = "PX")]
+	bake: Option<u16>,
+	/// Convierte curvas, superficies y texto estáticos a mallas en la copia temporal.
+	#[usage(long)]
+	convert_curves: bool,
+	/// Convierte instancias de Geometry Nodes en geometría real en la copia temporal.
+	#[usage(long)]
+	realize_instances: bool,
+	/// Compara el original y los GLB en tres vistas de Cycles con la misma cámara y luz.
+	#[usage(long)]
+	compare: bool,
 }
 
 impl Map {
@@ -69,6 +81,7 @@ impl Map {
 		}
 		self.limits.validate()?;
 		if self
+			.conversion
 			.bake
 			.is_some_and(|px| !(128..=2048).contains(&px) || !px.is_power_of_two())
 		{
@@ -77,7 +90,10 @@ impl Map {
 		let job = json!({
 			"action": "map", "collection": self.collection, "studsPerUnit": self.studs_per_unit,
 			"strict": self.limits.strict, "maxTriangles": self.limits.max_triangles,
-			"zonesOnly": self.zones_only, "dryRun": self.dry_run, "bake": self.bake, "compare": self.compare,
+			"zonesOnly": self.zones_only, "dryRun": self.dry_run,
+			"bake": self.conversion.bake, "compare": self.conversion.compare,
+			"convertCurves": self.conversion.convert_curves,
+			"realizeInstances": self.conversion.realize_instances,
 		});
 		let output = if self.dry_run { None } else { self.output.as_deref() };
 		self.settings.run(job, Some(&self.source), output)
@@ -131,9 +147,16 @@ pub(super) fn summary(report: &Value, out: &mut impl Write) -> Result<()> {
 	if let Some(needs) = report["appearance"]["requiresBake"].as_u64().filter(|&n| n > 0) {
 		writeln!(
 			out,
-			"Materiales · {needs} mallas requieren horneado · {} horneadas",
-			report["appearance"]["baked"]
+			"Horneado · {}/{}",
+			report["appearance"]["baked"],
+			crate::cli::count(needs, "malla", "mallas")
 		)?;
+	}
+	if let Some(n) = report["convertedCurves"].as_u64().filter(|n| *n > 0) {
+		writeln!(out, "Curvas, textos y superficies evaluados como mallas · {n}")?;
+	}
+	if let Some(n) = report["realizedInstances"].as_u64().filter(|n| *n > 0) {
+		writeln!(out, "Instancias de Geometry Nodes convertidas · {n}")?;
 	}
 	if report["dryRun"] == true {
 		writeln!(
@@ -141,6 +164,13 @@ pub(super) fn summary(report: &Value, out: &mut impl Write) -> Result<()> {
 			"Vista previa. No se exportaron archivos ni se comprobó la reimportación."
 		)?;
 	} else if report["ok"] == true {
+		if let Some(verified) = report["appearance"]["textureChannels"].as_u64() {
+			writeln!(
+				out,
+				"Comprobación de GLB · {} esquinas · {} canales de textura",
+				report["appearance"]["corners"], verified
+			)?;
+		}
 		writeln!(
 			out,
 			"Lee IMPORTAR.md. Abre Maqueta.rbxlx para ensayar el recorrido. Sin conexión a Studio."

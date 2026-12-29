@@ -1,7 +1,7 @@
 # Cuando cambia una forma
 
 1. Delimita el fallo con `lunarc context --from Entrega/map.json --focus Z003` y luego con el identificador de la pieza. Usa una cota conocida y una vista lateral. Comprueba las dos caras de las superficies finas.
-2. Revisa el nivel de subdivisión visible, el fotograma activo, modificadores, dependencias de padres y objetos excluidos. Para un resultado estático, realiza las instancias en la copia. Si conviertes texto o curvas en mallas, comprueba primero su resolución, bisel y tapas. Conserva la curva editable original.
+2. Con `MAP_VIEWPORT`, revisa los niveles de subdivisión y los modificadores. La conversión usa la vista activa. Comprueba el fotograma, los padres y los objetos excluidos. Prueba `--realize-instances --dry-run` para instancias de Geometry Nodes en mallas y `--convert-curves` para curvas, superficies o texto estáticos. Comprueba resolución, bisel y tapas. Conserva el original.
 3. Si aparece `MAP_SHAPE` o `MAP_TRIANGLES`, compara las diagonales de polígonos no planos y los huecos en el GLB. Triangula en una copia y revisa la silueta. Divide por partes naturales para no superar 20 000 triángulos por malla. Evita diezmar el escenario entero.
 4. Con `MAP_NORMALS` o `MAP_WINDING`, activa la orientación de caras en Blender. Comprueba escalas negativas, normales personalizadas y bordes duros. Corrige solo las caras afectadas. `DoubleSided` puede servir para hojas finas, pero ocultar una inversión deja mal la iluminación.
 5. Con `MAP_UV`, verifica las coordenadas por esquina y las costuras. El horneado genera una UV distinta intencionadamente. Compara esa UV con la del GLB y coteja el aspecto horneado con el original en `Comparar.html`.

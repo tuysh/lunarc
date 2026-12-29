@@ -11,6 +11,61 @@ import map_geometry
 import map_material
 import map_place
 
+CONVERTIBLE = {"CURVE", "FONT", "SURFACE"}
+
+
+def instances(items):
+    # Object.is_instancer is false for Geometry Nodes. to_mesh() only returns
+    # the real geometry component, even if the viewport shows a whole forest.
+    selected = set(items)
+    counts = {}
+    for entry in bpy.context.evaluated_depsgraph_get().object_instances:
+        if entry.is_instance and entry.parent and entry.parent.original in selected:
+            owner = entry.parent.original
+            counts[owner] = counts.get(owner, 0) + 1
+    return counts
+
+
+def realize(items, enabled):
+    counts = instances(items)
+    if not counts:
+        return 0
+    for obj, count in counts.items():
+        if obj.type != "MESH" or obj.is_instancer or not any(m.type == "NODES" for m in obj.modifiers):
+            raise ValueError(f"Convierte las instancias de {obj.name!r} a mallas en la copia estática.")
+        if not enabled:
+            raise ValueError(f"Hay {count} instancias en {obj.name!r}. Prueba --realize-instances en la copia "
+                             "o añade Realize Instances al final de Geometry Nodes. Revisa los triángulos.")
+        if obj.library:
+            raise ValueError(f"Haz una copia local editable de {obj.name!r} para convertir sus instancias.")
+    # Attach a final modifier only to the selected objects. Editing the source
+    # node group could change other objects that refer to the same group.
+    nodes = bpy.data.node_groups.new("Lunarc · Realize Instances", "GeometryNodeTree")
+    for direction in ("INPUT", "OUTPUT"):
+        nodes.interface.new_socket(name="Geometry", in_out=direction, socket_type="NodeSocketGeometry")
+    source = nodes.nodes.new("NodeGroupInput")
+    target = nodes.nodes.new("NodeGroupOutput")
+    convert = nodes.nodes.new("GeometryNodeRealizeInstances")
+    nodes.links.new(source.outputs[0], convert.inputs[0])
+    nodes.links.new(convert.outputs[0], target.inputs[0])
+    for obj in counts:
+        obj.modifiers.new("Lunarc · Realize Instances", "NODES").node_group = nodes
+    bpy.context.view_layer.update()
+    if instances(items):
+        raise ValueError("Aún quedan instancias. Conviértelas a mallas en la copia y revisa sus materiales.")
+    return sum(counts.values())
+
+
+def modifier_warnings(items, report):
+    for obj in items:
+        for modifier in obj.modifiers:
+            if modifier.show_viewport != modifier.show_render or (
+                modifier.show_viewport and modifier.type == "SUBSURF" and modifier.levels != modifier.render_levels
+            ):
+                report["issues"].append(audit.issue(
+                    "MAP_VIEWPORT", f"{modifier.name!r} difiere entre vista y render. El mapa y la comparación "
+                    "usan la vista. Iguala los ajustes en la copia si quieres la forma del render.", obj.name))
+
 
 def layers(layer):
     if not layer.exclude and layer.is_visible and not layer.collection.hide_render:
@@ -24,7 +79,7 @@ def visible_in(branches):
             if obj.visible_get() and not obj.hide_render}
 
 
-def groups(collection):
+def groups(collection, convert_curves):
     root = bpy.context.view_layer.layer_collection
     if collection:
         group = next((g for g in layers(root) if g.collection.name == collection), None)
@@ -41,7 +96,7 @@ def groups(collection):
         visible.update(entries)
         objects, helpers = [], []
         for obj in sorted(entries, key=lambda item: item.name):
-            if obj.type == "MESH":
+            if obj.type == "MESH" or (convert_curves and obj.type in CONVERTIBLE):
                 objects.append(obj)
             elif obj.type == "EMPTY" and obj.name.startswith(("COL_", "SPAWN_")):
                 helpers.append(obj)
@@ -53,6 +108,8 @@ def groups(collection):
             seen[obj] = name
         if objects or helpers:
             selected.append((name, objects, helpers))
+    if not convert_curves and any(obj.type in CONVERTIBLE for obj in visible):
+        raise ValueError("Hay curvas, superficies o texto. Revisa su resolución y usa --convert-curves en una copia estática.")
     if not any(objects for _, objects, _ in selected):
         raise ValueError("No hay mallas visibles en la selección del mapa.")
     return selected, visible
@@ -214,15 +271,27 @@ def generate(job, report, grouped, meters, export, load):
         report["reimport"] = batches[0][0]["reimport"]
         report["channels"] = batches[0][0]["channels"]
     if not audit.blocked(report, job.get("strict")):
+        # Count the zones once. The combined GLB was checked separately.
+        report["appearance"]["textureChannels"] = sum(
+            z["channels"]["textureChannels"] for z in report["zones"] if z["meshes"])
+        report["appearance"]["corners"] = sum(
+            z["reimport"]["geometry"]["corners"] for z in report["zones"] if z["meshes"])
         if job.get("compare"):
             report["visual"] = map_compare.compare(directory, frames, job.get("zonesOnly"))
         map_place.write(directory, report["zones"])
 
 
 def run(job, export, load):
-    grouped, visible = groups(job.get("collection"))
+    grouped, visible = groups(job.get("collection"), job.get("convertCurves"))
     items = [o for _, objects, _ in grouped for o in objects]
-    report = audit.inspect(items, visible, job.get("maxTriangles", 20000), exporting=True)
+    converted = {o for o in items if o.type in CONVERTIBLE}
+    if any(obj.is_instancer or obj.data.shape_keys or obj.data.animation_data for obj in converted):
+        raise ValueError("Convierte las instancias y separa curvas animadas o formas clave antes de preparar el mapa.")
+    realized = realize(items, job.get("realizeInstances"))
+    report = audit.inspect(items, visible - converted, job.get("maxTriangles", 20000), exporting=True)
+    report["realizedInstances"] = realized
+    report["convertedCurves"] = len(converted)
+    modifier_warnings(items, report)
     map_material.plan(items, report, job.get("bake"))
     units = bpy.context.scene.unit_settings
     meters = units.scale_length if units.system != "NONE" else 1

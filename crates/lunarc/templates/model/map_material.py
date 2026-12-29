@@ -110,6 +110,7 @@ def assess(material, channels, reasons, errors, warnings):
             reasons.add("componentes de las normales")
         if channel in {"normal", "roughness", "metalness"} and image.colorspace_settings.name not in {"Non-Color", "Raw"}:
             warnings.add(f"Revisa {NAMES[channel]}. Para datos utiliza Non-Color en lugar de sRGB.")
+            reasons.add(f"conversión de espacio de color en {NAMES[channel]}")
         if tex.extension != "REPEAT" or tex.interpolation != "Linear":
             warnings.add(f"Comprueba el muestreo de {NAMES[channel]} en Studio, incluido el borde de las UV.")
         if not image.has_data and not image.packed_file and not image.filepath:
@@ -130,6 +131,16 @@ def inspect(obj, graph):
             reasons.add("varios conjuntos UV")
         if channels and not mesh.uv_layers:
             reasons.add("texturas sin UV")
+            for material in materials:
+                if not material:
+                    continue
+                _, node = shader(material)
+                if not node:
+                    continue
+                for key, channel in CHANNELS.items():
+                    if direct(node.inputs.get(key), channel):
+                        errors.add("Una imagen necesita las UV originales para ubicar sus píxeles. Despliega la malla en la copia antes de hornear.")
+                        break
         if mesh.uv_layers:
             uv = mesh.uv_layers.active.data
             if any(not isfinite(x) for item in uv for x in item.uv):

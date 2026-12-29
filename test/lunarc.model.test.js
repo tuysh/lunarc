@@ -82,6 +82,8 @@ const available = spawnSync(blender, ["--version"], { encoding: "utf8", timeout:
 const skip = process.env.LUNARC_BLENDER_TESTS !== "1" && !/^Blender ([4-9]|[0-9]{2,})\./m.test(available.stdout ?? "")
 	? "Requires Blender 4 or newer" : false;
 const options = { timeout: 120000 };
+// A comparison renders six frames on the CPU, including on shared CI machines.
+const renderOptions = { timeout: 300000 };
 
 test("real Blender creates three editable models, verifies GLB and FBX and renders on the CPU", { skip }, (t) => {
 	const { file, cli, ok } = sandbox(t);
@@ -402,7 +404,7 @@ test("map catches procedural channels, extra UVs and several materials before wr
 	for (const [model, required] of [["checker", ["color"]], ["two", ["color", "roughness", "metalness", "normal"]]]) {
 		const original = fs.readFileSync(file(model + ".blend"));
 		const compare = model === "checker" ? ["--compare"] : [];
-		const data = JSON.parse(ok(args(model, "--bake", "256", "--strict", "-o", model, ...compare), options));
+		const data = JSON.parse(ok(args(model, "--bake", "256", "--strict", "-o", model, ...compare), compare.length ? renderOptions : options));
 		assert.equal(data.appearance.baked, 1);
 		assert.deepEqual(data.meshes[0].appearance.baked, required);
 		assert.deepEqual(fs.readFileSync(file(model + ".blend")), original);
@@ -444,7 +446,7 @@ test("map catches procedural channels, extra UVs and several materials before wr
 });
 
 test("map detects shape changes at constant counts and preserves smooth normals with mirrored or skewed scale", { skip }, (t) => {
-	const { dir, ok } = sandbox(t);
+	const { dir, ok, file, cli } = sandbox(t);
 	const fixture = (script, arg) => {
 		const run = spawnSync(blender, ["-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "4",
 			"--python", path.join(import.meta.dirname, script), "--", arg], { encoding: "utf8", ...options });
@@ -452,6 +454,36 @@ test("map detects shape changes at constant counts and preserves smooth normals 
 	};
 	fixture("lunarc.geometry.py", path.resolve(import.meta.dirname, "../crates/lunarc/templates/model"));
 	fixture("lunarc.fidelity.py", dir);
+	const optional = (name, ...extra) => ["model", "map", name + ".blend", "--json", "-o", name, ...extra];
+	assert.match(cli(["model", "map", "curve.blend", "--dry-run", "--json"], options).stdout, /convert-curves/);
+	assert.match(cli(optional("instances"), options).stdout, /realize-instances/);
+	assert.ok(!fs.existsSync(file("instances")));
+	const scene = fs.readFileSync(file("instances.blend"));
+	const forest = JSON.parse(ok(optional("instances", "--realize-instances", "--strict"), options));
+	assert.equal(forest.realizedInstances, 8);
+	assert.equal(forest.triangles, 108);
+	assert.equal(forest.reimport.geometry.corners, 324);
+	assert.deepEqual(fs.readFileSync(file("instances.blend")), scene);
+	assert.match(cli(optional("levels", "--strict"), options).stdout, /MAP_VIEWPORT/);
+	assert.ok(!fs.existsSync(file("levels")));
+	assert.match(cli(optional("nouv", "--bake", "256"), options).stdout, /MAP_SHADER/);
+	assert.ok(!fs.existsSync(file("nouv")));
+	const mask = JSON.parse(ok(optional("cutout", "--bake", "256", "--compare", "--zones-only"), renderOptions));
+	assert.equal(mask.appearance.corners, mask.triangles * 3);
+	assert.equal(mask.appearance.textureChannels, 2);
+	assert.equal(mask.visual.length, 3);
+	assert.ok(mask.visual.every((v) => v.color < 0.08 && v.opacity < 0.09), JSON.stringify(mask.visual));
+	ok(["model", "verify", "cutout"]);
+	const summary = ok(["context", "--from", "cutout/map.json"]);
+	assert.match(summary, /horneadas=1\/1/);
+	assert.match(summary, /canales de textura=2/);
+	assert.match(summary, /iso · diferencia color=\d+\.\d\d% opacidad=/);
+	for (const [asset, count] of [["curve", 1], ["text", 2]]) {
+		const result = JSON.parse(ok(optional(asset, "--convert-curves"), options));
+		assert.equal(result.convertedCurves, count);
+		assert.equal(result.meshCount, count);
+		assert.equal(result.reimport.geometry.corners, result.triangles * 3);
+	}
 	for (const model of ["warp", "mirrored"]) {
 		const data = JSON.parse(ok(["model", "map", model + ".blend", "--json", "-o", model], options));
 		const geometry = data.reimport.geometry;
