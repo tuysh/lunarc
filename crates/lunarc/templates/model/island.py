@@ -5,6 +5,7 @@ from math import atan, cos, pi, sin, tau
 import bpy
 from mathutils import Matrix, Vector
 
+from examples import LIGHTHOUSE_STAIRS
 from parts import Workshop
 
 
@@ -130,11 +131,18 @@ def create(palette, lighthouse, bridge, crate):
     terrain(west, palette, -7, True)
     terrain(east, palette, 7, False)
     sea(coast, palette)
-    move_to_zone(lighthouse(Workshop(palette)), east, (7.4, 0.06, 0.34), -pi / 2)
-    marker(east, "COL_Torre", (7.4, 0.06, 3.74), (2.5, 2.5, 6.8))
-    for i in range(4):
-        marker(east, f"COL_Peldaño_{i}", (4.94 + i * 0.32, 0.06, 0.34 + (i + 1) * 0.12),
-               (0.34, 1.3, (i + 1) * 0.24))
+    x, y, ground = 7.4, 0.06, 0.34
+    move_to_zone(lighthouse(Workshop(palette)), east, (x, y, ground), -pi / 2)
+    tower_width = 2.5
+    marker(east, "COL_Torre", (x, y, ground + 3.4), (tower_width, tower_width, 6.8))
+    for i, (offset, z, width, depth, height) in enumerate(LIGHTHOUSE_STAIRS):
+        # The quarter turn maps the prop's local Y to world X. Fill down
+        # to the ground and continue under the closed door up to the tower.
+        front = x + offset - depth / 2
+        back = x - tower_width / 2 if i == len(LIGHTHOUSE_STAIRS) - 1 else front + depth
+        rise = z + height / 2
+        marker(east, f"COL_Peldaño_{i}", ((front + back) / 2, y, ground + rise / 2),
+               (back - front, width, rise))
 
     move_to_zone(bridge(Workshop(palette)), crossing)
     for i in range(-4, 5):

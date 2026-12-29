@@ -32,6 +32,28 @@ for _, object in model:GetDescendants() do
 end
 assert(count == data.collisions + data.spawns)
 local visual = root.Maqueta
+-- Compare the physical stairs with the independently measured mesh bounds
+-- in the packaged place. A regular fourth step used to miss the landing.
+local function edge(part, axis, direction)
+	return part.CFrame.Position[axis] + direction * part.Size[axis] / 2
+end
+local stairs = visual["03 Faro"]["02 Escalinata"]
+local door = visual["03 Faro"]["07 Puerta"]
+local tower = root.Colisiones:FindFirstChild("COL_Torre", true)
+local previous
+for i = 0, 3 do
+	local step = root.Colisiones:FindFirstChild("COL_Peldaño_" .. i, true)
+	assert(math.abs(edge(step, "Y", -1) - edge(stairs, "Y", -1)) < 0.001, "uneven ground")
+	if previous then
+		assert(edge(step, "X", -1) <= edge(previous, "X", 1), "gap between stair colliders")
+		assert(edge(step, "Y", 1) > edge(previous, "Y", 1), "steps out of order")
+	else
+		assert(math.abs(edge(step, "X", -1) - edge(stairs, "X", -1)) < 0.001, "first step starts late")
+	end
+	previous = step
+end
+assert(math.abs(edge(previous, "Y", 1) - edge(door, "Y", -1)) < 0.001, "landing below the doorway")
+assert(math.abs(edge(previous, "X", 1) - edge(tower, "X", -1)) < 0.001, "gap under the doorway")
 local meshes = {}
 local channels = 0
 local properties = {

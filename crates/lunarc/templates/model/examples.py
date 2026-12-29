@@ -4,6 +4,15 @@ from math import cos, pi, sin, tau
 
 from parts import Workshop
 
+# Local Y, Z, width, depth and height. The landing has its own dimensions.
+# Share its true front edge and top with the island colliders.
+LIGHTHOUSE_STAIRS = (
+    (-2.46, 0.12, 1.42, 0.38, 0.24),
+    (-2.14, 0.24, 1.42, 0.38, 0.48),
+    (-1.82, 0.36, 1.42, 0.38, 0.72),
+    (-1.59, 0.875, 1.23, 0.41, 0.33),
+)
+
 
 def around(angle, radius, z):
     return (radius * sin(angle), -radius * cos(angle), z)
@@ -15,10 +24,8 @@ def lighthouse(shop):
     stone.tier(0.58, 0.28, 1.56, 1.50)
     base = shop.part("02 Escalinata", "stone", 0.022)
     base.tier(0.28, 0.08, 2.12).tier(0.58, 0.12, 2.05).tier(0.82, 0.13, 1.57)
-    for i in range(3):
-        height = 0.24 * (i + 1)
-        base.box((0, -2.46 + i * 0.32, height / 2), (1.42, 0.38, height))
-    base.box((0, -1.59, 0.875), (1.23, 0.41, 0.33))
+    for y, z, width, depth, height in LIGHTHOUSE_STAIRS:
+        base.box((0, y, z), (width, depth, height))
     chalk = shop.part("03 Torre", "chalk", 0.012, (0, 0, 0))
     stripe = shop.part("04 Franjas", "accent", 0.012)
     # The horizontal bands share an exact taper and finish below the balcony.
