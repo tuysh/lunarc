@@ -418,11 +418,18 @@ test("map catches procedural channels, extra UVs and several materials before wr
 		}
 	}
 	for (const model of ["pbr", "alpha"]) {
-		const data = JSON.parse(ok(args(model, "--dry-run", "--strict"), options));
+		const data = JSON.parse(ok(args(model, "-o", model, "--strict", "--bake", "128"), options));
 		assert.equal(data.appearance.requiresBake, 0);
+		assert.equal(data.appearance.baked, 0);
+		assert.equal(data.channels.textureChannels, model === "pbr" ? 4 : 2);
+		assert.equal(data.channels.embeddedImages, model === "pbr" ? 3 : 1);
 		assert.deepEqual(data.meshes[0].appearance.channels,
 			model === "pbr" ? ["color", "metalness", "normal", "roughness"] : ["alpha", "color"]);
 	}
+	const channels = spawnSync(blender, ["-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "4",
+		"--python", path.join(import.meta.dirname, "lunarc.channels.py"), "--",
+		path.resolve(import.meta.dirname, "../crates/lunarc/templates/model"), dir], { encoding: "utf8", ...options });
+	assert.equal(channels.status, 0, channels.stderr + channels.stdout);
 });
 
 test("map detects shape changes at constant counts and preserves smooth normals with mirrored or skewed scale", { skip }, (t) => {

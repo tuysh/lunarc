@@ -6,6 +6,7 @@ from pathlib import Path
 import bpy
 
 import audit
+import map_channels
 import map_geometry
 import map_material
 import map_place
@@ -195,6 +196,7 @@ def generate(job, report, grouped, meters, export, load):
                for a, b in zip(actual[side], target["studs"][side])):
             raise ValueError(f"Cambió la escala o la posición de {path.name} al evaluar los modificadores.")
         export(copies, path)
+        target["channels"] = map_channels.verify(path, copies, report)
         target["bytesGLB"] = path.stat().st_size
         if target["bytesGLB"] > 20_000_000:
             report["issues"].append(audit.issue("UPLOAD_SIZE", "Supera 20 MB para Open Cloud. "
@@ -206,6 +208,7 @@ def generate(job, report, grouped, meters, export, load):
         target["reimport"] = verify(path, expected, load, report, limit, geometry)
     if len(batches) == 1 and not job.get("zonesOnly"):
         report["reimport"] = batches[0][0]["reimport"]
+        report["channels"] = batches[0][0]["channels"]
     if not audit.blocked(report, job.get("strict")):
         map_place.write(directory, report["zones"])
 
