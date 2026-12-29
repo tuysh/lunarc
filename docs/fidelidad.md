@@ -35,6 +35,12 @@ lunarc model verify Prueba
 
 Roblox recomienda [un material y una UV por malla](https://create.roblox.com/docs/art/modeling/texture-specifications). Usa color en sRGB y mapas de datos con **Non-Color**. Conecta las normales OpenGL en espacio tangente mediante **Normal Map**. En [glTF](https://docs.blender.org/manual/en/5.2/addons/scene_gltf2.html), el verde contiene rugosidad y el azul metal. En Studio revisa [las propiedades de cada superficie](https://create.roblox.com/docs/art/modeling/surface-appearance) por separado.
 
+### Si el relieve se ve al revés
+
+En `Vista.html` alterna entre **Albedo** y la vista iluminada. Si el dibujo sigue alineado y solo cambian los relieves, revisa `NormalMap` y las costuras en vez de volver a pintar el color. Usa una luz lateral y comprueba un detalle cuyo relieve conozcas, como el marco de una puerta. Si la imagen original viene de DirectX, convierte el canal verde a la convención OpenGL una sola vez en una copia.
+
+Desde v0.19.0, `model map` incluye las [tangentes de glTF](https://github.com/KhronosGroup/glTF/blob/main/specification/2.0/Specification.adoc#meshes) en las piezas que llevan un mapa de normales. Las tangentes orientan el relieve sobre cada triángulo. Lunarc comprueba su número, longitud, perpendicularidad y signo antes de reimportar. Si `MAP_CHANNEL` indica tangentes no válidas, busca caras sin área o islas UV colapsadas y vuelve a desplegarlas. El visor utiliza las tangentes guardadas y estima la orientación con las UV para archivos anteriores. Studio puede recalcularlas durante la importación.
+
 ### Qué hace el horneado
 
 Lunarc evalúa los modificadores y genera una UV de destino con **Smart UV Project** en una copia temporal de la malla. Cycles en CPU captura los valores de color, rugosidad, metal, emisión y opacidad necesarios sin incorporar la luz de la escena. Las normales usan la pasada de normales tangentes. Una máscara independiente se combina con el color. La malla resultante tiene un material y una UV. El original se conserva.

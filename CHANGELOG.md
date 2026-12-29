@@ -14,6 +14,10 @@ Actualiza con `git pull --ff-only` y `./lunarc setup`. Genera una carpeta nueva 
 - **Encuadrar en Studio** muestra un comando opcional para reproducir cada vista con la cámara ortográfica de Studio en modo edición. Imprime una orden de restauración antes de cambiar la cámara. La alineación manual funciona sin la beta.
 - La skill `lunarc-blender-map` incluye el diagnóstico con capturas en su referencia de Studio. `skills install --update` reconoce la versión anterior y conserva las modificaciones locales.
 
+### Corregido
+
+- [Relieve de los materiales](docs/fidelidad.md#si-el-relieve-se-ve-al-revés). Los GLB de `model map` incluyen y comprueban las tangentes donde hay un mapa de normales. El visor conserva la orientación bajo escalas negativas y corrige la dirección del canal verde al estimarla en GLB anteriores.
+
 ## [v0.18.0] - 2026-12-29
 
 Actualiza con `git pull --ff-only` y `./lunarc setup`. Renueva la guía con `lunarc skills install --only lunarc-blender-map --update`. Si tu escena usa colores por objeto o escalas heredadas, genera una nueva entrega con `--compare`.
