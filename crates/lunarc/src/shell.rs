@@ -121,6 +121,8 @@ pub fn after_dir<T>(partial: &T, ctx: &CompleteCtx<'_>) -> Vec<Candidate<'static
 // layer. Execution stays there so existing Sloptor options continue to pass through.
 #[derive(Debug, usage_rs::Args)]
 pub struct Setup {
+	#[usage(flatten)]
+	tools: ToolSource,
 	/// Comprueba los requisitos sin instalar nada.
 	#[usage(long)]
 	check: bool,
@@ -133,6 +135,19 @@ pub struct Setup {
 	/// Ejecuta Cargo en el contenedor indicado.
 	#[usage(long)]
 	distrobox: Option<String>,
+}
+
+#[derive(Debug, usage_rs::Args)]
+struct ToolSource {
+	/// Valida las cinco descargas por SHA-256, sin ejecutarlas ni instalar nada.
+	#[usage(long)]
+	verify: bool,
+	/// Usa las herramientas locales y la caché de Cargo sin descargar archivos.
+	#[usage(long)]
+	offline: bool,
+	/// Reutiliza las cinco descargas de otra carpeta target/lunarc.
+	#[usage(long, value_hint = usage_rs::ValueHint::DirPath)]
+	tools_from: Option<PathBuf>,
 }
 
 #[derive(Debug, usage_rs::Args)]

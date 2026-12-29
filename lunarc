@@ -4,12 +4,13 @@ set -euo pipefail
 
 launcher=$(realpath -- "${BASH_SOURCE[0]}")
 root=$(dirname -- "$launcher")
-export PATH="$root/target/lunarc/bin:$PATH"
 
 usage() {
 	cat <<'EOF'
 Uso desde Linux
   lunarc setup [--check] [--luau-only] [--link] [--distrobox NOMBRE]
+    --offline [--tools-from CARPETA]       Reutiliza herramientas verificadas y la caché de Cargo
+    --verify                               Comprueba las cinco descargas locales sin ejecutarlas
   lunarc --version                       Muestra la versión de Lunarc
   lunarc help COMANDO [SUBCOMANDO]        Muestra opciones sin entrar en un proyecto
   lunarc completion SHELL [--install]     Autocompletado para Bash, Zsh, Fish y otras terminales
@@ -73,6 +74,13 @@ if [[ $# == 2 && ( "$2" == --help || "$2" == -h ) && -x "$root/target/fastrel/lu
 	esac
 fi
 
+if [[ "${1:-}" == setup ]]; then
+	shift
+	export LUNARC_SETUP_CWD="$PWD"
+	cd "$root"
+	exec bash scripts/lunarc/setup.sh "$@"
+fi
+export PATH="$root/target/lunarc/bin:$PATH"
 case "${1:-}" in
 	-h|--help|help|'') usage; exit 0 ;;
 	-V|--version|version)
@@ -80,7 +88,6 @@ case "${1:-}" in
 		sed -n 's/^version = "\(.*\)"$/lunarc \1/p' "$root/crates/lunarc/Cargo.toml"
 		exit 0
 		;;
-	setup) shift; cd "$root"; exec bash scripts/lunarc/setup.sh "$@" ;;
 	inspect)
 		shift
 		export LUNARC_INSPECT_TEMPLATE="$root/scripts/lunarc/inspect.html"

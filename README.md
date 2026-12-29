@@ -30,6 +30,8 @@ Para [abrir el lugar local](docs/studio.md#abrir-un-lugar-local) desde la termin
 
 **Instalación ligera.** Si solo necesitas Luau, usa `./lunarc setup --luau-only --link`. Después puedes crear un juego sin conexión con `lunarc new isla --language luau --yes`. Consulta el [flujo de Luau](docs/lunarc.md#programar-en-luau) para comprobar la sintaxis y sincronizar el código al guardar.
 
+**Sin conexión.** Con Rust y las dependencias de Cargo en caché, puedes [reutilizar las cinco descargas verificadas](docs/lunarc.md#verificar-las-descargas-o-instalar-sin-conexión) con `./lunarc setup --offline`. Compruébalas sin ejecutar las herramientas con `./lunarc setup --verify`.
+
 **Sincronización protegida.** En las plantillas de Luau, [`lunarc dev --safe-sync --build`](docs/lunarc.md#mantener-la-última-revisión-válida) mantiene en Rojo la última revisión válida si guardas un error de sintaxis o incumples una regla del lugar.
 
 **VS Code.** Con `lunarc editor vscode` puedes [preparar el editor](docs/lunarc.md#configurar-vs-code) para iniciar cada lugar, consultar dónde aparece el archivo activo y ejecutar las pruebas desde la paleta de comandos.

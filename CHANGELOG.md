@@ -4,6 +4,14 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- `lunarc setup --verify` comprueba las cinco descargas locales sin ejecutarlas. Con `--tools-from CARPETA` puedes reutilizar las de otro clon y con `--offline` usar la caché local de Cargo sin hacer descargas.
+
+### Corregido
+
+- El instalador verifica también la huella del ejecutable extraído. Detecta binarios modificados aunque anuncien la versión esperada y prepara las sustituciones antes de cambiar las herramientas.
+
 ## [v0.7.0] - 2026-12-29
 
 Para actualizar usa `git pull --ff-only` y repite `./lunarc setup`. La sincronización protegida es opcional. Para ver la nueva tarea de VS Code sin reemplazar tus archivos, ejecuta `lunarc editor vscode --print` en el juego.

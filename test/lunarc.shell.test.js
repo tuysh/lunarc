@@ -35,6 +35,9 @@ test("Tab completes commands, enum flags and project maps without launching code
 		{ env, cwd }).split("\n").filter((line) => line && !line.startsWith("\x01")).map((item) => item.split("\t")[0]);
 	assert.deepEqual(complete("ne"), ["new"]);
 	assert(complete("dev --sou").includes("--sourcemap"));
+	assert(complete("setup --off").includes("--offline"));
+	assert(complete("setup --ver").includes("--verify"));
+	assert(complete("inspect --ht").includes("--html"));
 	assert(complete("help ").includes("inspect"));
 	assert.deepEqual(complete("new --mcp "), ["none", "remote", "tuxblox", "vinegar"]);
 	assert.deepEqual(complete("new --template "), ["game", "multiplace", "tutorial"]);

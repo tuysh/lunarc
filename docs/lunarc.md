@@ -24,6 +24,25 @@ En una instalación ligera sin Sloptor, `new` propone Luau. Puedes seguir import
 
 El instalador también deja el plugin de Rojo en `target/lunarc/Rojo.rbxm`. Sigue la [guía del plugin para Studio](studio.md#preparar-el-plugin-de-rojo) para revisar su destino y realizar la copia.
 
+### Verificar las descargas o instalar sin conexión
+
+`./lunarc setup --verify` comprueba los archivos de Rojo, Lune, Luau Language Server, el plugin de Rojo y los tipos de Roblox. Coteja cada SHA-256 con el valor fijado en el repositorio. No ejecuta las descargas, no necesita Cargo y no escribe archivos. La comprobación abarca esas cinco descargas. Cargo compila Lunarc y Sloptor localmente.
+
+Si una descarga se corrompe, `./lunarc setup` vuelve a obtenerla y verifica el archivo comprimido y el ejecutable antes de instalarlo. Repite las opciones originales de tu instalación. Por ejemplo, para preparar solo Luau usa `./lunarc setup --luau-only`.
+
+Para trabajar sin red en un segundo clon, conserva las dependencias de Cargo en caché y reutiliza la carpeta `target/lunarc` de un clon de confianza con las mismas versiones y arquitectura. Las rutas relativas de `--tools-from` parten de tu terminal. Puedes copiar esa carpeta a una memoria USB.
+
+```bash
+herramientas="/ruta/al/primer clon/target/lunarc"
+./lunarc setup --verify --tools-from "$herramientas"
+./lunarc setup --offline --luau-only --tools-from "$herramientas" --link
+./lunarc setup --verify
+```
+
+Si ya tienes las cinco descargas en este clon, basta con `./lunarc setup --offline --luau-only`. Omite `--luau-only` para compilar también Sloptor. Con `--offline`, Lunarc evita las descargas y pasa `--offline` a Cargo. Si falta la cadena de Rust o alguna dependencia, completa una instalación con conexión en ese entorno antes de viajar. Para Distrobox, prepara también el contenedor y su caché con antelación.
+
+Con `--tools-from` sin `--offline`, las cinco descargas se leen de la carpeta indicada y Cargo puede acceder a la red. `--check` revisa los requisitos y, si eliges un origen local, las cinco descargas. Para confirmar que la caché de Cargo está completa, prueba la instalación con `--offline`. La instalación de paquetes npm de un juego TypeScript se gestiona por separado.
+
 ### Ayuda y autocompletado
 
 Con el lanzador `lunarc` en el `PATH` puedes consultar la ayuda sin abrir un proyecto.
