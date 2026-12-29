@@ -78,7 +78,7 @@ Cuando hay al menos un `COL_`, los bloques que representan las mallas en la maqu
 | --- | --- |
 | `IMPORTAR.md` | Instrucciones adaptadas a esa entrega, con las dimensiones esperadas. |
 | `Vista.html` | Visor con texturas y un panel para recuperar mapas PBR, disponible si la entrega cabe en los [límites del visor](modelado.md#visor-3d-portátil). El HTML contiene la geometría y las imágenes. |
-| `Comparar.html` | Con `--compare`, tres pares de renders del original y del GLB reimportado, con mediciones, zoom y vista de diferencias. Con `--compare-mesh` las vistas aíslan una sola pieza. |
+| `Comparar.html` | Con `--compare`, tres pares de renders del original y del GLB reimportado, con mediciones, zoom y vista de diferencias. **Ampliar el detalle** enfoca la región con mayor cambio. Con `--compare-mesh` las vistas aíslan una sola pieza. |
 | `Maqueta.rbxlx` | Lugar independiente con bloques aproximados para probar escala, aparición y colisiones sin recursos publicados. |
 | `Colisiones.rbxmx` | Modelo con los marcadores definidos en Blender. Solo aparece si hay marcadores. |
 | `Mapa.glb` | Todas las mallas en un único archivo, salvo si usaste `--zones-only`. |
@@ -100,6 +100,8 @@ Para un mapa grande, `--zones-only` evita el GLB conjunto. El tiempo de Blender 
 6. Prueba la primera aparición, el salto, las pendientes y las uniones. Recorre el mapa en ambos sentidos con dos clientes y vuelve a aparecer. Si usas [streaming](https://create.roblox.com/docs/workspace/streaming), revisa las entradas desde lejos. Comprueba texturas, iluminación y materiales en el dispositivo de destino.
 
 Una subida de Open Cloud crea un recurso permanente cuando se acepta. La colocación en Workspace es un paso aparte. Si quieres usar MCP, revisa primero [la ventana y los permisos de Studio](studio.md#revisar-y-subir-un-modelo-desde-linux). Para pasar archivos desde Linux a otra computadora, copia la carpeta de entrega explícitamente. La conexión SSH para MCP no comparte archivos.
+
+Para comprobar las vistas de la exportación sin volver a renderizar, prueba `lunarc model verify Prueba --max-color-error 2 --max-detail-error 5` sobre una carpeta `Prueba` generada con `--compare`. Los [límites de diferencia](fidelidad.md#comprobar-límites-de-diferencia) se expresan en porcentaje y se aplican en cada vista.
 
 ## Comprobar una copia guardada
 

@@ -4,6 +4,18 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- **Ampliar el detalle** localiza la zona de 48 × 48 píxeles que más cambió entre Blender y el GLB en cada vista. El terminal y `lunarc context` muestran las diferencias de color, opacidad y detalle.
+- `model verify` acepta [límites visuales en porcentaje](docs/fidelidad.md#comprobar-límites-de-diferencia) con `--max-color-error`, `--max-opacity-error` y `--max-detail-error`. Se pueden revisar entregas existentes sin volver a renderizar. La medida de detalle requiere una comparación de esta versión en adelante.
+- La skill opcional de mapas explica cómo revisar las tolerancias, el color por objeto y la escala heredada.
+
+### Corregido
+
+- Los renders de referencia y el horneado conservan el color y el índice del objeto y la inclinación de las piezas que heredan escalas distintas por eje. Se evita que dos copias blancas oculten la pérdida de un tinte o que una vista de referencia deformada indique un falso cambio de forma.
+- `MAP_SHADER` avisa cuando una entrada depende de la cámara, el rayo, **Object Info → Random** o atributos del objeto o la instancia. Se omite la sugerencia de hornear cuando antes hay que corregir el material.
+- El visor espera a terminar la carga de las texturas y descarta las pendientes al cambiar de zona. Se evita mostrar una pieza blanca durante la carga o guardar una captura incompleta.
+
 ## [v0.17.0] - 2026-12-29
 
 Actualiza con `git pull --ff-only` y `./lunarc setup`. Para renovar la skill de mapas usa `lunarc skills install --only lunarc-blender-map --update`. Genera una carpeta nueva para [revisar la asignación de texturas](docs/fidelidad.md#recuperar-las-imágenes-para-studio) de una copia de Studio.

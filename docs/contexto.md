@@ -32,8 +32,8 @@ lunarc context --from informe.json --max-bytes 900
 | `contract --json` | Reglas, incumplimientos y rutas de instancias afectadas. |
 | `inspect --json` | Scripts, errores de sintaxis y tamaños. |
 | `model check --json` o `model export --json` | Mallas, triángulos, incidencias y malla de mayor coste. |
-| `model map --json` o el archivo `map.json` | Estado, zonas, colisiones, apariciones, horneado, canales de textura, diferencias de color y opacidad si se pidieron e incidencias. |
-| `model verify --json` | Archivos verificados y, con una copia guardada, montaje, ausencias, diferencias y cambios comunes de escala o posición. Con `--check-textures` incluye los canales comprobados y las asignaciones que faltan. |
+| `model map --json` o el archivo `map.json` | Estado, zonas, colisiones, apariciones, horneado, canales de textura, diferencias de color, opacidad y detalle si se pidieron e incidencias. |
+| `model verify --json` | Archivos verificados, peores vistas si activas [límites visuales](fidelidad.md#comprobar-límites-de-diferencia) y, con una copia guardada, montaje, ausencias, diferencias y cambios comunes de escala o posición. Con `--check-textures` incluye los canales comprobados y las asignaciones que faltan. |
 | `mcp upload --json` | Si se intentó un envío, sus permisos cuando se conocen y si queda pendiente. Nunca inicia ni repite una subida. |
 
 ### Consultar una parte del mapa
@@ -45,6 +45,8 @@ lunarc context --from Entrega/map.json --focus Z003
 lunarc context --from Entrega/map.json --focus Z003_0001
 lunarc context --from Entrega/map.json --focus COL_Caja_0
 lunarc model verify Entrega --input Copia.rbxlx --check-textures --json | lunarc context --from -
+# Si generaste la entrega con --compare
+lunarc model verify Entrega --max-detail-error 5 --json | lunarc context --from -
 ```
 
 `--focus` selecciona un elemento único del inventario. Al elegir una malla se incluyen sus canales de textura cuando están disponibles. Un identificador puede cambiar si se reorganizan las colecciones. Para ver los resultados de [la comparación visual](fidelidad.md) usa el resumen del mapa sin `--focus`. Si el mapa se preparó con `--compare-mesh` verás la pieza elegida junto a los resultados de las tres vistas. El nombre de cada vista corresponde a `iso`, `reverse` o `top`.

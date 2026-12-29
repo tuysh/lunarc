@@ -18,7 +18,7 @@ lunarc model verify Prueba
 
 1. Revisa el inventario de `--dry-run`. Si hay errores de material o geometría, resuélvelos antes de preparar todo el mapa. La revisión previa no renderiza, hornea ni guarda la entrega.
 2. `--bake 1024` autoriza el horneado de las mallas identificadas. Lunarc conserva las imágenes directas de las mallas que ya encajan en glTF. Puedes omitir el horneado cuando la revisión no lo pida.
-3. Abre `Prueba/Comparar.html` sin conexión. Mueve el separador sobre las uniones, amplía los bordes y cambia entre las dos vistas oblicuas y la superior. La vista de diferencias resalta los cambios. Comprueba que las caras ocultas en esas vistas estén bien en Blender y Studio.
+3. Abre `Prueba/Comparar.html` sin conexión. Mueve el separador sobre las uniones, amplía los bordes y cambia entre las dos vistas oblicuas y la superior. La vista de diferencias resalta los cambios. Pulsa **Ampliar el detalle** para centrar el cuadrado con la mayor diferencia. Comprueba que las caras ocultas en esas vistas estén bien en Blender y Studio.
 4. Repite el proceso con el mapa y la escala elegidos. Para mapas grandes usa `--zones-only` y, si hace falta, `--timeout 900`. Añade `--strict` si quieres que también los avisos detengan la entrega.
 5. Sigue [la guía de importación](mapas.md#importar-en-studio) con la subida a Roblox desactivada. Guarda una copia del lugar y [comprueba el montaje desde Linux](mapas.md#comprobar-una-copia-guardada). Conserva las capturas de Studio y contrasta el mismo detalle en la copia guardada.
 
@@ -40,6 +40,8 @@ Roblox recomienda [un material y una UV por malla](https://create.roblox.com/doc
 Lunarc evalúa los modificadores y genera una UV de destino con **Smart UV Project** en una copia temporal de la malla. Cycles en CPU captura los valores de color, rugosidad, metal, emisión y opacidad necesarios sin incorporar la luz de la escena. Las normales usan la pasada de normales tangentes. Una máscara independiente se combina con el color. La malla resultante tiene un material y una UV. El original se conserva.
 
 Las resoluciones admitidas son 128, 256, 512, 1024 y 2048 píxeles por lado y malla. Si ves costuras o falta detalle, aumenta la resolución de prueba o divide la pieza donde tenga sentido. Hace falta una capa UV libre para el atlas. Una UV nueva no recupera una asignación de imagen que ya faltaba en el original. Comprueba los motivos dependientes de cámara, tiempo, coordenadas o atributos de instancia.
+
+El color y el índice del objeto se mantienen durante el horneado y en el render de referencia. Si varias piezas usan un único material con **Object Info → Color**, revisa al menos dos piezas de colores distintos. **Random** puede cambiar al duplicar el objeto. Fija el valor por pieza antes de exportar. Los efectos que dependen de la cámara o del rayo y las propiedades personalizadas del objeto o la instancia requieren preparar un valor o una textura fija en la copia. Lunarc los señala con `MAP_SHADER`.
 
 Lunarc lee las imágenes PNG o JPEG integradas en el GLB generado y compara resolución y huellas de píxeles por canal a 8 bits, además de factores de material. En una malla horneada esa comprobación compara el atlas con lo guardado en el GLB. El aspecto del atlas frente al original se revisa con las vistas.
 
@@ -67,6 +69,7 @@ Si no hay `Vista.html` por el tamaño del mapa, puedes generar un visor por zona
 - **Instancias.** Una malla con Geometry Nodes puede mostrar cientos de árboles y devolver solo el terreno al pedir su geometría. Prueba `--realize-instances --dry-run`. Lunarc añade un modificador final temporal a las mallas afectadas. Revisa `realizedInstances`, el consumo de memoria y el número de triángulos antes de exportar. Para otros tipos de instancia prepara una copia con geometría real en Blender.
 - **Curvas y letras.** Prueba `--convert-curves` en curvas, superficies y texto estáticos. Revisa la resolución, la fuente, las tapas, el bisel y la silueta. Mantén aparte las animaciones, los rigs y las formas clave.
 - **Subdivisión.** Con `MAP_VIEWPORT` iguala los niveles y la visibilidad de los modificadores en la copia. La exportación y el comparador usan la geometría evaluada de la vista activa. El render de producción de tu archivo puede usar otra configuración.
+- **Inclinación heredada.** Al girar una pieza dentro de un grupo con escalas distintas por eje puede aparecer una cizalla. Al separarla del padre, una combinación de rotación y escala puede perder esa inclinación. Conserva la jerarquía. Desde v0.18.0, tanto las referencias de Cycles como el horneado conservan la matriz mundial completa.
 - **Caras y normales.** Con `MAP_WINDING` o `MAP_NORMALS` revisa la orientación, las normales personalizadas y las escalas negativas. Con `MAP_SHAPE` o `MAP_TRIANGLES` revisa la triangulación de los polígonos no planos. Usa `MAP_UV` para localizar una pérdida de coordenadas de textura.
 - **Solo cambia en Studio.** Prueba las distancias de cámara, las opciones de detalle y la iluminación. Revisa el tamaño con el avatar y examina las colisiones aparte. Una caja de `Maqueta.rbxlx` solo aproxima la forma. La geometría detallada está en los GLB.
 
@@ -77,6 +80,23 @@ Después de reimportar cada GLB, Lunarc empareja los triángulos orientados aunq
 Con `--compare` se renderizan seis imágenes en Cycles a 640 × 640 píxeles, con 12 muestras por píxel y tres cámaras ortográficas. Cada par usa el mismo encuadre y luz de prueba. Se compara la selección evaluada con el GLB reimportado, o con el conjunto de zonas si solo se exportaron por separado. No se incluyen los efectos del compositor ni el mundo de la escena original.
 
 En `map.json`, `visual` contiene la diferencia media absoluta por vista. Para el color se multiplica RGB por la opacidad antes de comparar. La opacidad se mide también por separado. Solo cuentan píxeles visibles en al menos una de las dos imágenes. Los valores van de 0 a 1. El visor los expresa en porcentaje. Una vista vacía no tiene una medida válida. Puede haber diferencias por muestreo incluso si los materiales coinciden.
+
+### Localizar un cambio pequeño
+
+Con **Ampliar el detalle** ves el cuadrado de 48 × 48 píxeles de mayor diferencia. Lunarc examina todas las posiciones posibles. Para cada píxel toma el mayor de dos valores, la diferencia media de los tres canales de color premultiplicado y la diferencia de opacidad. Calcula el promedio del cuadrado completo, incluido el fondo, para que un único píxel del borde no domine el resultado. Las coordenadas `detail.x` y `detail.y` parten de la esquina superior izquierda de la imagen de 640 × 640.
+
+### Comprobar límites de diferencia
+
+Puedes establecer porcentajes máximos sobre una entrega existente, sin instalar Blender ni repetir el render. Este ejemplo usa 2 % para color, 0,5 % para opacidad y 5 % para detalle. Los tres son opcionales. Ajusta las tolerancias según la resolución, el material y una prueba que hayas revisado. Una textura lisa y una verja muy fina pueden necesitar límites distintos.
+
+```bash
+lunarc model verify Prueba --max-color-error 2 --max-opacity-error 0.5 --max-detail-error 5
+lunarc model verify Prueba --max-detail-error 5 --json | lunarc context --from -
+```
+
+Se informa de la peor vista de cada medición solicitada. Si una vista supera el límite o no contiene píxeles visibles, la comprobación devuelve código 1 y conserva la entrega. La igualdad se acepta. En `map.json`, `visual` almacena fracciones. En el informe de verificación, `visualCheck.results` expresa los resultados en porcentajes. El detalle requiere una comparación generada con Lunarc v0.18.0 o posterior.
+
+Los límites solo cubren las tres vistas de Blender generadas con `--compare` o `--compare-mesh`. Si añades `--input` para examinar una copia de Studio, los resultados de ese montaje se muestran por separado. Puedes [fijar la huella del manifiesto](mapas.md#comprobar-una-copia-guardada) al automatizar la comprobación de una entrega conocida.
 
 ### Ampliar una pieza
 
