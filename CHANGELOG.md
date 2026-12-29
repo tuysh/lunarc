@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.33.0] - 2026-12-29
+
+Actualiza el [paquete para Linux](docs/portatil.md) o ejecuta `git pull --ff-only` y `./lunarc setup`. Crea `lunarc scene kit -o Taller` y abre `Taller/EMPIEZA.md`. El complemento es opcional y experimental. Revisa su código antes de instalarlo y prueba en una copia.
+
 ### Añadido
 
 - [Complemento local de Studio](docs/escenas.md#revisar-una-propuesta-dentro-de-studio) generado con `lunarc scene plugin`. Permite preparar una colocación con la selección del Explorador y revisar el origen, destino y obstáculos en una vista 3D independiente.
@@ -432,7 +436,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.32.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.33.0...dev
+[v0.33.0]: https://github.com/tuysh/lunarc/compare/v0.32.0...v0.33.0
 [v0.32.0]: https://github.com/tuysh/lunarc/compare/v0.31.0...v0.32.0
 [v0.31.0]: https://github.com/tuysh/lunarc/compare/v0.30.0...v0.31.0
 [v0.30.0]: https://github.com/tuysh/lunarc/compare/v0.29.0...v0.30.0
