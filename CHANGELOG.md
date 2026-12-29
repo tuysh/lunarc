@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.30.0] - 2026-12-29
+
+Actualiza el [paquete de Luau](docs/portatil.md) o ejecuta `git pull --ff-only` y `./lunarc setup` en el repositorio. Prueba la [plaza de ejemplo](docs/escenas.md) sin abrir Studio. Para leer la nueva guía usa `lunarc skills show lunarc-scene`.
+
 ### Añadido
 
 - [`lunarc scene`](docs/escenas.md) explora Workspace y propone dónde mover, duplicar, orientar o encajar modelos. El plano SVG muestra la posición anterior, el frente y los obstáculos. `scene demo` crea una plaza para probarlo sin Studio.
@@ -400,7 +404,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.29.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.30.0...dev
+[v0.30.0]: https://github.com/tuysh/lunarc/compare/v0.29.0...v0.30.0
 [v0.29.0]: https://github.com/tuysh/lunarc/compare/v0.28.0...v0.29.0
 [v0.28.0]: https://github.com/tuysh/lunarc/compare/v0.27.0...v0.28.0
 [v0.27.0]: https://github.com/tuysh/lunarc/compare/v0.26.0...v0.27.0
