@@ -7,6 +7,8 @@ Aísla la colección más pequeña que reproduce el problema. Comprueba el mismo
 3. **Relieve invertido o metal incorrecto.** Usa sRGB para color y Non-Color para datos. Conecta normales OpenGL de espacio tangente mediante `Normal Map`. En el glTF, la rugosidad ocupa el verde y el metal el azul. Si reasignas esos mapas en Studio necesitas imágenes de grises separadas. No uses la imagen combinada completa en ambas propiedades.
 4. **Recortes opacos.** Conecta el alfa y revisa `SurfaceAppearance.AlphaMode`. Para ver a través de una hoja o rejilla usa `Transparency`. `Overlay` revela el color de la pieza. `Opaque` ignora el alfa. Contrasta los bordes sobre fondo claro y oscuro. Prueba con calidad gráfica alta y baja.
 
+**Color o emisión más oscuros.** Si Blender ya se ve bien, conserva el espacio de color de origen. Comprueba `model map --dry-run`. Con **Conversión a sRGB** se recodifica la copia de color o emisión lineal y se mantienen las UV, el alfa y los datos. Evita aplicar otra corrección gamma. Revisa los bordes con `--compare-mesh` y el color sin luces en **Albedo**.
+
 Con `MAP_SHADER` comprueba también el nombre de la UV que piden los nodos y cuál está activa para render. Revisa los grupos y las salidas de Cycles y Eevee. En una copia unifica la salida para todos los motores. Para UDIM, vídeo o secuencias prepara imágenes fijas por canal. Una UV de destino nueva no puede reconstruir la ubicación original de un dibujo.
 
 El horneado conserva el color y el índice de cada objeto. Si usas **Object Info → Random**, fija el valor por pieza antes de duplicarla. Para entradas que dependen de la cámara, el rayo o atributos del objeto prepara una imagen fija o un canal compatible.

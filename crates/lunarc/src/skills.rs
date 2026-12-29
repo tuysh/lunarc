@@ -426,7 +426,8 @@ fn inspect(root: &Path, relative: &Path, name: &str, text: &str) -> Result<State
 					"lunarc-blender-map",
 					"materiales.md",
 					"c9979cd2bf708df5aa47b4d4521c971e28ceb2cd387cdae1a0427c166b63089f"
-					| "d5ed6efdbc00ccead8775813c64f5f7545a00e3ba519361cd5db3f243a1bd06d",
+					| "d5ed6efdbc00ccead8775813c64f5f7545a00e3ba519361cd5db3f243a1bd06d"
+					| "0657b10c9d9712af6232f16e633f71657a1f447659f4bd8fcf7b4f97a8039ea8",
 				)
 				| (
 					"lunarc-blender-map",

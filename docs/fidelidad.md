@@ -35,6 +35,15 @@ lunarc model verify Prueba
 
 Roblox recomienda [un material y una UV por malla](https://create.roblox.com/docs/art/modeling/texture-specifications). Usa color en sRGB y mapas de datos con **Non-Color**. Conecta las normales OpenGL en espacio tangente mediante **Normal Map**. En [glTF](https://docs.blender.org/manual/en/5.2/addons/scene_gltf2.html), el verde contiene rugosidad y el azul metal. En Studio revisa [las propiedades de cada superficie](https://create.roblox.com/docs/art/modeling/surface-appearance) por separado.
 
+### Si el color se oscurece
+
+Las imágenes de color base y emisión de [glTF](https://github.com/KhronosGroup/glTF/blob/main/specification/2.0/Specification.adoc#materials) se interpretan en sRGB. Si una imagen de Blender usa valores lineales, copiar los mismos bytes puede oscurecer el resultado. Conservar el número de píxeles y la UV por sí solo no detecta ese cambio.
+
+- Si el original ya tiene el aspecto deseado, conserva su espacio de color. Ejecuta `lunarc model map Mundo.blend --dry-run`. La línea **Conversión a sRGB sin cambiar las UV** cuenta las piezas que se pueden adaptar sin crear un atlas.
+- Para una imagen lineal de 8 bits conectada directamente al color o a la emisión, Lunarc convierte el RGB en una copia temporal. Mantiene la resolución, las UV y el alfa. Si el mismo nodo alimenta la rugosidad o el metal, esos canales siguen leyendo los datos originales. En el informe, `appearance.srgbMeshes` cuenta las mallas y `meshes[].appearance.toSRGB` indica los canales.
+- Esta ruta admite `Non-Color`, `Raw` y `Linear Rec.709` con espacio de trabajo lineal Rec.709 y alfa recto o desactivado. Si la malla requiere horneado por otro motivo, Cycles evalúa el material completo. Sigue el diagnóstico para otros espacios de color e imágenes en coma flotante. Revisa a mano los valores HDR fuera de 0–1.
+- Contrasta el albedo y la emisión por separado. Al convertir valores de 8 bits puede haber redondeo y cambios de filtrado en los bordes. Usa `--compare-mesh` con el nombre de la pieza. Evita volver a aplicar una corrección de gamma en Studio.
+
 ### Si el relieve se ve al revés
 
 En `Vista.html` alterna entre **Albedo** y la vista iluminada. Si el dibujo sigue alineado y solo cambian los relieves, revisa `NormalMap` y las costuras en vez de volver a pintar el color. Usa una luz lateral y comprueba un detalle cuyo relieve conozcas, como el marco de una puerta. Si la imagen original viene de DirectX, convierte el canal verde a la convención OpenGL una sola vez en una copia.
