@@ -20,8 +20,18 @@ El [informe visual sin conexión](lunarc.md#informe-visual-sin-conexión) permit
 
 Desde `v0.8.0`, con el [ensayo local](lunarc.md#ensayar-sin-una-cuenta) puedes reproducir un error al guardar y un corte del túnel en dos mapas temporales. El informe indica la etapa que falló. Para preparar un segundo equipo, también puedes [reutilizar las descargas verificadas](lunarc.md#verificar-las-descargas-o-instalar-sin-conexión).
 
-La [segunda misión del tutorial](lunarc.md#reproducir-una-ronda-con-retrasos) combina dos propuestas, la reproducción de una ronda a partir de datos y el ensayo de redes inestables. Puedes repetir la misma entrega con un reloj virtual y cambiar los retrasos, duplicados y desconexiones del archivo de prueba.
+Desde `v0.9.0`, la [segunda misión del tutorial](lunarc.md#reproducir-una-ronda-con-retrasos) combina la reproducción de una ronda a partir de datos con el ensayo de redes inestables. Puedes repetir la misma entrega con un reloj virtual y cambiar los retrasos, duplicados y desconexiones del archivo de prueba. [Las pruebas al guardar](lunarc.md#probar-al-guardar) permiten ver el resultado de cada cambio.
 
-## Entender un juego sin abrir Studio
+## Próximos experimentos
+
+### Entender un juego sin abrir Studio
 
 - **Atribución de tamaño.** Detectar dependencias duplicadas entre mapas y atribuir un aumento de bytes al módulo correcto. Medir el rendimiento y la memoria en Play por separado.
+- **Una partida de diez segundos.** Reducir una ronda larga eliminando eventos que no influyen en el fallo. El caso mínimo debe conservar la misma causa, la misma semilla y las conexiones necesarias para reproducirlo.
+- **Historial de un lugar.** Comparar varias versiones guardadas y señalar en qué revisión se movió un script a un contenedor compartido. Probar con dos scripts idénticos para evitar atribuirles un movimiento incierto.
+
+### Trabajar entre Linux y Studio
+
+- **Revisión de vuelta.** Después de `syncback`, generar un parche en una copia temporal para revisar un cambio de Studio archivo por archivo. Una fuente editada a la vez en Linux debe aparecer como conflicto y conservarse intacta.
+- **Ensayo de latencia en Play.** Comparar los tiempos del reloj virtual con una grabación de prueba hecha de forma explícita en Studio. Usar jugadores ficticios y limitar los datos a identificadores de sesión temporales y acciones del ejercicio.
+- **Más de una ventana.** Comprobar que un cliente de MCP puede identificar el lugar correcto entre dos ventanas de Studio antes de pedir ningún cambio. El caso ambiguo debe pedir una elección al desarrollador.

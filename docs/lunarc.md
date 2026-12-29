@@ -587,6 +587,10 @@ lunarc inspect dist/main.rbxlx --shared --summary --html > resumen.html
 
 El HTML detallado contiene nombres de instancias y huellas del código. Para compartir solo cantidades por clase y servicio, usa `--summary --html`. El informe utiliza JavaScript integrado y limita su ejecución al programa del visor. El código de los scripts del juego queda fuera del archivo. Si la revisión devuelve código 1, el informe sigue disponible.
 
+En este ejemplo de la misión de saltos, `gap` pasó de 4 a 6 studs. El lugar sigue teniendo 3622 bytes de código. La comparación por huellas localiza el cambio en el módulo compartido `config`.
+
+![El inspector muestra tres scripts y un cambio en ReplicatedStorage, dentro de Shared](assets/inspector.png)
+
 ### Revisar cambios guardados en Studio
 
 Guarda una copia con otro nombre en Studio antes de volver a ejecutar `build`. Si guardas encima de la salida de Rojo, la siguiente compilación puede sustituir tus cambios.

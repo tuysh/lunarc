@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.9.0] - 2026-12-29
+
+Para actualizar, ejecuta `git pull --ff-only` y repite `./lunarc setup` con tus opciones. Puedes usar `lunarc test --watch` en proyectos existentes. Para añadir las nuevas tareas a tu editor, revisa `lunarc editor vscode --print`. Si tienes un servicio de pruebas compartido entre archivos, inícialo en otra terminal.
+
 ### Añadido
 
 - La plantilla `tutorial` incluye una ronda reproducible en Luau y TypeScript. El reloj virtual de las pruebas simula retrasos, desconexiones y mensajes repetidos. Con `lunarc test --filter replay --seed 921` puedes investigar una medalla duplicada sin abrir Studio.
@@ -128,7 +132,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.8.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.9.0...dev
+[v0.9.0]: https://github.com/tuysh/lunarc/compare/v0.8.0...v0.9.0
 [v0.8.0]: https://github.com/tuysh/lunarc/compare/v0.7.0...v0.8.0
 [v0.7.0]: https://github.com/tuysh/lunarc/compare/v0.6.0...v0.7.0
 [v0.6.0]: https://github.com/tuysh/lunarc/compare/v0.5.0...v0.6.0
