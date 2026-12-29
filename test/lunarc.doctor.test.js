@@ -43,6 +43,19 @@ test("doctor reports a bad manifest, missing binaries and ambiguous Rojo trees a
 	assert(!fs.existsSync(file(".lunarc-compiler.project.json")));
 });
 
+test("doctor --live keeps warnings for leftover compiler inputs and never follows their symlinks", (t) => {
+	const { file, ok, cli, write, read } = sandbox(t);
+	ok(["new", "demo", "--language", "typescript", "--yes"]);
+	write("demo/.lunarc.tsconfig.json", "keep");
+	fs.symlinkSync("missing", file("demo/.lunarc-compiler.project.json"));
+	const result = cli(["doctor", "demo", "--live", "--json", "--strict"]);
+	assert.equal(result.status, 1);
+	const sessions = JSON.parse(result.stdout).checks.filter((row) => row.id === "session");
+	assert.deepEqual(sessions.map((row) => row.status), ["warning", "warning"]);
+	assert.equal(read("demo/.lunarc.tsconfig.json"), "keep");
+	assert.equal(fs.readlinkSync(file("demo/.lunarc-compiler.project.json")), "missing");
+});
+
 test("a port conflict is reported before starting the compiler or writing temporary inputs", async (t) => {
 	const server = net.createServer();
 	t.after(() => server.close());

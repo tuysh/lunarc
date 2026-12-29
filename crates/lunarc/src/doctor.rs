@@ -146,7 +146,7 @@ impl Report {
 					Language::Typescript => "typescript",
 				});
 				self.add("project", Status::Ok, config.summary());
-				self.sources(&config);
+				self.sources(&config, live);
 				self.places(&config, live);
 			}
 			Err(_) if !Path::new(manifest::FILE).exists() => {
@@ -186,7 +186,7 @@ impl Report {
 		language
 	}
 
-	fn sources(&mut self, config: &Config) {
+	fn sources(&mut self, config: &Config, live: bool) {
 		// Let TypeScript resolve custom rootDirs, extends and JSONC.
 		let project = &config.project;
 		if project.language == Language::Typescript
@@ -218,13 +218,21 @@ impl Report {
 			return;
 		}
 		for file in [".lunarc.tsconfig.json", ".lunarc-compiler.project.json"] {
-			if Path::new(file).exists() {
+			let path = Path::new(file);
+			let Ok(meta) = path.symlink_metadata() else { continue };
+			if live && meta.is_file() && inputs::compiler_locked(path) {
 				self.add(
 					"session",
-					Status::Warning,
-					format!("Existe {file}. Comprueba si hay otra sesión de compilación antes de iniciar dev."),
+					Status::Ok,
+					format!("Sesión activa de compilación · {file} en uso."),
 				);
+				continue;
 			}
+			self.add(
+				"session",
+				Status::Warning,
+				format!("Existe {file}. Comprueba si hay otra sesión de compilación antes de iniciar dev."),
+			);
 		}
 	}
 

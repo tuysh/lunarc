@@ -16,6 +16,29 @@ use crate::{Result, rojo};
 #[derive(Default)]
 pub struct Inputs {
 	files: Vec<TempPath>,
+	#[cfg(unix)]
+	compiler_locks: Vec<fs::File>,
+}
+
+// A live compiler owns the temporary inputs until Inputs removes them.
+// This advisory lock is only a hint for doctor. persist_noclobber below
+// remains the authority even on filesystems without support for flock.
+#[cfg(unix)]
+pub fn compiler_locked(path: &Path) -> bool {
+	use rustix::fs::{Mode, OFlags, open};
+
+	let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC | OFlags::NOCTTY;
+	let Ok(fd) = open(path, flags, Mode::empty()) else {
+		return false;
+	};
+	let file = fs::File::from(fd);
+	file.metadata().is_ok_and(|meta| meta.is_file())
+		&& matches!(file.try_lock_shared(), Err(fs::TryLockError::WouldBlock))
+}
+
+#[cfg(not(unix))]
+pub fn compiler_locked(_: &Path) -> bool {
+	false
 }
 
 #[derive(Clone, Copy)]
@@ -30,13 +53,21 @@ impl Inputs {
 	fn compiler_file(&mut self, name: &Path, content: &Value) -> Result<PathBuf> {
 		let mut file = NamedTempFile::new_in(".")?;
 		file.write_all(&serde_json::to_vec_pretty(content)?)?;
-		file.persist_noclobber(name).map_err(|e| {
+		#[cfg(unix)]
+		let locked = file.as_file().try_lock().is_ok();
+		let input = file.persist_noclobber(name).map_err(|e| {
 			format!(
 				"No se pudo crear {}. Comprueba si hay otra compilación activa. {e}",
 				name.display()
 			)
 		})?;
 		self.files.push(TempPath::try_from_path(name)?);
+		#[cfg(unix)]
+		if locked {
+			self.compiler_locks.push(input);
+		}
+		#[cfg(not(unix))]
+		drop(input);
 		Ok(name.into())
 	}
 

@@ -31,6 +31,9 @@ test("real dev session serves distinct maps, recompiles edits, recovers from typ
 			assert.equal(response.status, 200);
 			assert(Buffer.from(await response.arrayBuffer()).includes(`islas-${name}`));
 		}
+		const health = JSON.parse(ok(["doctor", "--live", "--strict", "--json"], { cwd }));
+		assert.equal(health.checks.find((row) => row.id === "session")?.status, "ok");
+		assert.equal(health.warnings, 0);
 		assert(JSON.parse(ok(["check", "--json"], { cwd })).ok);
 		const output = () => read("islas/out/shared/config.luau");
 		write("islas/src/shared/config.ts", 'export const projectName = "cambio";\n');

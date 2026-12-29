@@ -440,6 +440,8 @@ lunarc check --watch --json     # Diagnósticos de TypeScript al guardar
 
 Un puerto ocupado produce un aviso en `doctor`, algo esperable si ya tienes `dev` abierto. Antes de arrancar otra sesión, elige un puerto libre con `lunarc dev main 45001` o detén la sesión anterior. Si faltan tipos, instala las dependencias en la raíz del juego. `doctor` no ejecuta scripts ni instala paquetes.
 
+Con `dev` en marcha puedes ejecutar `lunarc doctor --live --strict` en otra terminal. En Linux, `--live` comprueba si la sesión mantiene bloqueados los archivos temporales de compilación de TypeScript en la raíz del juego. Si no detecta un bloqueo, conserva el aviso. Antes de retirar un archivo, revisa si hay otra sesión abierta o si el sistema de archivos admite bloqueos. El diagnóstico deja los archivos intactos.
+
 Para adjuntar un diagnóstico a una incidencia usa `lunarc doctor --share > informe.json`. El archivo incluye la versión de Lunarc, sistema operativo, arquitectura, lenguaje y estado de las comprobaciones. Sustituye los alias de mapas por números y omite los mensajes, las rutas, los destinos y los puertos. Puedes combinarlo con `--live` o `--strict`. Revisa el archivo antes de compartirlo. La salida completa de `--json` puede contener datos locales.
 
 ## Importar un juego
