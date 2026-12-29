@@ -73,6 +73,7 @@ function session(cwd, args, env = {}) {
 			assert.equal(child.exitCode, null, log);
 			return check(log);
 		}, () => log),
+		exitCode: () => child.exitCode,
 		async stop() {
 			if (child.exitCode === null) child.kill("SIGINT");
 			assert.equal((await exited)[0], 130, log);
@@ -310,6 +311,7 @@ test("safe sync keeps editor paths stable on metadata errors, atomic saves, rapi
 	const tmp = file("tutorial/work tmp");
 	fs.mkdirSync(tmp);
 	const task = JSON.parse(read("tutorial/.vscode/tasks.json")).tasks.find(t => t.args.includes("--safe-sync"));
+	write("tutorial/tests/opt-in.test.luau", 'require("@lune/fs").writeFile(' + JSON.stringify(file("executed")) + ', "ran")');
 	const dev = session(cwd, task.args, { TMPDIR: tmp });
 	const map = () => read("tutorial/.lunarc/sourcemap.json");
 	try {
@@ -338,6 +340,7 @@ test("safe sync keeps editor paths stable on metadata errors, atomic saves, rapi
 		await dev.wait(async () => (await state()).includes("REPLACED_ROOT"));
 		write(src + "/shared/new.luau", 'return "STILL_WATCHING"\n');
 		await dev.wait(async () => (await state()).includes("STILL_WATCHING"));
+		assert(!fs.existsSync(file("executed")), "The default VS Code task ran project code");
 		assert.doesNotMatch(map(), /lunarc-sync-|work tmp|map-0.project.json/);
 	} finally {
 		await dev.stop();
@@ -374,6 +377,190 @@ exec rojo "$@"
 		await dev.wait(async () => (await state()).includes("FIXED_CODE"));
 		assert.match(dev.log(), /revisión 2 validada/);
 		assert(!fs.existsSync(file("demo/dist")));
+	} finally {
+		await dev.stop();
+	}
+});
+
+test("safe sync runs trusted tests only on request and keeps the original place on initial failure", async (t) => {
+	const { file, ok, cli, write, read } = sandbox(t);
+	const port = await availablePair();
+	ok(["new", "game", "--yes", "--language", "luau", "--port", String(port)]);
+	const args = ["dev", "game", "--with-tests", "--build"];
+	const marker = file("executed");
+	write("game/tests/a.test.luau", 'require("@lune/fs").writeFile(' + JSON.stringify(marker) + ', "ran")\nerror("expected failure")');
+	write("game/dist/main.rbxlx", "original");
+	const missing = cli(args, { timeout: 2000 });
+	assert.equal(missing.status, 2, missing.stderr);
+	assert.match(missing.stderr, /--safe-sync/);
+	assert(!fs.existsSync(marker));
+	args.push("--safe-sync", "--sourcemap");
+	const failed = cli(args);
+	assert.equal(failed.status, 1, failed.stderr);
+	assert.match(failed.stderr, /Prueba fallida · tests\/a.test.luau/);
+	assert.match(failed.stderr, /expected failure/);
+	assert.equal(read("executed"), "ran");
+	fs.unlinkSync(marker);
+	assert.equal(read("game/dist/main.rbxlx"), "original");
+	assert(!fs.existsSync(file("game/.lunarc/sourcemap.json")));
+	fs.symlinkSync(file("game/src"), file("game/tests/link"));
+	assert.match(cli(args).stderr, /no admite enlaces/);
+	fs.unlinkSync(file("game/tests/link"));
+	fs.renameSync(file("game/tests"), file("original tests"));
+	fs.symlinkSync(file("original tests"), file("game/tests"));
+	assert.match(cli(args).stderr, /tests.*sin enlaces/);
+	fs.unlinkSync(file("game/tests"));
+	assert.match(cli(args).stderr, /requiere una carpeta tests/);
+	fs.mkdirSync(file("game/tests"));
+	assert.match(cli(args).stderr, /No se encontraron pruebas/);
+	assert(!fs.existsSync(marker));
+	write("game/tests/ok.test.luau", "assert(true)");
+	write("game/lunarc.toml", read("game/lunarc.toml").replace("dist/main.rbxlx", "tests/main.rbxlx"));
+	assert.match(cli(args).stderr, /fuera de tests/);
+	assert(!fs.existsSync(file("game/tests/main.rbxlx")));
+	(await reserve(port)).close();
+});
+
+test("only passing tutorial edits reach Rojo and fixing tests alone can unlock the held revision", {
+	...live, timeout: 65000,
+}, async (t) => {
+	const { file, ok, read, write } = sandbox(t);
+	const port = await availablePair();
+	ok(["new", "game", "--yes", "--language", "luau", "--template", "tutorial", "--port", String(port)]);
+	const tmp = file("tmp");
+	fs.mkdirSync(tmp);
+	const config = "game/src/shared/config.luau";
+	const original = read(config);
+	const dev = session(file("game"), ["dev", "--safe-sync", "--with-tests", "--sourcemap", "--build"], { TMPDIR: tmp });
+	try {
+		await dev.wait(log => log.includes("Conecta el plugin"));
+		const tree = await rojoReader(port);
+		const initial = read("game/dist/main.rbxlx");
+		const map = read("game/.lunarc/sourcemap.json");
+		assert.match(await tree(), /gap = 4/);
+		write(config, original.replace("gap = 4", "gap = 12"));
+		await dev.wait(log => log.includes("Rojo conserva la revisión 1"));
+		assert.match(dev.log(), /Prueba fallida · tests\/route.test.luau/);
+		assert.match(dev.log(), /1 a 8 studs/);
+		assert.match(await tree(), /gap = 4/);
+		assert.equal(read("game/.lunarc/sourcemap.json"), map);
+		const fixed = original.replace("gap = 4", "gap = 6");
+		write(config, fixed);
+		await dev.wait(async () => (await tree()).includes("gap = 6"));
+		const test = "game/tests/zz.test.luau";
+		write(test, 'error("prueba pendiente")');
+		write("game/src/shared/pending.luau", 'return "LOCKED_MARKER"');
+		await dev.wait(log => log.includes("Rojo conserva la revisión 2"));
+		assert.match(dev.log(), /prueba pendiente/);
+		assert.doesNotMatch(await tree(), /LOCKED_MARKER/);
+		assert.doesNotMatch(read("game/.lunarc/sourcemap.json"), /pending.luau/);
+		// A test may write relative files in its copy. Those writes must not be published.
+		write(test, `local fs = require("@lune/fs")
+fs.writeFile("src/shared/config.luau", 'return "UNVALIDATED"')
+fs.writeFile("unexpected-file", "example")
+`);
+		await dev.wait(async () => (await tree()).includes("LOCKED_MARKER"));
+		assert.match(await tree(), /gap = 6/);
+		assert.doesNotMatch(await tree(), /UNVALIDATED/);
+		assert.equal(read(config), fixed);
+		assert(!fs.existsSync(file("game/unexpected-file")));
+		assert.match(read("game/.lunarc/sourcemap.json"), /pending.luau/);
+		fs.renameSync(file("game/tests"), file("moved tests"));
+		write(config, original);
+		await dev.wait(log => log.includes("Rojo conserva la revisión 3"));
+		assert.match(await tree(), /gap = 6/);
+		fs.renameSync(file("moved tests"), file("game/tests"));
+		await dev.wait(async () => (await tree()).includes("gap = 4"));
+		write(test, 'error("new root")');
+		await dev.wait(log => log.includes("new root"));
+		assert.equal(read("game/dist/main.rbxlx"), initial);
+	} finally {
+		await dev.stop();
+	}
+	assert.deepEqual(fs.readdirSync(tmp), []);
+	(await reserve(port)).close();
+});
+
+function slowTest(marker) {
+	return 'require("@lune/process").exec("/bin/sh", { "-c", ' +
+		'"echo $$ > \\"$1\\"; exec /bin/sleep 25", "sh", ' + JSON.stringify(marker) + ' })';
+}
+
+function assertHelperStopped(pid) {
+	assert.match(pid, /^[1-9]\d*$/);
+	assert.throws(() => process.kill(Number(pid), 0), { code: "ESRCH" });
+}
+
+test("a slow revision yields to a newer save, then disconnecting SSH ends its successor", {
+	...live, timeout: 45000,
+}, async (t) => {
+	const { file, ok, read, write } = sandbox(t);
+	const port = await availablePair();
+	ok(["new", "lab", "--yes", "--language", "luau", "--port", String(port)]);
+	const tmp = file("tmp");
+	fs.mkdirSync(tmp);
+	write("bin/ssh", `#!/usr/bin/env node
+const fs = require("node:fs");
+setInterval(() => { if (fs.existsSync("disconnect")) process.exit(41); }, 50);
+`, 0o755);
+	const dev = session(file("lab"), ["dev", "--safe-sync", "--with-tests", "--tunnel", "--host", "estudio"], {
+		PATH: file("bin") + ":" + process.env.PATH, TMPDIR: tmp,
+	});
+	const test = "lab/tests/slow.test.luau";
+	try {
+		await dev.wait(log => log.includes("Conecta el plugin"));
+		const tree = await rojoReader(port);
+		write(test, slowTest(file("first.pid")));
+		write("lab/src/shared/draft.luau", 'return "OBSOLETE"');
+		await dev.wait(() => fs.existsSync(file("first.pid")));
+		assert.doesNotMatch(await tree(), /OBSOLETE/);
+		write("lab/src/shared/draft.luau", 'return "LATEST_CHANGE"');
+		write(test, "assert(true)");
+		await dev.wait(async () => (await tree()).includes("LATEST_CHANGE"));
+		assert.match(dev.log(), /revisión 2 validada/);
+		assert.doesNotMatch(dev.log(), /revisión 3 validada|Prueba fallida/);
+		assertHelperStopped(read("first.pid").trim());
+		write(test, slowTest(file("second.pid")));
+		await dev.wait(() => fs.existsSync(file("second.pid")));
+		write("lab/disconnect", "");
+		await eventually(() => dev.exitCode() !== null, dev.log);
+		assert.equal(dev.exitCode(), 41, dev.log());
+		assert.match(dev.log(), /Terminó el túnel SSH/);
+		assertHelperStopped(read("second.pid").trim());
+	} finally {
+		if (dev.exitCode() === null) await dev.stop();
+	}
+	assert.deepEqual(fs.readdirSync(tmp), []);
+	(await reserve(port)).close();
+});
+
+test("the test gate respects nested Luau source paths and protects both maps with one test run", {
+	...live, timeout: 45000,
+}, async (t) => {
+	const { file, ok, read, write } = sandbox(t);
+	const port = await availablePair();
+	ok(["new", "lab", "--yes", "--language", "luau", "--template", "multiplace", "--port", String(port)]);
+	fs.mkdirSync(file("lab/code"));
+	fs.renameSync(file("lab/src"), file("lab/code/mis módulos"));
+	write("lab/lunarc.toml", read("lab/lunarc.toml").replace('source = "src"', 'source = "code/mis módulos"'));
+	fs.renameSync(file("lab/tests"), file("backup"));
+	write("lab/tests/data/state", "valid");
+	write("lab/tests/check.test.luau", `local fs = require("@lune/fs")
+assert(fs.readFile("tests/data/state") == "valid", "datos incorrectos")
+assert(require("../code/mis módulos/shared/config").projectName == "lab")
+`);
+	const dev = session(file("lab"), ["dev", "--safe-sync", "--with-tests"]);
+	try {
+		await dev.wait(log => log.includes("Conecta el plugin"));
+		const trees = await Promise.all([port, port + 1].map(rojoReader));
+		assert.equal(dev.log().match(/Pruebas de la revisión/g).length, 1);
+		write("lab/tests/data/state", "invalid");
+		write("lab/code/mis módulos/shared/new.luau", 'return "TWO_PLACES"');
+		await dev.wait(log => log.includes("Rojo conserva la revisión 1"));
+		assert.match(dev.log(), /datos incorrectos/);
+		for (const state of trees) assert.doesNotMatch(await state(), /TWO_PLACES/);
+		write("lab/tests/data/state", "valid");
+		for (const state of trees) await dev.wait(async () => (await state()).includes("TWO_PLACES"));
 	} finally {
 		await dev.stop();
 	}

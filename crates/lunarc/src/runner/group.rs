@@ -2,7 +2,7 @@
 
 use std::os::unix::process::CommandExt as _;
 use std::process::Command;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use rustix::io::Errno;
@@ -31,13 +31,13 @@ impl Drop for Reaper {
 	}
 }
 
-fn poll(pid: Pid, limit: Option<Duration>) -> Result<Option<u8>> {
+fn poll(pid: Pid, limit: Option<Duration>, cancelled: &AtomicBool) -> Result<Option<u8>> {
 	let start = Instant::now();
 	// Keep the leader waitable until after group cleanup. Its PID cannot be
 	// reused by a different group between the status check and the signal.
 	let flags = WaitIdOptions::EXITED | WaitIdOptions::NOWAIT | WaitIdOptions::NOHANG;
 	loop {
-		if INTERRUPTED.load(Ordering::Relaxed) {
+		if INTERRUPTED.load(Ordering::Relaxed) || cancelled.load(Ordering::Relaxed) {
 			return Ok(Some(130));
 		}
 		match waitid(WaitId::Pid(pid), flags) {
@@ -65,8 +65,8 @@ fn reap(group: Pid) -> Result<()> {
 	Err("No se pudo confirmar el cierre de los procesos auxiliares de la prueba.".into())
 }
 
-pub(super) fn run(mut command: Command, limit: Option<Duration>) -> Result<u8> {
-	if INTERRUPTED.load(Ordering::Relaxed) {
+pub(super) fn run(mut command: Command, limit: Option<Duration>, cancelled: &AtomicBool) -> Result<u8> {
+	if INTERRUPTED.load(Ordering::Relaxed) || cancelled.load(Ordering::Relaxed) {
 		return Ok(130);
 	}
 	let _reaper = Reaper::install()?;
@@ -75,7 +75,7 @@ pub(super) fn run(mut command: Command, limit: Option<Duration>) -> Result<u8> {
 		.spawn()
 		.map_err(|e| format!("No se pudo iniciar Lune. Ejecuta lunarc setup. {e}"))?;
 	let group = Pid::from_child(&child);
-	let reason = poll(group, limit);
+	let reason = poll(group, limit, cancelled);
 	if kill_process_group(group, Signal::KILL).is_err() {
 		let _ = child.kill();
 	}

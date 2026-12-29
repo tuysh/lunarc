@@ -9,7 +9,7 @@ use std::fs::File;
 use std::io::{self, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -103,7 +103,10 @@ fn read_output(mut file: File) -> io::Result<String> {
 }
 
 pub fn files(filter: Option<&str>) -> Result<Vec<PathBuf>> {
-	let root = Path::new("tests");
+	files_in(Path::new("tests"), filter)
+}
+
+pub fn files_in(root: &Path, filter: Option<&str>) -> Result<Vec<PathBuf>> {
 	if !root.is_dir() {
 		return Err("No hay carpeta tests. Crea tests/ejemplo.test.luau para empezar.".into());
 	}
@@ -119,17 +122,38 @@ pub fn files(filter: Option<&str>) -> Result<Vec<PathBuf>> {
 }
 
 pub fn test_file(path: &Path, seed: Option<u32>, limit: Option<Duration>, capture: bool) -> Result<Outcome> {
+	test_file_in(Path::new("."), path, seed, limit, capture, &INTERRUPTED)
+}
+
+pub fn test_file_in(
+	root: &Path,
+	path: &Path,
+	seed: Option<u32>,
+	limit: Option<Duration>,
+	capture: bool,
+	cancelled: &AtomicBool,
+) -> Result<Outcome> {
 	let mut command = Command::new("lune");
-	command.arg("run").arg(path);
+	command.current_dir(root).arg("run").arg(path);
+	if root.is_absolute() {
+		command.env("PWD", root);
+	}
 	if let Some(value) = seed {
 		command.env("LUNARC_SEED", value.to_string());
 	}
 	#[cfg(target_os = "linux")]
 	{
-		collect(command, capture, |cmd| group::run(cmd, limit))
+		collect(command, capture, |cmd| group::run(cmd, limit, cancelled))
 	}
 	#[cfg(not(target_os = "linux"))]
 	{
+		if cancelled.load(Ordering::Relaxed) {
+			return Ok(Outcome {
+				code: 130,
+				duration_ms: 0,
+				output: String::new(),
+			});
+		}
 		execute(command, limit, capture)
 	}
 }

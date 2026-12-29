@@ -1,6 +1,8 @@
 //! Serve immutable Luau revisions. Rojo observes a stable project file which
 //! is replaced atomically only after all maps of the new revision pass.
 
+mod trial;
+
 use std::env;
 use std::fs;
 use std::io::{self, Write as _};
@@ -18,10 +20,22 @@ use crate::inputs::{RojoTask, project_at, rojo_command};
 use crate::manifest::{self, Config, Language, Layout, Place};
 use crate::{INTERRUPTED, Result, contract, luau, runner};
 
+#[derive(Debug, Default, usage_rs::Args)]
+pub struct Options {
+	/// En Luau con rutas en el TOML, entrega a Rojo solo revisiones que pasan sintaxis, empaquetado y contratos.
+	#[usage(long)]
+	pub safe_sync: bool,
+	/// Con --safe-sync, ejecuta tests/ antes de sincronizar. Usa solo proyectos de confianza.
+	#[usage(long, requires = "--safe-sync")]
+	pub with_tests: bool,
+}
+
 pub struct Guard<'a> {
 	config: &'a Config,
 	places: &'a [&'a Place],
 	source: PathBuf,
+	tests: Option<PathBuf>,
+	trial: Option<trial::Pending>,
 	sourcemap: bool,
 	rewatch: Arc<AtomicBool>,
 	watcher: RecommendedWatcher,
@@ -34,9 +48,9 @@ pub struct Guard<'a> {
 	root: TempDir,
 }
 
-fn copy_tree(source: &Path, target: &Path) -> Result<()> {
+fn copy_tree(source: &Path, target: &Path, mounted: bool) -> Result<()> {
 	if !source.is_dir() || source.canonicalize()? != source {
-		return Err(format!("Comprueba la carpeta de fuentes sin enlaces: {}", source.display()).into());
+		return Err(format!("Comprueba la carpeta sin enlaces: {}", source.display()).into());
 	}
 	let mut pending = vec![(source.to_owned(), target.to_owned())];
 	while let Some((dir, dest)) = pending.pop() {
@@ -60,7 +74,7 @@ fn copy_tree(source: &Path, target: &Path) -> Result<()> {
 			} else if kind.is_file() {
 				// Nested project files can mount absolute paths outside this revision.
 				let lower = name.to_string_lossy().to_ascii_lowercase();
-				if lower.ends_with(".project.json") || lower.ends_with(".project.jsonc") {
+				if mounted && (lower.ends_with(".project.json") || lower.ends_with(".project.jsonc")) {
 					return Err(format!("--safe-sync no admite proyectos de Rojo anidados: {}", path.display()).into());
 				}
 				fs::copy(&path, dest.join(name))?;
@@ -78,21 +92,24 @@ fn copy_tree(source: &Path, target: &Path) -> Result<()> {
 
 fn watch(
 	source: &Path,
+	tests: Option<&Path>,
 	rewatch: Arc<AtomicBool>,
 ) -> Result<(RecommendedWatcher, Receiver<notify::Result<notify::Event>>)> {
 	// One pending notification is sufficient. Every retry copies the entire source.
 	let (tx, edits) = mpsc::sync_channel(1);
-	let base = source.to_path_buf();
+	let bases: Vec<_> = std::iter::once(source).chain(tests).map(Path::to_owned).collect();
 	let mut watcher = RecommendedWatcher::new(
 		move |event: notify::Result<notify::Event>| {
 			if let Ok(e) = &event
 				&& (e.kind.is_access()
-					|| (!e.need_rescan() && !e.paths.is_empty() && !e.paths.iter().any(|p| p.starts_with(&base))))
+					|| (!e.need_rescan()
+						&& !e.paths.is_empty()
+						&& !e.paths.iter().any(|p| bases.iter().any(|base| p.starts_with(base)))))
 			{
 				return;
 			}
 			if let Ok(e) = &event
-				&& (e.need_rescan() || e.paths.contains(&base))
+				&& (e.need_rescan() || e.paths.iter().any(|p| bases.contains(p)))
 			{
 				// A root rename must survive coalescing with another edit.
 				rewatch.store(true, Ordering::Relaxed);
@@ -106,6 +123,15 @@ fn watch(
 		RecursiveMode::NonRecursive,
 	)?;
 	watcher.watch(source, RecursiveMode::Recursive)?;
+	if let Some(tests) = tests {
+		if tests.parent() != source.parent() {
+			watcher.watch(
+				tests.parent().ok_or("Falta la carpeta del juego.")?,
+				RecursiveMode::NonRecursive,
+			)?;
+		}
+		watcher.watch(tests, RecursiveMode::Recursive)?;
+	}
 	Ok((watcher, edits))
 }
 
@@ -128,7 +154,7 @@ fn place_file(dir: &Path, index: usize, place: &Place) -> Result<PathBuf> {
 }
 
 impl<'a> Guard<'a> {
-	pub fn new(config: &'a Config, places: &'a [&'a Place], sourcemap: bool) -> Result<Self> {
+	pub fn new(config: &'a Config, places: &'a [&'a Place], sourcemap: bool, with_tests: bool) -> Result<Self> {
 		if config.project.language != Language::Luau || places.iter().any(|p| !matches!(p.layout, Layout::Paths(_))) {
 			return Err("Usa --safe-sync con Luau y rutas [rojo.MAPA.paths] en lunarc.toml.".into());
 		}
@@ -148,10 +174,21 @@ impl<'a> Guard<'a> {
 		if root.path().canonicalize()?.starts_with(&source) {
 			return Err("Usa TMPDIR fuera de las fuentes para --safe-sync.".into());
 		}
+		let tests = with_tests.then(|| cwd.join("tests"));
+		if let Some(dir) = &tests {
+			if !dir.is_dir() || dir.is_symlink() || source.starts_with(dir) {
+				return Err("--with-tests requiere una carpeta tests/ sin enlaces y separada de las fuentes.".into());
+			}
+			if root.path().canonicalize()?.starts_with(dir) {
+				return Err("Usa TMPDIR fuera de tests/ para --with-tests.".into());
+			}
+		}
 		let rewatch = Arc::new(AtomicBool::new(false));
-		let (watcher, edits) = watch(&source, Arc::clone(&rewatch))?;
+		let (watcher, edits) = watch(&source, tests.as_deref(), Arc::clone(&rewatch))?;
 		Ok(Self {
 			sourcemap,
+			tests,
+			trial: None,
 			rewatch,
 			config,
 			places,
@@ -172,6 +209,13 @@ impl<'a> Guard<'a> {
 		if code != 0 {
 			return Ok(code);
 		}
+		if let Some(dir) = &self.tests {
+			let batch = trial::Batch::prepare(candidate.path(), self.config.project.source(), dir)?;
+			let status = batch.run(&INTERRUPTED)?;
+			if status != 0 {
+				return Ok(status);
+			}
+		}
 		if build {
 			let destinations: Vec<_> = self
 				.places
@@ -180,6 +224,11 @@ impl<'a> Guard<'a> {
 				.collect::<Result<_>>()?;
 			if destinations.iter().any(|dest| dest.starts_with(&self.source)) {
 				return Err("Con --safe-sync, guarda los lugares fuera de las fuentes.".into());
+			}
+			if let Some(tests) = &self.tests
+				&& destinations.iter().any(|dest| dest.starts_with(tests))
+			{
+				return Err("Con --with-tests, guarda los lugares fuera de tests/.".into());
 			}
 			for (index, (place, dest)) in self.places.iter().zip(destinations).enumerate() {
 				let dir = dest.parent().ok_or("Falta la carpeta del lugar.")?;
@@ -198,7 +247,7 @@ impl<'a> Guard<'a> {
 
 	fn validate(&self, dir: &Path) -> Result<u8> {
 		let source = dir.join("src");
-		copy_tree(&self.source, &source)?;
+		copy_tree(&self.source, &source, true)?;
 		let code = luau::snapshot(&source, self.config.project.source())?;
 		if code != 0 {
 			return Ok(code);
@@ -262,8 +311,12 @@ impl<'a> Guard<'a> {
 		match self.edits.try_recv() {
 			Ok(event) => {
 				event?;
-				if self.rewatch.swap(false, Ordering::Relaxed) && self.source.is_dir() && !self.source.is_symlink() {
-					self.watcher.watch(&self.source, RecursiveMode::Recursive)?;
+				if self.rewatch.swap(false, Ordering::Relaxed) {
+					for dir in std::iter::once(&self.source).chain(&self.tests) {
+						if dir.is_dir() && !dir.is_symlink() {
+							self.watcher.watch(dir, RecursiveMode::Recursive)?;
+						}
+					}
 				}
 				self.changed = Some(Instant::now());
 				Ok(true)
@@ -274,12 +327,40 @@ impl<'a> Guard<'a> {
 	}
 
 	pub fn update(&mut self) -> Result<()> {
-		if self.pending()? || self.changed.is_none_or(|at| at.elapsed() < Duration::from_millis(140)) {
+		if self.pending()? {
+			self.trial = None;
+			return Ok(());
+		}
+		if let Some(trial) = self.trial.take() {
+			if !trial.finished() {
+				self.trial = Some(trial);
+				return Ok(());
+			}
+			let (candidate, result) = trial.finish();
+			return self.decide(candidate, result);
+		}
+		if self.changed.is_none_or(|at| at.elapsed() < Duration::from_millis(140)) {
 			return Ok(());
 		}
 		self.changed = None;
 		let candidate = tempfile::tempdir_in(self.root.path())?;
 		let result = self.validate(candidate.path());
+		if let Some(dir) = &self.tests
+			&& matches!(result, Ok(0))
+		{
+			let batch = match trial::Batch::prepare(candidate.path(), self.config.project.source(), dir) {
+				Ok(batch) => batch,
+				Err(err) => return self.decide(candidate, Err(err)),
+			};
+			if !self.pending()? && !INTERRUPTED.load(Ordering::Relaxed) {
+				self.trial = Some(batch.start(candidate)?);
+			}
+			return Ok(());
+		}
+		self.decide(candidate, result)
+	}
+
+	fn decide(&mut self, candidate: TempDir, result: Result<u8>) -> Result<()> {
 		// A later edit supersedes this candidate, including edits made during validation.
 		if self.pending()? || INTERRUPTED.load(Ordering::Relaxed) {
 			return Ok(());

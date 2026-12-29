@@ -20,9 +20,8 @@ pub struct Dev {
 	/// Empaqueta los lugares seleccionados una vez antes de abrir Rojo.
 	#[usage(long)]
 	build: bool,
-	/// En Luau con rutas en el TOML, entrega a Rojo solo revisiones que pasan sintaxis, empaquetado y contratos.
-	#[usage(long)]
-	safe_sync: bool,
+	#[usage(flatten)]
+	protection: crate::safe_sync::Options,
 	/// Empaqueta un mapa y abre Studio local cuando Rojo esté listo.
 	#[usage(long)]
 	open: bool,
@@ -69,16 +68,16 @@ impl Dev {
 		} else {
 			Mode::Watch
 		};
-		self.session.launch(mode, self.safe_sync)
+		self.session.launch(mode, &self.protection)
 	}
 }
 
 impl Session {
 	pub fn serve(self) -> Result<u8> {
-		self.launch(Mode::Serve, false)
+		self.launch(Mode::Serve, &crate::safe_sync::Options::default())
 	}
 
-	fn launch(self, mode: Mode, safe_sync: bool) -> Result<u8> {
+	fn launch(self, mode: Mode, protection: &crate::safe_sync::Options) -> Result<u8> {
 		if !self.tunnel && self.target.is_explicit() {
 			return Err("Usa --tunnel junto con --host para iniciar SSH.".into());
 		}
@@ -129,8 +128,9 @@ impl Session {
 		let mut inputs = Inputs::default();
 		let mut commands = Vec::new();
 		let build = matches!(mode, Mode::Build | Mode::Open(_));
-		let mut guard = safe_sync
-			.then(|| crate::safe_sync::Guard::new(&config, &places, self.sourcemap))
+		let mut guard = protection
+			.safe_sync
+			.then(|| crate::safe_sync::Guard::new(&config, &places, self.sourcemap, protection.with_tests))
 			.transpose()?;
 		if let Some(guard) = &mut guard {
 			let status = guard.start(&ports, build, &mut commands)?;
@@ -161,7 +161,7 @@ impl Session {
 		}
 
 		let mut children = Processes::default();
-		let watch = if self.sourcemap && !safe_sync {
+		let watch = if self.sourcemap && !protection.safe_sync {
 			Some(sourcemap::Watch::start(&config, places[0], &mut inputs, &mut children)?)
 		} else {
 			None
