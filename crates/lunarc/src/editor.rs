@@ -11,6 +11,9 @@ use tempfile::NamedTempFile;
 use crate::Result;
 use crate::manifest::{Config, Language, Layout, ProjectDir};
 
+mod lsp;
+pub use lsp::Lsp;
+
 #[derive(Clone, Copy, Debug, usage_rs::ValueEnum)]
 pub enum Kind {
 	Vscode,

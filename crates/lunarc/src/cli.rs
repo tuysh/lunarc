@@ -26,6 +26,8 @@ enum Action {
 	Init(crate::import::Import),
 	/// Prepara tareas y ajustes del editor sin reemplazar archivos existentes.
 	Editor(crate::editor::Editor),
+	/// Inicia Luau LSP con los tipos de Roblox o el servidor de Sloptor por stdio.
+	Lsp(crate::editor::Lsp),
 	/// Resume el manifiesto o un informe JSON local sin ejecutar el proyecto.
 	Context(crate::context::Context),
 	/// Servidor MCP local de solo lectura para agentes. Usa --config para obtener la entrada del cliente.
@@ -98,6 +100,7 @@ pub fn execute() -> Result<u8> {
 		Action::New(new) => new.create(),
 		Action::Init(import) => import.import(),
 		Action::Editor(editor) => editor.run(),
+		Action::Lsp(lsp) => lsp.run(),
 		Action::Context(context) => context.run(),
 		Action::Agent(agent) => agent.run(),
 		Action::Skills(skills) => skills.run(),

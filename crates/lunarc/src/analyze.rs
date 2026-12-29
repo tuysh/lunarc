@@ -56,14 +56,18 @@ pub struct Workspace {
 	sources: BTreeSet<PathBuf>,
 }
 
+pub fn definitions() -> Result<PathBuf> {
+	Ok(env::var_os("LUNARC_LUAU_TYPES")
+		.map(PathBuf::from)
+		.filter(|p| p.is_file())
+		.ok_or("Faltan las definiciones de Roblox. Ejecuta lunarc setup o configura LUNARC_LUAU_TYPES.")?
+		.canonicalize()?)
+}
+
 impl Workspace {
 	pub fn new(dir: &Path, source: &Path) -> Result<Self> {
 		let root = dir.canonicalize()?;
-		let definitions = env::var_os("LUNARC_LUAU_TYPES")
-			.map(PathBuf::from)
-			.filter(|p| p.is_file())
-			.ok_or("Faltan las definiciones de Roblox. Ejecuta lunarc setup o configura LUNARC_LUAU_TYPES.")?
-			.canonicalize()?;
+		let definitions = definitions()?;
 		let files = luau::scripts(&root.join(source))?;
 		let sources = files
 			.iter()

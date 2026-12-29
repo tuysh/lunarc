@@ -86,6 +86,7 @@ fn execute() -> Result<u8> {
 				| "new"
 				| "init"
 				| "editor"
+				| "lsp"
 				| "context"
 				| "agent"
 				| "skills"

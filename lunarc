@@ -40,6 +40,7 @@ Uso desde Linux
     --dry-run                              Previsualiza el manifiesto y los archivos sin instalar
   lunarc init [PROYECTO] [--dry-run]      Previsualiza o importa mapas existentes en lunarc.toml
   lunarc editor vscode [PROYECTO] [--print] Prepara tareas y ajustes para VS Code
+  lunarc lsp [PROYECTO] [--stdio]         Conecta Luau LSP o Sloptor al editor
   lunarc context [PROYECTO] [--place MAPA] Resumen de las rutas de un juego
   lunarc context --from ARCHIVO           Resume un informe JSON. Usa - para leer una tubería
   lunarc agent [PROYECTO] [--list]       MCP local de solo lectura para agentes de IA
@@ -155,7 +156,7 @@ case "${1:-}" in
 		if [[ $# != 3 || ! -f "$2" || ! -f "$3" ]]; then usage >&2; exit 2; fi
 		exec lune run "$root/scripts/lunarc/compare.luau" "$2" "$3"
 		;;
-	completion|__complete_word__|new|init|editor|context|agent|skills|model|studio|syncback|mcp|tunnel|doctor|rehearse|test|smoke|ui|verify|contract|sourcemap|analyze|why|trace|logs|publish|assets|list|check|compile|dev|build|watch|serve|bench) ;;
+	completion|__complete_word__|new|init|editor|lsp|context|agent|skills|model|studio|syncback|mcp|tunnel|doctor|rehearse|test|smoke|ui|verify|contract|sourcemap|analyze|why|trace|logs|publish|assets|list|check|compile|dev|build|watch|serve|bench) ;;
 	*) usage >&2; exit 2 ;;
 esac
 command=$1
@@ -183,7 +184,7 @@ manager() {
 }
 
 case "$command" in
-	completion|__complete_word__|new|init|editor|context|agent|skills|model|studio|syncback|mcp|tunnel|doctor|rehearse|test|smoke|ui|verify|contract|sourcemap|analyze|why|trace|logs|publish|assets) manager "$@" ;;
+	completion|__complete_word__|new|init|editor|lsp|context|agent|skills|model|studio|syncback|mcp|tunnel|doctor|rehearse|test|smoke|ui|verify|contract|sourcemap|analyze|why|trace|logs|publish|assets) manager "$@" ;;
 esac
 project=${1:-.}
 if [[ "$command" != bench ]]; then

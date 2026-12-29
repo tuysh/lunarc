@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- `lunarc lsp --stdio` conecta el editor con Luau LSP y los tipos de Roblox de `lunarc analyze`, o con Sloptor para TypeScript. `--init-map` crea el primer mapa de Rojo en un juego Luau con un solo lugar y conserva el mapa que esté usando el editor.
+
 ## [v0.27.0] - 2026-12-29
 
 Actualiza el [paquete portátil](docs/portatil.md) o ejecuta `git pull --ff-only` y `./lunarc setup` en tu clon. Para actualizar la guía de interfaz del juego usa `lunarc skills install --only lunarc-ui --update`.

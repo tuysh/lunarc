@@ -149,13 +149,7 @@ pub fn write_snapshot(file: &Path, place: &Place, source: &Path, original: &Path
 	emit(&node, true)
 }
 
-fn emit(node: &Node, write: bool) -> Result<()> {
-	if !write {
-		let mut out = io::stdout().lock();
-		serde_json::to_writer(&mut out, node)?;
-		writeln!(out)?;
-		return Ok(());
-	}
+fn pending_map(node: &Node) -> Result<NamedTempFile> {
 	let dir = Path::new(".lunarc");
 	let output = Path::new(OUTPUT);
 	if dir.is_symlink() || output.is_symlink() {
@@ -164,7 +158,35 @@ fn emit(node: &Node, write: bool) -> Result<()> {
 	fs::create_dir_all(dir)?;
 	let mut tmp = NamedTempFile::new_in(dir)?;
 	serde_json::to_writer(&mut tmp, node)?;
-	tmp.persist(output)?;
+	Ok(tmp)
+}
+
+/// Two editors can start together. Never replace a map selected by the user
+/// or the last valid snapshot from a running safe-sync session.
+pub fn init_missing(config: &Config, place: &Place) -> Result<()> {
+	let path = Path::new(OUTPUT);
+	if Path::new(".lunarc").is_symlink() || path.is_symlink() || (path.try_exists()? && !path.is_file()) {
+		return Err(format!("Se necesita un archivo normal en {OUTPUT}.").into());
+	}
+	if path.is_file() {
+		return Ok(());
+	}
+	let node = read(config, place)?;
+	match pending_map(&node)?.persist_noclobber(path) {
+		Ok(_) => Ok(()),
+		Err(e) if e.error.kind() == io::ErrorKind::AlreadyExists && !path.is_symlink() && path.is_file() => Ok(()),
+		Err(e) => Err(e.into()),
+	}
+}
+
+fn emit(node: &Node, write: bool) -> Result<()> {
+	if !write {
+		let mut out = io::stdout().lock();
+		serde_json::to_writer(&mut out, node)?;
+		writeln!(out)?;
+		return Ok(());
+	}
+	pending_map(node)?.persist(OUTPUT)?;
 	writeln!(io::stderr(), "Rojo · {} → {OUTPUT}", node.name)?;
 	Ok(())
 }
