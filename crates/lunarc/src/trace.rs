@@ -148,7 +148,11 @@ impl Resolver {
 	}
 }
 
-fn locate(config: &Config, frames: &mut [Frame], alias: Option<&String>) -> Result<()> {
+fn locate<'a>(config: &Config, frames: impl IntoIterator<Item = &'a mut Frame>, alias: Option<&String>) -> Result<()> {
+	let mut frames: Vec<_> = frames.into_iter().collect();
+	if frames.is_empty() {
+		return Ok(());
+	}
 	let root = env::current_dir()?;
 	let mut requested: HashMap<String, Vec<usize>> = HashMap::new();
 	for (i, frame) in frames.iter().enumerate() {
@@ -169,7 +173,7 @@ fn locate(config: &Config, frames: &mut [Frame], alias: Option<&String>) -> Resu
 				None
 			};
 			for &i in dotted.into_iter().chain(slashed).flatten() {
-				let frame = &mut frames[i];
+				let frame = &mut *frames[i];
 				for file in &node.file_paths {
 					if !matches!(file.extension().and_then(|s| s.to_str()), Some("lua" | "luau")) {
 						continue;

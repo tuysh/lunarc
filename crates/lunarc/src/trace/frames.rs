@@ -10,8 +10,9 @@ fn number(text: &str) -> Option<(u32, &str)> {
 
 fn location(text: &str) -> Option<(&str, u32, Option<u32>)> {
 	// Script 'ServerScriptService.Main.main', Line 12 - function run
-	if let Some((_, tail)) = text.split_once("Script '")
-		&& let Some((name, tail)) = tail.rsplit_once("',")
+	if let Some((name, tail)) = [("Script '", "',"), ("Script ‘", "’,")]
+		.iter()
+		.find_map(|(open, end)| text.split_once(open)?.1.split_once(end))
 	{
 		let (prefix, digits) = tail.trim_start().split_once(char::is_whitespace)?;
 		if matches!(prefix, "Line" | "Línea" | "línea" | "Linea" | "line") {
@@ -28,7 +29,10 @@ fn location(text: &str) -> Option<(&str, u32, Option<u32>)> {
 		_ => text,
 	};
 	// ServerScriptService.Main.main:12: message, or a pasted game/Service/Name:12:3.
-	let (name, tail) = text.split_once(':')?;
+	let (name, tail) = match text.strip_prefix("[string \"") {
+		Some(wrapped) => wrapped.split_once("\"]:")?,
+		None => text.split_once(':')?,
+	};
 	let (line, rest) = number(tail)?;
 	if !rest.is_empty() && !rest.starts_with([':', ' ', '\t']) {
 		return None;
@@ -90,6 +94,21 @@ mod tests {
 				15,
 			),
 			("Script 'game/StarterGui/Vista', Línea 8", "StarterGui/Vista", 8),
+			(
+				"Info: Script ‘ServerScriptService.Reloj’, Line 12",
+				"ServerScriptService.Reloj",
+				12,
+			),
+			(
+				r#"[string "ReplicatedStorage.Shared.Uno"]:42: falló"#,
+				"ReplicatedStorage.Shared.Uno",
+				42,
+			),
+			(
+				"Script 'Workspace.Puente', Line 5 - function 'abrir', interno",
+				"Workspace.Puente",
+				5,
+			),
 			(
 				"13:01:01.234  ReplicatedStorage.Shared.g:2: error",
 				"ReplicatedStorage.Shared.g",
