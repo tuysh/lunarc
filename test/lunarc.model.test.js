@@ -215,6 +215,8 @@ test("map exports the example island in world space and checks the real place an
 		totalBytes += artifact.bytes;
 	}
 	assert.equal(totalBytes, exported.bytes);
+	const verified = JSON.parse(ok(["model", "verify", "prueba", "--sha256", hash(file("prueba/map.json")), "--json"]));
+	assert.equal(verified.verifiedFiles, exported.artifacts.length);
 	assert.match(read("prueba/IMPORTAR.md"), /Insert Using Scene Position/);
 	assert.ok(!read("prueba/Vista.html").includes(dir));
 	assert.match(ok(["context", "--from", "prueba/map.json"]), /map · mallas=/);
@@ -251,6 +253,7 @@ test("map respects scene units, nested collections, world rotations and explicit
 		"--json", "-o", "single"], options));
 	assert.equal(one.zones.length, 1);
 	assert.equal(one.zones[0].file, "Mapa.glb");
+	for (const output of ["zonas", "single"]) ok(["model", "verify", output]);
 	assert.ok(!fs.existsSync(file("single/zonas")));
 	const part = one.zones[0].meshes[0];
 	const col = one.zones[0].markers[0];

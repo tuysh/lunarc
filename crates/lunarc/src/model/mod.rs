@@ -30,6 +30,8 @@ enum Action {
 	Export(Export),
 	/// Prepara un mapa de Blender por zonas, con maqueta, colisiones y guía de Studio.
 	Map(map::Map),
+	/// Comprueba la integridad de una entrega de mapa, sin abrir Blender ni Studio.
+	Verify(map::Verify),
 	/// Renderiza una vista PNG con Cycles y CPU sin modificar el original.
 	Preview(Preview),
 	/// Genera un visor 3D sin conexión para uno o varios GLB, sin Blender.
@@ -134,6 +136,7 @@ impl Model {
 			Action::Check(check) => check.run(None),
 			Action::Export(export) => export.check.run(Some(&export.output)),
 			Action::Map(map) => map.run(),
+			Action::Verify(verify) => verify.run(),
 			Action::Preview(preview) => preview.run(),
 			Action::View(view) => view.run(),
 		}

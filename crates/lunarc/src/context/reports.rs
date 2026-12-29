@@ -223,7 +223,10 @@ fn inspect(data: &Value, ok: bool) -> Result<Digest> {
 
 fn model(data: &Value, ok: bool) -> Result<Digest> {
 	let action = key(&data["action"])?;
-	if !matches!(action, "check" | "export" | "new" | "preview" | "view" | "map") {
+	if !matches!(
+		action,
+		"check" | "export" | "new" | "preview" | "view" | "map" | "verify-map"
+	) {
 		return Err(INVALID.into());
 	}
 	let meshes = number(&data["meshCount"])?;
@@ -234,6 +237,15 @@ fn model(data: &Value, ok: bool) -> Result<Digest> {
 		issues.len()
 	);
 	let mut digest = Digest::new("model", ok, summary);
+	if action == "verify-map" {
+		let files = number(&data["files"])?;
+		let verified = number(&data["verifiedFiles"])?;
+		if verified > files || (ok && verified != files) {
+			return Err(INVALID.into());
+		}
+		digest.push(format!("archivos={verified}/{files}"));
+	}
+	let before_issues = digest.total;
 	for severity in ["error", "warning"] {
 		for issue in issues.iter().filter(|i| i["severity"] == severity) {
 			if ok && severity == "error" {
@@ -246,7 +258,7 @@ fn model(data: &Value, ok: bool) -> Result<Digest> {
 			digest.push(format!("{severity} {code}{object}"));
 		}
 	}
-	if digest.total != issues.len() {
+	if digest.total - before_issues != issues.len() {
 		return Err(INVALID.into());
 	}
 	if action == "map" {

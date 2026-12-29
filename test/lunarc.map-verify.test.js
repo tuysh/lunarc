@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import test from "node:test";
+
+import { sandbox } from "./lunarc.fixture.js";
+
+const sha = (input) => createHash("sha256").update(input).digest("hex");
+
+function delivery(t) {
+	const project = sandbox(t);
+	const { cli, file, ok, read, write } = project;
+	const data = {
+		schemaVersion: 1, action: "map", ok: true, dryRun: false, zonesOnly: true, viewer: false,
+		file: null, meshCount: 2, triangles: 24, spawns: 0, collisions: 0,
+		zones: ["Z001", "Z002"].map((id) => ({
+			id, name: "Zona " + id, file: "zonas/" + id + ".glb", meshCount: 1, triangles: 12, markers: [],
+			meshes: [{ id: id + "_0001", center: [1, 2, 3], size: [4, 5, 6], triangles: 12 }],
+		})),
+		artifacts: ["Maqueta.rbxlx", "Comprobar.luau", "IMPORTAR.md", "zonas/Z001.glb", "zonas/Z002.glb"].map((path) => {
+			// Integrity checks treat every artifact as opaque bytes. Never run or open them as programs.
+			const input = path === "Comprobar.luau" ? "error('this script must never run')" : "datos " + path;
+			write("Costa/" + path, input);
+			return { path, bytes: Buffer.byteLength(input), sha256: sha(input) };
+		}),
+	};
+	const save = (manifest) => write("Costa/map.json", JSON.stringify(manifest));
+	save(data);
+	const args = ["model", "verify", "Costa"];
+	const env = { LUNARC_BLENDER: file("missing blender") };
+	const bad = (...flags) => {
+		const result = cli([...args, ...flags, "--json"], { env });
+		assert.equal(result.status, 1, result.stderr + result.stdout);
+		const report = JSON.parse(result.stdout);
+		assert.equal(report.ok, false);
+		return report;
+	};
+	return { args, bad, data, env, file, ok, read, save, write, cli };
+}
+
+test("model verify pins the portable inventory and detects missing, truncated and altered files in one pass", (t) => {
+	const { args, bad, data, env, file, ok, read, write, cli } = delivery(t);
+	assert.match(ok(["help", "model", "verify"]), /--sha256/);
+	const original = read("Costa/map.json");
+	const hash = sha(original);
+	const result = JSON.parse(ok([...args, "--json", "--sha256", hash.toUpperCase()], { env }));
+	assert.equal(result.manifestSha256, hash);
+	assert.equal(result.verifiedFiles, data.artifacts.length);
+	assert.equal(result.ok, true);
+	assert.match(ok(args, { env }), /5\/5 archivos verificados/);
+	assert.match(ok(["context", "--from", "-"], { input: JSON.stringify(result) }), /archivos=5\/5/);
+	assert.match(bad("--sha256", "f".repeat(64)).error, /SHA-256/);
+	fs.unlinkSync(file("Costa/zonas/Z002.glb"));
+	write("Costa/zonas/Z001.glb", "datos zonas/Z002.glb");
+	write("Costa/IMPORTAR.md", "x");
+	const failed = bad();
+	assert.equal(failed.verifiedFiles, 2);
+	assert.deepEqual(failed.issues.map(({ code }) => code), ["MAP_BYTES", "MAP_SHA256", "MAP_FILE"]);
+	const context = cli(["context", "--from", "-"], { input: JSON.stringify(failed) });
+	assert.equal(context.status, 1);
+	assert.match(context.stdout, /MAP_SHA256 · zonas\/Z001.glb/);
+	assert.doesNotMatch(context.stdout, /huella|[a-f0-9]{64}/);
+	assert.equal(read("Costa/map.json"), original);
+});
+
+test("model verify refuses untrusted paths, partial maps, duplicate IDs, inconsistent totals and extra inventory entries", (t) => {
+	const { data, bad, save, file, write } = delivery(t);
+	write("secret", "private");
+	for (const change of [
+		(d) => d.schemaVersion++,
+		(d) => d.ok = false,
+		(d) => d.dryRun = true,
+		(d) => d.meshCount++,
+		(d) => d.spawns++,
+		(d) => d.zones[0].triangles++,
+		(d) => d.zones[0].meshes[0].id = d.zones[1].meshes[0].id,
+		(d) => d.zones[0].meshes[0].size[0] = -2,
+		(d) => d.zones[1].id = "Z001",
+		(d) => d.zones[0].file = "../../secret",
+		(d) => d.artifacts.pop(),
+		(d) => d.artifacts.push(d.artifacts[0]),
+		(d) => d.artifacts[0].path = "../secret",
+		(d) => d.artifacts[0].path = file("secret"),
+		(d) => d.artifacts[0].sha256 = "x".repeat(64),
+		(d) => d.artifacts.push({ path: "../secret", bytes: 7, sha256: sha("private") }),
+	]) {
+		const copy = structuredClone(data);
+		change(copy);
+		save(copy);
+		const error = bad().error;
+		assert.match(error, /map.json/);
+		assert.doesNotMatch(error, /secret|private/);
+	}
+	write("Costa/map.json", "{");
+	assert.match(bad().error, /map.json/);
+	fs.truncateSync(file("Costa/map.json"), 32 * 1024 * 1024 + 1);
+	assert.match(bad().error, /32 MiB/);
+});
+
+test("model verify avoids following symbolic links and does not wait on a named pipe", (t) => {
+	const { args, file, cli, bad } = delivery(t);
+	fs.symlinkSync("Costa", file("alias"));
+	assert.equal(cli([...args.slice(0, 2), "alias/"]).status, 1);
+	for (const name of ["zonas", "Maqueta.rbxlx"]) {
+		fs.renameSync(file("Costa", name), file(name));
+		fs.symlinkSync(file(name), file("Costa", name));
+	}
+	assert.equal(spawnSync("mkfifo", [file("fifo")]).status, 0);
+	fs.renameSync(file("fifo"), file("Costa/IMPORTAR.md"));
+	const report = bad();
+	assert.equal(report.verifiedFiles, 1);
+	assert.ok(report.issues.every(({ code }) => code === "MAP_FILE"));
+	fs.renameSync(file("Costa/map.json"), file("data.json"));
+	fs.symlinkSync(file("data.json"), file("Costa/map.json"));
+	assert.match(bad().error, /map.json/);
+});

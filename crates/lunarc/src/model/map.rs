@@ -1,5 +1,10 @@
 //! Stage a static Blender map as one portable directory with a script-free Roblox blockout.
 
+mod bundle;
+mod verify;
+
+pub(super) use verify::Verify;
+
 use std::fmt::Write as _;
 use std::fs;
 use std::io::{Read as _, Write};
@@ -184,12 +189,14 @@ fn verifier(report: &Value) -> Result<String> {
 	Ok(VERIFY.replace("-- LUNARC_BOUNDS", lines.trim_end()))
 }
 
-fn record(path: &Path, name: &str, files: &mut Vec<Value>) -> Result<u64> {
+fn fingerprint(mut input: fs::File) -> Result<(u64, String)> {
 	let mut hash = Sha256::new();
-	let mut input = fs::File::open(path)?;
 	let mut bytes = 0;
 	let mut buffer = [0; 16_384];
 	loop {
+		if INTERRUPTED.load(Ordering::Relaxed) {
+			return Err("Operación cancelada.".into());
+		}
 		let n = input.read(&mut buffer)?;
 		if n == 0 {
 			break;
@@ -201,6 +208,11 @@ fn record(path: &Path, name: &str, files: &mut Vec<Value>) -> Result<u64> {
 	for b in hash.finalize() {
 		write!(sha, "{b:02x}")?;
 	}
+	Ok((bytes, sha))
+}
+
+fn record(path: &Path, name: &str, files: &mut Vec<Value>) -> Result<u64> {
+	let (bytes, sha) = fingerprint(fs::File::open(path)?)?;
 	files.push(json!({"path":name, "bytes":bytes, "sha256":sha}));
 	Ok(bytes)
 }
