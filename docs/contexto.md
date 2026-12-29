@@ -32,8 +32,22 @@ lunarc context --from informe.json --max-bytes 900
 | `contract --json` | Reglas, incumplimientos y rutas de instancias afectadas. |
 | `inspect --json` | Scripts, errores de sintaxis y tamaños. |
 | `model check --json` o `model export --json` | Mallas, triángulos, incidencias y malla de mayor coste. |
-| `model map --json` o el archivo `map.json` | Estado de la exportación, zonas, colisiones, apariciones e incidencias del mapa. |
+| `model map --json` o el archivo `map.json` | Estado, zonas, colisiones, apariciones, horneado, canales de textura, diferencias de color y opacidad si se pidieron e incidencias. |
+| `model verify --json` | Archivos verificados y, con una copia guardada, montaje, ausencias, diferencias y cambios comunes de escala o posición. |
 | `mcp upload --json` | Si se intentó un envío, sus permisos cuando se conocen y si queda pendiente. Nunca inicia ni repite una subida. |
+
+### Consultar una parte del mapa
+
+Conserva la [entrega de Blender](mapas.md) para poder volver a los detalles. En el primer comando se lee la zona. En los siguientes se consulta una pieza por su identificador o un marcador por su nombre exacto. Sustituye los ejemplos por los de tu entrega.
+
+```bash
+lunarc context --from Entrega/map.json --focus Z003
+lunarc context --from Entrega/map.json --focus Z003_0001
+lunarc context --from Entrega/map.json --focus COL_Caja_0
+lunarc model verify Entrega --input Copia.rbxlx --json | lunarc context --from -
+```
+
+`--focus` selecciona un elemento único del inventario. Un identificador puede cambiar si se reorganizan las colecciones. Para ver los resultados de [la comparación visual](fidelidad.md) usa el resumen del mapa sin `--focus`. El nombre de cada vista corresponde a `iso`, `reverse` o `top`.
 
 ### Conservar el original para investigar
 
@@ -59,7 +73,7 @@ Repite el caso con `lunarc test --filter route --seed 72`. Para leer solo el fal
 ### Límites y estados
 
 - `--max-bytes` ajusta la salida entre 256 y 65 536 bytes UTF-8. El valor habitual es 1 600. El límite incluye el salto de línea final. Se omiten registros completos y se marca con `…` un nombre largo. La entrada está limitada a 16 MiB.
-- `--json` devuelve `kind`, `ok`, `inputBytes`, `summary`, `items` y `omitted`. Este último cuenta registros de detalle que no caben y las infracciones ya omitidas por `contract`. La selección de campos siempre deja fuera los mensajes y registros crudos. Si necesitas más detalles, usa el original.
+- `--json` devuelve `kind`, `ok`, `inputBytes`, `summary`, `items` y `omitted`. Este último cuenta registros de detalle que no caben y las incidencias ya omitidas por `contract` o por la comprobación de una copia del mapa. La selección deja fuera los mensajes y registros crudos. Si necesitas más detalles, usa el original.
 - La salida del comando vale `0` para un informe correcto, `1` para un informe de fallo reconocido y `2` si la entrada no se pudo resumir. Guarda el estado del comando original si necesitas distinguir un tiempo de espera de otro fallo.
 
 ## Medición de referencia

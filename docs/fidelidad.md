@@ -1,0 +1,72 @@
+# Revisar formas y texturas de Blender en Roblox
+
+Si una pared llega blanca o desaparecen árboles, empieza por localizar **en qué paso cambió el mapa**. Conserva una copia del archivo editable y toma capturas de las piezas difíciles. Elige una medida conocida, como la altura de una puerta en studs. Usa los mismos dos puntos de referencia durante todo el proceso.
+
+![Comparación de una textura de cuadros en Blender y en la reimportación del GLB](assets/fidelidad.png)
+
+## Una prueba pequeña primero
+
+Necesitas [Blender 4 o posterior](modelado.md#preparar-el-equipo), con glTF y Cycles para hornear o comparar. Los ejemplos usan un archivo de confianza y una colección llamada `Puerto`. Si no tienes esa colección, cambia el nombre u omite `--collection Puerto`. Los nombres de carpeta de salida deben ser nuevos.
+
+```bash
+lunarc model doctor
+lunarc model map Mundo.blend --collection Puerto --dry-run
+lunarc model map Mundo.blend --collection Puerto --bake 1024 --compare -o Prueba
+lunarc context --from Prueba/map.json
+lunarc model verify Prueba
+```
+
+1. Revisa el inventario de `--dry-run`. Si hay errores de material o geometría, resuélvelos antes de preparar todo el mapa. La revisión previa no renderiza, hornea ni guarda la entrega.
+2. `--bake 1024` autoriza el horneado de las mallas identificadas. Lunarc conserva las imágenes directas de las mallas que ya encajan en glTF. Puedes omitir el horneado cuando la revisión no lo pida.
+3. Abre `Prueba/Comparar.html` sin conexión. Mueve el separador sobre las uniones, amplía los bordes y cambia entre las dos vistas oblicuas y la superior. La vista de diferencias resalta los cambios. Comprueba que las caras ocultas en esas vistas estén bien en Blender y Studio.
+4. Repite el proceso con el mapa y la escala elegidos. Para mapas grandes usa `--zones-only` y, si hace falta, `--timeout 900`. Añade `--strict` si quieres que también los avisos detengan la entrega.
+5. Sigue [la guía de importación](mapas.md#importar-en-studio) con la subida a Roblox desactivada. Guarda una copia del lugar y [comprueba el montaje desde Linux](mapas.md#comprobar-una-copia-guardada). Conserva las capturas de Studio y contrasta el mismo detalle en la copia guardada.
+
+## Cuando falta una textura
+
+| Síntoma o aviso | Paso siguiente |
+| --- | --- |
+| Blanco o magenta, `MISSING_TEXTURE` | Usa **File → External Data → Report Missing Files**. Reenlaza las imágenes y empaquétalas. Revisa qué nodos alimentan el material activo. |
+| `MAP_BAKE_REQUIRED` | El informe señala la malla y el motivo. Puede haber un patrón procedural, varias UV, coordenadas fuera de 0–1, operaciones intermedias o varios materiales. Hornea primero esa zona y amplía las uniones. |
+| `MAP_SHADER` | Comprueba que la salida de superficie use un Principled BSDF directo. Recupera las UV que necesita una imagen. Prepara a mano efectos como transmisión, volumen o desplazamiento. |
+| `MAP_SAMPLING` | Revisa el espacio de color, los bordes de las UV, la interpolación y los colores de vértice. Compara el material en el dispositivo objetivo. |
+| `MAP_CHANNEL` | Identifica la pieza y el canal. Revisa resolución, componentes, factores y empaquetado. Para rugosidad y metal usa mapas de grises o selecciona el componente apropiado. |
+| El GLB tiene el dibujo, Studio no | Comprueba la asignación de `SurfaceAppearance` a cada `MeshPart`, el tinte, el modo alfa, el acceso al recurso y la calidad gráfica. Evita asignar la imagen de glTF con metal y rugosidad combinados a las dos propiedades de Studio. |
+
+Roblox recomienda [un material y una UV por malla](https://create.roblox.com/docs/art/modeling/texture-specifications). Usa color en sRGB y mapas de datos con **Non-Color**. Conecta las normales OpenGL en espacio tangente mediante **Normal Map**. En [glTF](https://docs.blender.org/manual/en/5.2/addons/scene_gltf2.html), el verde contiene rugosidad y el azul metal. En Studio revisa [las propiedades de cada superficie](https://create.roblox.com/docs/art/modeling/surface-appearance) por separado.
+
+### Qué hace el horneado
+
+Lunarc evalúa los modificadores y genera una UV de destino con **Smart UV Project** en una copia temporal de la malla. Cycles en CPU captura los valores de color, rugosidad, metal, emisión y opacidad necesarios sin incorporar la luz de la escena. Las normales usan la pasada de normales tangentes. Una máscara independiente se combina con el color. La malla resultante tiene un material y una UV. El original se conserva.
+
+Las resoluciones admitidas son 128, 256, 512, 1024 y 2048 píxeles por lado y malla. Si ves costuras o falta detalle, aumenta la resolución de prueba o divide la pieza donde tenga sentido. Hace falta una capa UV libre para el atlas. Una UV nueva no recupera una asignación de imagen que ya faltaba en el original. Comprueba los motivos dependientes de cámara, tiempo, coordenadas o atributos de instancia.
+
+Lunarc lee las imágenes PNG o JPEG integradas en el GLB generado y compara resolución y huellas de píxeles por canal a 8 bits, además de factores de material. En una malla horneada esa comprobación compara el atlas con lo guardado en el GLB. El aspecto del atlas frente al original se revisa con las vistas.
+
+## Cuando falta una pieza o cambia su forma
+
+- **Instancias.** Una malla con Geometry Nodes puede mostrar cientos de árboles y devolver solo el terreno al pedir su geometría. Prueba `--realize-instances --dry-run`. Lunarc añade un modificador final temporal a las mallas afectadas. Revisa `realizedInstances`, el consumo de memoria y el número de triángulos antes de exportar. Para otros tipos de instancia prepara una copia con geometría real en Blender.
+- **Curvas y letras.** Prueba `--convert-curves` en curvas, superficies y texto estáticos. Revisa la resolución, la fuente, las tapas, el bisel y la silueta. Mantén aparte las animaciones, los rigs y las formas clave.
+- **Subdivisión.** Con `MAP_VIEWPORT` iguala los niveles y la visibilidad de los modificadores en la copia. La exportación y el comparador usan la geometría evaluada de la vista activa. El render de producción de tu archivo puede usar otra configuración.
+- **Caras y normales.** Con `MAP_WINDING` o `MAP_NORMALS` revisa la orientación, las normales personalizadas y las escalas negativas. Con `MAP_SHAPE` o `MAP_TRIANGLES` revisa la triangulación de los polígonos no planos. Usa `MAP_UV` para localizar una pérdida de coordenadas de textura.
+- **Solo cambia en Studio.** Prueba las distancias de cámara, las opciones de detalle y la iluminación. Revisa el tamaño con el avatar y examina las colisiones aparte. Una caja de `Maqueta.rbxlx` solo aproxima la forma. La geometría detallada está en los GLB.
+
+Después de reimportar cada GLB, Lunarc empareja los triángulos orientados aunque cambie el orden de los vértices. Compara las posiciones de las esquinas en metros, las normales y las UV disponibles. La tolerancia de posición por coordenada es el mayor valor entre 0,000005 m y la mayor coordenada absoluta de la pieza multiplicada por 0,0000005. La desviación máxima admitida es 0,5° en normales y 0,00002 en coordenadas UV. Con horneado se verifica la forma antes y después de crear el atlas y luego la nueva UV frente a la reimportada.
+
+## Interpretar la comparación
+
+Con `--compare` se renderizan seis imágenes en Cycles a 640 × 640 píxeles, con 12 muestras por píxel y tres cámaras ortográficas. Cada par usa el mismo encuadre y luz de prueba. Se compara la selección evaluada con el GLB reimportado, o con el conjunto de zonas si solo se exportaron por separado. No se incluyen los efectos del compositor ni el mundo de la escena original.
+
+En `map.json`, `visual` contiene la diferencia media absoluta por vista. Para el color se multiplica RGB por la opacidad antes de comparar. La opacidad se mide también por separado. Solo cuentan píxeles visibles en al menos una de las dos imágenes. Los valores van de 0 a 1. El visor los expresa en porcentaje. Una vista vacía no tiene una medida válida. Puede haber diferencias por muestreo incluso si los materiales coinciden.
+
+Una media baja puede esconder un cartel mal colocado o una puerta pequeña sin textura. Repite sobre la colección afectada. Una comprobación de geometría correcta y un porcentaje bajo tampoco garantizan la misma iluminación, compresión, transparencia o simplificación en Roblox. Solo una prueba en Studio, con el nivel de calidad y el dispositivo de destino, permite juzgar ese resultado.
+
+## Consultar la skill por tema
+
+```bash
+lunarc skills show lunarc-blender-map --reference materiales
+lunarc skills show lunarc-blender-map --reference formas
+lunarc skills show lunarc-blender-map --reference studio
+```
+
+En un proyecto de Lunarc, `lunarc skills install --only lunarc-blender-map --update` instala la [guía](../crates/lunarc/templates/skills/lunarc-blender-map/SKILL.md) y sus tres referencias o renueva una versión anterior intacta. Se conservan las personalizaciones locales.

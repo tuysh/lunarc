@@ -51,6 +51,45 @@ pub(super) fn verification(data: &Value, digest: &mut Digest, shown: u64) -> Res
 	Ok(())
 }
 
+pub(super) fn appearance(data: &Value, digest: &mut Digest) -> Result<()> {
+	let appearance = &data["appearance"];
+	if appearance.is_object() {
+		let plan = number(&appearance["requiresBake"])?;
+		let actual = number(&appearance["baked"])?;
+		if actual > plan {
+			return Err(INVALID.into());
+		}
+		if plan > 0 {
+			digest.push(format!("horneadas={actual}/{plan}"));
+		}
+		if let Some(channels) = appearance["textureChannels"].as_u64().filter(|n| *n > 0) {
+			digest.push(format!("canales de textura={channels}"));
+		}
+	}
+	if let Some(frames) = data["visual"].as_array() {
+		for frame in frames {
+			let view = key(&frame["view"])?;
+			if number(&frame["pixels"])? == 0 {
+				digest.push(format!("{view} · sin píxeles visibles"));
+				continue;
+			}
+			let percent = |key: &str| {
+				frame[key]
+					.as_f64()
+					.filter(|x| (0.0..=1.0).contains(x))
+					.map(|x| x * 100.0)
+					.ok_or(INVALID)
+			};
+			digest.push(format!(
+				"{view} · diferencia color={:.2}% opacidad={:.2}%",
+				percent("color")?,
+				percent("opacity")?
+			));
+		}
+	}
+	Ok(())
+}
+
 fn vector(data: &Value) -> Result<String> {
 	let values = data.as_array().filter(|v| v.len() == 3).ok_or(INVALID)?;
 	let mut parts = Vec::new();

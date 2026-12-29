@@ -33,7 +33,15 @@ Una petición de ejemplo sería «Usa lunarc-blender-map con la colección Mundo
 2. Coloca en cada colección sus mallas y sus subcolecciones. Se usa la escena activa y la visibilidad de su capa de vista. Las colecciones ocultas para render, los objetos ocultos y las luces o cámaras no generan mallas. Una pieza vinculada a dos zonas detiene la preparación para evitar duplicaciones.
 3. Si tu árbol empieza por `Mundo` y contiene `Puerto`, `Bosque` y `Faro`, usa `--collection Mundo`. Cada colección hija visible forma una zona. Las mallas sueltas del nivel elegido se agrupan en otra zona. Los identificadores se asignan según el orden de nombres de las colecciones y objetos de esta exportación.
 4. Comprueba UV, texturas y orientación de normales. Usa un material por malla cuando sea posible. El límite habitual es de 20 000 triángulos por malla. Puedes fijar uno menor con `--max-triangles 5000`. Para reducir el tamaño divide el mapa por zonas coherentes con el recorrido.
-5. Conserva los rigs, animaciones, formas clave y objetos móviles en archivos aparte. En la copia estática convierte las curvas e instancias en mallas reales cuando corresponda. Lunarc rechaza exportaciones que perderían esos elementos. Revisa cualquier efecto dependiente del tiempo o del fotograma activo.
+5. Conserva los rigs, animaciones, formas clave y objetos móviles en archivos aparte. En la copia estática puedes probar `--convert-curves` para curvas, superficies y texto o `--realize-instances` para instancias de Geometry Nodes en mallas. Revisa el número de triángulos, el fotograma activo y las diferencias de subdivisión entre la vista y el render.
+
+Para [comprobar formas, UV y materiales](fidelidad.md) usa `--compare` en una exportación. Si aparece `MAP_BAKE_REQUIRED`, revisa los materiales indicados y prueba primero con una colección pequeña.
+
+```bash
+lunarc model map Mundo.blend --collection Puerto --bake 1024 --compare -o Prueba
+lunarc model verify Prueba
+lunarc context --from Prueba/map.json --focus Z001
+```
 
 ### Escala, ejes y pivotes
 
@@ -68,6 +76,7 @@ Cuando hay al menos un `COL_`, los bloques que representan las mallas en la maqu
 | --- | --- |
 | `IMPORTAR.md` | Instrucciones adaptadas a esa entrega, con las dimensiones esperadas. |
 | `Vista.html` | Visor con colores base, disponible si la geometría cabe en los [límites del visor](modelado.md#visor-3d-portátil). El HTML contiene la geometría. |
+| `Comparar.html` | Con `--compare`, tres pares de renders del original y del GLB reimportado, con mediciones, zoom y vista de diferencias. |
 | `Maqueta.rbxlx` | Lugar independiente con bloques aproximados para probar escala, aparición y colisiones sin recursos publicados. |
 | `Colisiones.rbxmx` | Modelo con los marcadores definidos en Blender. Solo aparece si hay marcadores. |
 | `Mapa.glb` | Todas las mallas en un único archivo, salvo si usaste `--zones-only`. |
@@ -89,3 +98,20 @@ Para un mapa grande, `--zones-only` evita el GLB conjunto. El tiempo de Blender 
 6. Prueba la primera aparición, el salto, las pendientes y las uniones. Recorre el mapa en ambos sentidos con dos clientes y vuelve a aparecer. Si usas [streaming](https://create.roblox.com/docs/workspace/streaming), revisa las entradas desde lejos. Comprueba texturas, iluminación y materiales en el dispositivo de destino.
 
 Una subida de Open Cloud crea un recurso permanente cuando se acepta. La colocación en Workspace es un paso aparte. Si quieres usar MCP, revisa primero [la ventana y los permisos de Studio](studio.md#revisar-y-subir-un-modelo-desde-linux). Para pasar archivos desde Linux a otra computadora, copia la carpeta de entrega explícitamente. La conexión SSH para MCP no comparte archivos.
+
+## Comprobar una copia guardada
+
+Antes de trasladar la carpeta, ejecuta `lunarc model verify Entrega` y guarda aparte la huella de `map.json`. En destino puedes repetir el comando con `--sha256 HUELLA`. Lunarc comprueba tamaños y huellas de los archivos del inventario. Esta parte funciona sin Blender, Studio ni conexión. Una carpeta y su inventario pueden cambiar juntos. Usa una huella que hayas obtenido por una vía de confianza.
+
+Para revisar el montaje, guarda una copia local del lugar o modelo de Studio y usa [Lune](https://lune-org.github.io/docs/). Se aceptan `.rbxl`, `.rbxlx`, `.rbxm` y `.rbxmx` de hasta 512 MiB. Lunarc lee los datos sin ejecutar los scripts de la copia. Prueba los ejemplos que correspondan a tu entrega.
+
+```bash
+lunarc model verify Entrega --input Copia.rbxlx
+lunarc model verify Entrega --input Barrio.rbxm --zone Z002
+lunarc model verify Entrega --input Copia.rbxlx --root Mundo --scope all
+lunarc model verify Entrega --input Entrega/Colisiones.rbxmx --scope markers
+```
+
+Por defecto se revisan las mallas (`--scope meshes`). `--scope markers` solo examina colisiones y apariciones. `--scope all` incluye las dos clases de piezas. El valor de `--root` debe coincidir con un nombre único. Los prefijos de zona y malla se buscan también en el modelo padre del importador. El resultado indica piezas ausentes, repetidas, sin anclar o con dimensiones o centros incorrectos. Los marcadores también deben mantener su orientación y propiedades de juego.
+
+Si varias piezas muestran la misma transformación, el informe estima un factor y un desplazamiento en studs. Revisa primero las unidades y la posición de escena. Una comprobación satisfactoria no examina píxeles, caras de los recursos alojados en Roblox ni la experiencia en movimiento. Para revisar esos aspectos vuelve a Studio.

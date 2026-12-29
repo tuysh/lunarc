@@ -278,6 +278,7 @@ fn model(data: &Value, ok: bool) -> Result<Digest> {
 			"{stage} · zonas={} colisiones={collisions} apariciones={spawns}",
 			zones.len()
 		));
+		map::appearance(data, &mut digest)?;
 	}
 	if let Some(parts) = data["meshes"].as_array()
 		&& let Some(part) = parts.iter().max_by_key(|p| p["triangles"].as_u64())
