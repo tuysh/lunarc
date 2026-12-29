@@ -17,6 +17,7 @@ const SCRIPTS: &[(&str, &str)] = &[
 	("driver.py", include_str!("../../templates/model/driver.py")),
 	("audit.py", include_str!("../../templates/model/audit.py")),
 	("examples.py", include_str!("../../templates/model/examples.py")),
+	("calibration.py", include_str!("../../templates/model/calibration.py")),
 	("finishes.py", include_str!("../../templates/model/finishes.py")),
 	("parts.py", include_str!("../../templates/model/parts.py")),
 	("map_scene.py", include_str!("../../templates/model/map_scene.py")),
@@ -196,6 +197,9 @@ pub fn process(mut job: Value, source: Option<&Path>, output: Option<&Path>, tim
 		return Err("Informe de Blender incompleto.".into());
 	}
 	result["action"] = job["action"].take();
+	if result["action"] == "new" {
+		result["template"] = job["template"].take();
+	}
 	result["source"] = job["source"].take();
 	if let Some((file, suffix)) = destination
 		&& result["ok"] == true

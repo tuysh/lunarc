@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- `lunarc model new Patron.blend --template calibration` crea una escena para comprobar escala, ejes, texturas, transparencia y relieve antes de importar un mapa. La base admite un acabado procedural opcional con `--textured`.
+
 ## [v0.19.0] - 2026-12-29
 
 Actualiza con `git pull --ff-only` y `./lunarc setup`. Genera una carpeta nueva con `lunarc model map Mundo.blend -o Revision --compare` para usar las capturas locales. En el proyecto puedes renovar la guía con `lunarc skills install --only lunarc-blender-map --update`.

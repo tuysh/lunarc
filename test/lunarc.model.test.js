@@ -537,6 +537,45 @@ test("map catches procedural channels, extra UVs and several materials before wr
 	assert.equal(channels.status, 0, channels.stderr + channels.stdout);
 });
 
+test("the calibration template keeps its scale, compass, cutouts and PBR samples after import", { skip }, (t) => {
+	const { file, ok } = sandbox(t);
+	const input = "Patrón de prueba.blend";
+	const created = JSON.parse(ok(["model", "new", input, "--template", "calibration", "--json"], options));
+	assert.equal(created.template, "calibration");
+	assert.deepEqual(created.issues, []);
+	assert.equal(created.meshCount, 13);
+	const before = fs.readFileSync(file(input));
+	const data = JSON.parse(ok(["model", "map", input, "-o", "Referencia", "--strict", "--json"], options));
+	assert.equal(data.appearance.requiresBake, 0);
+	assert.equal(data.channels.embeddedImages, 4);
+	assert.equal(data.channels.textureChannels, 6);
+	const rounded = v => v.map(n => Number(n.toFixed(4)));
+	assert.deepEqual(rounded(data.studs.size), [8, 2, 4]);
+	assert.deepEqual(rounded(data.studs.center), [0, 1, 0]);
+	const byName = name => data.zones[0].meshes.find(piece => piece.name === name);
+	assert.deepEqual(rounded(byName("02 Cubo").size), [1, 1, 1]);
+	assert.deepEqual(rounded(byName("09 Poste izquierdo").center), [-3, 1.25, -1]);
+	assert.deepEqual(rounded(byName("10 Poste derecho").center), [3, 1.25, -1]);
+	assert.deepEqual(byName("04 Brújula").textureChannels, ["color"]);
+	assert.deepEqual(byName("05 Rejilla").textureChannels, ["alpha", "color"]);
+	assert.deepEqual(byName("06 Relieve").textureChannels, ["metalness", "normal", "roughness"]);
+	assert.equal(data.reimport.geometry.corners, data.triangles * 3);
+	const result = spawnSync(blender, ["-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "4",
+		"--python", path.join(import.meta.dirname, "lunarc.calibration.py"), "--", file("Referencia", "Mapa.glb")],
+		{ encoding: "utf8", ...options });
+	assert.equal(result.status, 0, result.stderr + result.stdout);
+	assert.match(result.stdout, /Calibration verified/);
+	ok(["model", "verify", "Referencia"]);
+	assert.deepEqual(fs.readFileSync(file(input)), before);
+
+	const variant = ok(["model", "new", "Esmalte.blend", "--template", "calibration", "--palette", "dusk", "--textured"], options);
+	assert.match(variant, /6 studs entre postes/);
+	const baked = JSON.parse(ok(["model", "map", "Esmalte.blend", "-o", "Esmalte", "--strict", "--bake", "256", "--json"], options));
+	assert.equal(baked.appearance.baked, 1);
+	assert.equal(baked.appearance.textureChannels, 9);
+	assert.deepEqual(baked.meshes.filter(m => m.appearance.baked).map(m => m.name), ["01 Base"]);
+});
+
 test("a textured workshop prop is editable and feeds the map, viewer and material recovery workflow", { skip }, (t) => {
 	const {file, ok, cli, read} = sandbox(t);
 	const created = JSON.parse(ok(["model", "new", "wood.blend", "--template", "crate", "--textured", "--json"], options));

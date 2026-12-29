@@ -53,8 +53,12 @@ struct New {
 	/// Archivo .blend nuevo en una carpeta existente.
 	#[usage(arg, value_name = "ARCHIVO", value_hint = usage_rs::ValueHint::FilePath)]
 	output: PathBuf,
-	/// Faro, puente, caja de suministros o un mapa de dos islas.
-	#[usage(long, choices("lighthouse", "bridge", "crate", "island"), default = "lighthouse")]
+	/// Faro, puente, caja, islas o patrón de calibración de escala y materiales.
+	#[usage(
+		long,
+		choices("lighthouse", "bridge", "crate", "island", "calibration"),
+		default = "lighthouse"
+	)]
 	template: String,
 	/// Colores de puerto, bosque o atardecer.
 	#[usage(long, choices("harbor", "alpine", "dusk"), default = "harbor")]
@@ -251,6 +255,16 @@ fn summary(report: &Value) -> Result<()> {
 				crate::cli::count(item["materials"].as_u64().unwrap_or_default(), "material", "materiales")
 			)?;
 		}
+	}
+	if report["template"] == "calibration" && report["ok"] == true {
+		writeln!(
+			out,
+			"Calibración · 8 × 2 × 4 studs (X, Y, Z) · cubo de 1 stud · 6 studs entre postes"
+		)?;
+		writeln!(
+			out,
+			"Usa model map con --compare y revisa en Planta la brújula, las tres ranuras y los cuatro relieves."
+		)?;
 	}
 	if let Some(n) = report["proceduralMeshes"].as_u64().filter(|n| *n > 0) {
 		writeln!(

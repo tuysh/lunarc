@@ -6,6 +6,7 @@ from parts import linear
 
 # Name, texture scale in generated space, roughness range, bump distance in meters.
 RECIPES = {
+    "01 Base": ("Esmalte de la base", (8, 8, 8), (0.30, 0.60), 0.004),
     "01 Cuerpo": ("Madera de cedro", (1.8, 5, 14), (0.49, 0.78), 0.009),
     "02 Tablas claras": ("Roble al sol", (28, 2, 7), (0.39, 0.74), 0.012),
     "03 Tablas oscuras": ("Tablas salinas", (24, 1.6, 8), (0.46, 0.81), 0.010),

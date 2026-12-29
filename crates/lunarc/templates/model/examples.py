@@ -203,6 +203,9 @@ def crate(shop):
 
 
 def create(template, palette):
+    if template == "calibration":
+        import calibration
+        return calibration.create(palette)
     if template == "island":
         import island
         return island.create(palette, lighthouse, bridge, crate)
