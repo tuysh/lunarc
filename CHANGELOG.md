@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.18.0] - 2026-12-29
+
+Actualiza con `git pull --ff-only` y `./lunarc setup`. Renueva la guía con `lunarc skills install --only lunarc-blender-map --update`. Si tu escena usa colores por objeto o escalas heredadas, genera una nueva entrega con `--compare`.
+
 ### Añadido
 
 - **Ampliar el detalle** localiza la zona de 48 × 48 píxeles que más cambió entre Blender y el GLB en cada vista. El terminal y `lunarc context` muestran las diferencias de color, opacidad y detalle.
@@ -250,7 +254,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.17.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.18.0...dev
+[v0.18.0]: https://github.com/tuysh/lunarc/compare/v0.17.0...v0.18.0
 [v0.17.0]: https://github.com/tuysh/lunarc/compare/v0.16.0...v0.17.0
 [v0.16.0]: https://github.com/tuysh/lunarc/compare/v0.15.0...v0.16.0
 [v0.15.0]: https://github.com/tuysh/lunarc/compare/v0.14.0...v0.15.0
