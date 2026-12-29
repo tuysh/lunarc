@@ -38,13 +38,15 @@ En `v0.24.0`, el [MCP local de Lunarc](agentes.md) expone las revisiones y el ca
 
 Desde `v0.25.0` los [paquetes para Linux](portatil.md) permiten empezar con Luau sin instalar Rust. La prueba con una carpeta de usuario nueva verifica el asistente, los resúmenes para agentes y el ensayo de dos lugares en Linux x86‑64. La comprobación de ARM64 ejecuta el gestor mediante QEMU.
 
+En `v0.26.0` la [prueba de arranque en Play](arranque.md) requiere un intercambio entre servidor y cliente y permite verificar objetos que crea el propio juego. Las pruebas locales simulan el intercambio con los scripts del lugar empaquetado. La confirmación en el motor requiere una sesión de Studio. Al revisar la prueba se corrigieron la pérdida de propiedades de terreno en XML y la reutilización de un resultado al comenzar otra sesión.
+
 ## Cómo elegimos las próximas herramientas
 
 Priorizamos acciones del ciclo diario que puedan repetirse desde una terminal, un editor o un agente. Cada operación de escritura en Roblox necesita una vista previa local y una confirmación vinculada a lo revisado. Para leer datos basta con un comando acotado y una salida que permita decidir el siguiente paso.
 
 | Prioridad | Qué probar | Cómo saber si funciona |
 | --- | --- | --- |
-| Arranque en el motor | Ejecutar una comprobación corta en un lugar privado de pruebas. | El informe identifica la versión, los pasos completados y los que faltan. Una simulación local o un registro sin errores no bastan para confirmar el arranque. |
+| Prueba remota | Ampliar la comprobación de Play a una versión concreta de un lugar privado de pruebas. | El informe identifica la versión, el motor y qué comprobaciones aún requieren un cliente. [Luau Execution](https://create.roblox.com/docs/cloud/reference/features/luau-execution) permite ejecutar una tarea de servidor. La interfaz y la replicación necesitan pruebas con cliente. |
 | Interfaz en varias pantallas | Comparar capturas reales con zonas seguras e identificar controles cortados. | Un botón fuera del área táctil falla en móvil y conserva la evidencia de qué cambió en escritorio. |
 | Rendimiento | Comparar dos capturas del mismo recorrido en hardware equivalente. | Separar un cambio reproducible de las diferencias de escena, caché o dispositivo. |
 

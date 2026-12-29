@@ -324,6 +324,10 @@ lunarc logs --follow --tail 0 --frames-only --timeout 20 --limit 8 --jsonl
 
 `--json` produce un único informe. `ok` confirma que se pudo leer, incluso si hay errores del juego. `trimmed` indica que hay líneas anteriores fuera de la ventana, `limited` que se omitieron eventos y `oversized` cuenta las líneas demasiado largas. Cada elemento de `events` lleva un nivel. Si hay ubicación, incluye los mismos campos que `trace` y una fila relativa a la ventana leída. `--jsonl` entrega cada evento en su propia línea. En seguimiento o con una tubería y `--jsonl`, `--limit` termina al llegar al número pedido. Un seguimiento sin resultados no demuestra que haya terminado una partida sin errores.
 
+## Comprobar el arranque en Play
+
+Después de `lunarc build`, puedes pedirle a Studio que ejecute una copia con dos observadores. En la misión de saltos usa `lunarc smoke prepare -o Arranque --expect-server Workspace/Meta --expect-client PlayerGui/Mision`. Inicia Play con un jugador en `Arranque/Play.rbxlx` y ejecuta `lunarc smoke check Arranque --wait 75`. La [guía de arranque](arranque.md) explica cómo leer el resultado, repetir una sesión y dar acceso al agente.
+
 ## Probar módulos sin abrir Studio
 
 Todas las plantillas incluyen `tests/config.test.luau`. Lune ejecuta cada archivo `.test.luau` o `.test.lua` de `tests/` y sus subcarpetas en un proceso separado. Los archivos se ordenan por ruta. Se omiten enlaces simbólicos.

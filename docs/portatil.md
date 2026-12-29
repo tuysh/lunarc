@@ -12,10 +12,10 @@ La edición portátil incluye el gestor estático, el lanzador de Bash, las 19 s
 
 1. Ejecuta `uname -m`. Los paquetes son para `x86_64` y `aarch64` (ARM64).
 2. En [GitHub Releases](https://github.com/tuysh/lunarc/releases) descarga el `.tar.gz` de tu arquitectura y el archivo con el mismo nombre terminado en `.sha256`. Los archivos automáticos *Source code* contienen las fuentes.
-3. Entra en la carpeta de descargas. Estos comandos usan la versión `v0.25.0`. Ajusta la versión si elegiste otra. Extrae en una carpeta nueva.
+3. Entra en la carpeta de descargas. Estos comandos usan la versión `v0.26.0`. Ajusta la versión si elegiste otra. Extrae en una carpeta nueva.
 
 ```bash
-version=v0.25.0
+version=v0.26.0
 paquete="lunarc-$version-linux-$(uname -m)"
 sha256sum --check "$paquete.tar.gz.sha256" &&
   mkdir -p "$HOME/.local/opt" &&
@@ -57,7 +57,7 @@ lunarc agent --list
 
 El ejemplo deja preparado el cliente de Codex. Puedes omitir `--with-agent --client codex` o elegir `claude`, `vscode` o `cursor`. Para escoger la plantilla, el cliente, las skills y la conexión con Studio de forma interactiva, usa `lunarc new`.
 
-En proyectos de terceros revisa las pruebas antes de ejecutarlas. Para jugar en el motor abre `dist/main.rbxlx` tras ejecutar `lunarc build`. Sigue [la guía de Studio](studio.md) para elegir Vinegar, TuxBlox o un equipo por SSH. [Blender](modelado.md) se instala por separado.
+En proyectos de terceros revisa las pruebas antes de ejecutarlas. Para jugar en el motor abre `dist/main.rbxlx` tras ejecutar `lunarc build`. Si quieres verificar también el arranque del servidor y el cliente, prepara [una copia para Play](arranque.md). Sigue [la guía de Studio](studio.md) para elegir Vinegar, TuxBlox o un equipo por SSH. [Blender](modelado.md) se instala por separado.
 
 ## Comprobar la edición desde un agente
 

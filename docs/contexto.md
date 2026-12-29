@@ -32,6 +32,7 @@ lunarc context --from informe.json --max-bytes 900
 | [`logs --json`](lunarc.md#seguir-output-en-directo) | Eventos por nivel y repeticiones por ubicación local. Distingue una lectura parcial, las rutas ambiguas y los mapas obsoletos. El estado corresponde a la lectura. |
 | [`publish --env staging --json`](open-cloud.md) | Estado, modo, bytes, reglas, aviso de instancias que requieren Studio y necesidad de consultar una operación. |
 | [`assets --json`](open-cloud.md#sincronizar-recursos) | Recuento del plan, subidas previstas, caché, bloqueos y resultados de operaciones. Omite propietario, IDs, rutas y huellas. |
+| [`smoke check Arranque --json`](arranque.md) | Fase pendiente o resultado del servidor y el cliente. Indica si se exigieron rutas, sin mensajes ni identificadores de sesión. |
 | `test --json` | Resultados, parada anticipada, pruebas fallidas, código, semilla e intento. |
 | `verify --json` | Código, pasos, pruebas omitidas o ejecutadas, mapas construidos, fallos y métricas de scripts. |
 | `contract --json` | Reglas, incumplimientos y rutas de instancias afectadas. |

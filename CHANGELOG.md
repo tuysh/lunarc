@@ -4,6 +4,16 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- [Prueba de arranque en Studio](docs/arranque.md) con `lunarc smoke prepare -o CARPETA` y `lunarc smoke check CARPETA`. La copia incorpora dos observadores que comprueban el intercambio entre un cliente y el servidor. Las opciones `--expect-server` y `--expect-client` permiten exigir rutas creadas por el juego.
+- En XML se conservan los bytes originales, incluidos los campos de terreno desconocidos para Lune. El formato binario se vuelve a serializar. Ambos recorridos revisan la jerarquía y los scripts de la copia. La prueba requiere Play en Studio. Las pruebas locales usan mensajes y jugadores simulados.
+- [Consulta MCP `lunarc_smoke`](docs/agentes.md#comprobar-una-sesión-de-play) de solo lectura al autorizar una prueba y un registro. `--cursor` y `nextCursor` permiten exigir una nueva sesión. La skill `lunarc-playtest`, el tutorial y los resúmenes de `context` documentan el flujo.
+
+### Cambiado
+
+- `lunarc publish` rechaza copias instrumentadas que contienen scripts con el atributo reservado `LunarcSmoke`. Vuelve a empaquetar el original antes de publicar.
+
 ## [v0.25.0] - 2026-12-29
 
 Para empezar con Luau sigue la [guía del paquete portátil](docs/portatil.md). Si ya tienes un clon, actualiza con `git pull --ff-only` y `./lunarc setup`. La edición completa sigue incluyendo Sloptor.

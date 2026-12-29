@@ -429,7 +429,12 @@ fn inspect(root: &Path, relative: &Path, name: &str, text: &str) -> Result<State
 				("lunarc-dev", "SKILL.md", "35384a81e6369eee107e85877e7fc4ee54e317bd577426842eed66a9e88aa8dd")
 				| ("lunarc-assets", "SKILL.md", "bfbe0b03722cea73cf836c5e67866f37f5c268710b57bffbe240dfa34c87afea")
 				| ("lunarc-debug", "SKILL.md", "08c4320e8f581cb82839da991d6604ddf8210b0108dfbe3e0b9e1421f1978ce7")
-				| ("lunarc-playtest", "SKILL.md", "163d867b5e0a1fc2ecd48892fdcc86697a3db9bd6fb3a9d5f2e5e06c8692acf0")
+				| (
+					"lunarc-playtest",
+					"SKILL.md",
+					"163d867b5e0a1fc2ecd48892fdcc86697a3db9bd6fb3a9d5f2e5e06c8692acf0"
+					| "2f119d00226d318e55ddb734a5aea347a215008002f72bfd4db7d76f1ed7f5fc",
+				)
 				| (
 					"lunarc-release",
 					"SKILL.md",

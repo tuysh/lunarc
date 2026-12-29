@@ -39,7 +39,7 @@ lunarc agent --config codex
 
 Si el archivo ya existe, integra solo la entrada `lunarc` bajo la sección correspondiente. Evita redirigir la salida sobre un archivo existente. Revisa las rutas absolutas y mantenlas fuera de Git. Recarga el cliente, revisa sus permisos y pídele que consulte `lunarc_project`. Para otro cliente stdio usa `--config json` y adapta el formato.
 
-Si cambias de carpeta, `lunarc mcp status --check-clients` comprueba las rutas base. `lunarc mcp repair --client codex` propone reparar entradas locales, de Studio o combinadas creadas por el asistente. Revisa la propuesta antes de añadir `--apply`. Si editaste el archivo o añadiste `--map` o `--log`, vuelve a generar la entrada con tus rutas actuales. Para usar de nuevo Studio en una carpeta trasladada hay que [configurar su perfil](studio.md#si-cambias-el-proyecto-o-lunarc-de-carpeta).
+Si cambias de carpeta, `lunarc mcp status --check-clients` comprueba las rutas base. `lunarc mcp repair --client codex` propone reparar entradas locales, de Studio o combinadas creadas por el asistente. Revisa la propuesta antes de añadir `--apply`. Si editaste el archivo o añadiste `--map`, `--log` o `--smoke`, vuelve a generar la entrada con tus rutas actuales. Para usar de nuevo Studio en una carpeta trasladada hay que [configurar su perfil](studio.md#si-cambias-el-proyecto-o-lunarc-de-carpeta).
 
 ## Qué puede pedir el agente
 
@@ -51,6 +51,7 @@ Si cambias de carpeta, `lunarc mcp status --check-clients` comprueba las rutas b
 | `lunarc_assets` | `{}` | Archivos, contenidos que faltan por tipo, pendientes, estado del módulo y selección de modelos. Requiere `[assets]`. |
 | `lunarc_publish` | `{"environment":"staging","place":"main"}` | Modo, reglas del paquete, destinos compartidos y materiales que requieren Studio. Requiere un [entorno](open-cloud.md) y un lugar ya generado. |
 | `lunarc_logs` | `{"level":"error","place":"main"}` | Solo con `--log`. Agrupa ubicaciones locales y recuentos, sin texto de mensajes. |
+| `lunarc_smoke` | `{}` o `{"cursor":"CURSOR"}` | Solo con `--smoke CARPETA --log REGISTRO`. [Prueba de arranque](arranque.md) de cliente y servidor con el mapa, la fase y los estados de cada lado. |
 | `lunarc_map` | `{"focus":"Z001_0006"}` | Solo con `--map`. Examina una zona, pieza o marcador. Con `{}` devuelve un resumen de la entrega. |
 
 Desde v0.25.0, `lunarc_project` incluye [las capacidades de la edición instalada](portatil.md#comprobar-la-edición-desde-un-agente) en `installation`.
@@ -69,6 +70,12 @@ Las rutas se interpretan desde la carpeta donde escribes el comando y deben exis
 - **Para depurar** pide «Dime qué tres líneas concentran más errores. Cuando guarde, comprueba si han vuelto a aparecer». Conserva `nextCursor` y envíalo como `cursor` junto con los mismos filtros. Si `reset` es verdadero, el cursor ya no coincide con el registro, la ventana o los filtros. Descarta el conteo anterior. `trimmed` indica que puede faltar parte del historial. `incompleteLine` indica una línea aún sin terminar. Cada lectura examina como máximo las últimas 1000 líneas completas dentro de 2 MiB. Para seguir todas las llegadas usa [`lunarc logs --follow`](lunarc.md#seguir-output-en-directo).
 - **Para revisar un mapa** pide «Consulta las vistas de la entrega y dime en qué zona conviene revisar el relieve. Abre solo la referencia de materiales si hace falta». El servidor lee `map.json`, de hasta 16 MiB. Las diferencias miden la conversión Blender–GLB. Comprueba el [resultado de Studio](fidelidad.md) con una copia del lugar y capturas comparables.
 - **Antes de publicar** pide «Calcula cuántas subidas serían nuevas y si staging comparte destino con otro entorno». El estado `planned` indica que solo se revisó el plan local. Compara la versión y la huella desde tu terminal. La revisión no demuestra que el juego arranque ni que la cuenta tenga permiso.
+
+## Comprobar una sesión de Play
+
+Después de preparar una prueba con `lunarc smoke prepare -o Arranque`, inicia Play en esa copia, elige el registro de Studio y configura el cliente con `lunarc agent --config codex --log Salida.log --smoke Arranque`. La carpeta de la prueba se interpreta desde la raíz del juego. El servidor fija la copia al iniciarse y rechaza un reemplazo durante la sesión. Solo revisa la evidencia local.
+
+Pide «Comprueba que `smokePlace` corresponde al mapa que me interesa. Con `lunarc_smoke` dime si pasaron las dos comprobaciones y si había rutas exigidas. Guarda el cursor para el siguiente Play». Una prueba preparada o una llamada MCP sin error todavía pueden estar pendientes. Consulta [los estados y las fases](arranque.md#interpretar-el-resultado). Los cursores de `lunarc_smoke` y `lunarc_logs` son independientes.
 
 ## Para integrar un cliente
 

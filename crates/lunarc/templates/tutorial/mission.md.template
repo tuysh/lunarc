@@ -23,3 +23,14 @@ El ejemplo usa la misma función de progreso que las islas. Simula entregas en L
 ## Un error que puedes detectar antes de Play
 
 Ejecuta `lunarc verify`. Las tres reglas de `lunarc.toml` revisan el script del servidor, el del jugador y el módulo compartido en el lugar empaquetado. Para ver el aviso de una ruta equivocada, cambia solo `"config"` por `"configX"` en la última regla y repite la verificación. Devuelve el nombre a `"config"` y comprueba que pasa. Para revisar una copia de Studio, ejecuta `lunarc contract --input copia.rbxlx`.
+
+## Comprobar que aparecieron la meta y el contador
+
+Tras empaquetar, prepara una copia de prueba. Usa una carpeta nueva cada vez.
+
+```bash
+lunarc build
+lunarc smoke prepare -o Arranque --expect-server Workspace/Meta --expect-client PlayerGui/Mision
+```
+
+Abre `Arranque/Play.rbxlx` en Studio sin conectar Rojo. Inicia Play con un jugador. Ejecuta `lunarc smoke check Arranque --wait 75`. Si Studio está en otro equipo, usa una copia del registro del servidor con `--file Salida.log`. La prueba comprueba la meta en el servidor, el panel en el cliente y un intercambio entre ambos. Aún tienes que probar los saltos. Cierra esta copia sin guardarla ni publicarla. Consulta la [guía de arranque](https://github.com/tuysh/lunarc/blob/main/docs/arranque.md) para revisar el resultado con un agente.
