@@ -18,21 +18,30 @@ function installer(t) {
 		fs.symlinkSync("/usr/bin/" + tool, file("tools", tool));
 	}
 	const stub = (name, code) => write("tools/" + name, "#!/bin/sh\n" + code + "\n", 0o755);
+	const env = { PATH: file("tools"), HOME: file("home") };
 	const setup = (...args) => spawnSync(file("lunarc"), ["setup", ...args], {
-		env: { ...process.env, PATH: file("tools"), HOME: file("home") }, encoding: "utf8", timeout: 10000,
+		env, encoding: "utf8", timeout: 10000,
 	});
-	return { file, setup, stub, read, write };
+	return { file, setup, stub, read, write, env };
+}
+
+function sloptorTools(stub) {
+	stub("cmake", 'test "$1" = --version && echo "cmake version 3.18.0"');
+	stub("make", "echo ran > executed; exit 5");
 }
 
 test("setup --check reports all missing prerequisites before starting a build or download", (t) => {
 	const { file, setup, stub } = installer(t);
 	const missing = setup("--check");
 	assert.equal(missing.status, 1, missing.stderr);
-	for (const name of ["rustc", "cargo", "cc", "curl", "unzip"]) assert(missing.stderr.includes("Falta " + name));
+	for (const name of ["rustc", "cargo", "cc", "curl", "unzip", "cmake", "make"]) assert(missing.stderr.includes("Falta " + name));
 	for (const name of ["cc", "cargo", "curl", "unzip"]) stub(name, "echo ran > executed; exit 5");
 	stub("rustc", "echo rustc 1.99.0");
 	assert.match(setup("--check").stderr, /Rust 1.100/);
 	stub("rustc", "echo rustc 1.100.0");
+	assert.equal(setup("--check", "--luau-only").status, 0);
+	assert.match(setup().stderr, /Falta cmake 3\.18/);
+	sloptorTools(stub);
 	const full = setup("--check", "--link");
 	assert.equal(full.status, 0, full.stderr);
 	assert.match(full.stdout, /npm/);
@@ -44,8 +53,43 @@ test("setup --check reports all missing prerequisites before starting a build or
 	assert(!fs.existsSync(file("home")));
 });
 
+test("only the full source build checks CMake, the selected generator and local overrides", (t) => {
+	const { file, setup, stub, env } = installer(t);
+	for (const name of ["cc", "cargo", "curl", "unzip", "distrobox"]) stub(name, "echo ran > executed; exit 5");
+	stub("rustc", "echo rustc 1.100.0");
+	stub("cmake", "echo cmake version 3.17.9");
+	const old = setup("--check");
+	assert.equal(old.status, 1);
+	assert.match(old.stderr, /Falta cmake 3\.18/);
+	assert.match(old.stderr, /--luau-only/);
+	const box = setup("--check", "--distrobox", "rust");
+	assert.equal(box.status, 0, box.stderr);
+	assert.match(box.stdout, /CMake 3\.18/);
+	assert.doesNotMatch(setup("--luau-only", "--check", "--distrobox", "rust").stdout, /CMake/);
+	stub("mi cmake", 'echo "cmake version 4.0.1"; echo "CMake suite"');
+	env.CMAKE = file("tools", "mi cmake");
+	env.CMAKE_GENERATOR = "Ninja";
+	const noNinja = setup("--check");
+	assert.equal(noNinja.status, 1);
+	assert.match(noNinja.stderr, /Falta ninja/);
+	assert.doesNotMatch(noNinja.stderr, /Falta (cmake|make)/);
+	stub("ninja", "echo ran > executed; exit 6");
+	assert.equal(setup("--check").status, 0);
+	stub("rustc", 'echo rustc 1.100.0; echo "host: aarch64-unknown-linux-gnu"');
+	env.CMAKE_aarch64_unknown_linux_gnu = env.CMAKE;
+	env.CMAKE_GENERATOR_aarch64_unknown_linux_gnu = env.CMAKE_GENERATOR;
+	env.CMAKE = "cmake";
+	env.CMAKE_GENERATOR = "Unix Makefiles";
+	assert.equal(setup("--check").status, 0);
+	stub("mi cmake", "echo ran > executed; exit 7");
+	assert.equal(setup("--check", "--luau-only").status, 0);
+	assert(!fs.existsSync(file("executed")));
+	assert(!fs.existsSync(file("target")));
+});
+
 test("setup avoids clobbering a launcher and selects only the manager in lightweight mode", (t) => {
 	const { file, setup, stub, write, read } = installer(t);
+	sloptorTools(stub);
 	for (const name of ["cc", "curl", "unzip"]) stub(name, "exit 7");
 	stub("rustc", "echo rustc 1.100.1");
 	stub("cargo", 'echo "$*" > build-args; exit 9');
@@ -97,6 +141,7 @@ test("setup audits cached downloads without running them or trusting utilities i
 		}
 	}
 	for (const cmd of ["cc", "cargo"]) stub(cmd, "exit 0");
+	sloptorTools(stub);
 	stub("rustc", "echo rustc 1.100.0");
 	stub("curl", 'while [ "$1" != "-o" ]; do shift; done; echo invalid > "$2"');
 	stub("unzip", "echo ran > EXECUTED");

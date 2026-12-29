@@ -6,17 +6,23 @@ Lunarc es el nombre provisional del fork de Sloptor. El comando `./lunarc` coord
 
 Si vas a usar Luau y quieres empezar sin compilar el repositorio, sigue los pasos de la [edición portátil para Linux](portatil.md). Para usar TypeScript o compilar Lunarc, sigue con la instalación desde las fuentes.
 
-Desde la raíz del fork, con Bash, Rust 1.100, un enlazador de C, curl, unzip y las utilidades GNU instaladas, ejecuta una de estas opciones.
+Para compilar desde el repositorio necesitas Bash, Rust 1.100, Cargo, un compilador de C (`cc`), curl, unzip y las utilidades GNU. Elige qué instalar antes de comprobar los requisitos.
+
+- **Solo Luau.** Usa `./lunarc setup --check --luau-only`. El gestor se compila sin Sloptor.
+- **Luau y TypeScript.** La compilación de Sloptor necesita además CMake 3.18 o posterior y Make. Si usas Ninja, define `export CMAKE_GENERATOR=Ninja` antes de comprobar e instalar. Puedes indicar una ruta absoluta al ejecutable con `export CMAKE="/ruta/a/cmake"`. Instala también Node.js y npm para las dependencias de los juegos.
+
+Desde la raíz del repositorio, elige una de estas opciones.
 
 ```bash
-./lunarc setup --check            # Verifica los requisitos sin instalar ni compilar
+./lunarc setup --check            # Revisa la instalación completa sin compilar
+./lunarc setup --check --luau-only # Revisa solo los requisitos de Luau
 ./lunarc setup                    # Rust instalado en el equipo
 ./lunarc setup --luau-only --link # Instala el gestor y las herramientas de Luau sin Sloptor
 ./lunarc setup --distrobox rust   # Rust dentro de un contenedor existente
 ./lunarc setup --link             # Crea ~/.local/bin/lunarc sin reemplazar otro lanzador
 ```
 
-La opción `--distrobox` usa el contenedor indicado solo para Cargo. La carpeta del fork debe estar disponible en el mismo directorio dentro del contenedor. El perfil `fastrel` compila con optimizaciones y sin LTO. El instalador utiliza tres trabajos de Cargo por defecto. Puedes cambiarlo con `CARGO_BUILD_JOBS`.
+Con `--distrobox`, la compilación con Cargo se ejecuta en el contenedor. `--check` revisa el equipo local sin abrirlo. Comprueba dentro del contenedor los requisitos de compilación de la edición que quieras instalar. La carpeta del repositorio debe estar disponible en la misma ruta. El perfil `fastrel` compila con optimizaciones y sin LTO. El instalador utiliza tres trabajos de Cargo por defecto. Puedes cambiarlo con `CARGO_BUILD_JOBS`.
 
 Puedes combinar `--link` y `--distrobox`. Con `~/.local/bin` en tu `PATH`, ejecuta `lunarc --version` desde cualquier carpeta. La versión de Lunarc sigue [SemVer 2.0.0](https://semver.org/lang/es/) desde `v0.1.0` y es independiente de la versión del compilador Sloptor.
 

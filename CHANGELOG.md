@@ -18,6 +18,7 @@ Actualiza el [paquete portátil](docs/portatil.md) o ejecuta `git pull --ff-only
 ### Corregido
 
 - El lanzador reconoce `lunarc help smoke prepare` y `lunarc help smoke check` fuera de un proyecto.
+- [La instalación completa](docs/lunarc.md#preparar-el-entorno) comprueba que CMake sea de la versión 3.18 o posterior y que Make o Ninja estén disponibles según el generador elegido antes de iniciar Cargo. La instalación de Luau y el paquete portátil siguen funcionando sin CMake.
 
 ## [v0.26.0] - 2026-12-29
 

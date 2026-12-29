@@ -172,6 +172,36 @@ fi
 for tool in "${required[@]}"; do
 	command -v "$tool" >/dev/null || missing+=("$tool")
 done
+
+# Only rotor_cli builds mimalloc. Check the native CMake toolchain before
+# starting Cargo, and keep the Luau and portable installs independent of it.
+check_sloptor_tools() {
+	local cmake=${HOST_CMAKE:-${CMAKE:-cmake}} generator=${HOST_CMAKE_GENERATOR:-${CMAKE_GENERATOR:-Unix Makefiles}}
+	local version
+	# cmake-rs prefers native target overrides to HOST_CMAKE and CMAKE.
+	if [[ "$rust" =~ $'\nhost: '([a-zA-Z0-9_-]+) ]]; then
+		local target=${BASH_REMATCH[1]//-/_}
+		local program_key=CMAKE_$target generator_key=CMAKE_GENERATOR_$target
+		cmake=${!program_key:-$cmake}
+		generator=${!generator_key:-$generator}
+	fi
+	if ! version=$(LC_ALL=C "$cmake" --version 2>/dev/null) ||
+		[[ ! "$version" =~ ^cmake\ version\ ([0-9]+)\.([0-9]+) ]] ||
+		(( BASH_REMATCH[1] < 3 || (BASH_REMATCH[1] == 3 && BASH_REMATCH[2] < 18) )); then
+		missing+=("cmake 3.18 o posterior para compilar Sloptor")
+	fi
+	case "$generator" in
+		"Unix Makefiles")
+			command -v gmake >/dev/null || command -v make >/dev/null || command -v smake >/dev/null ||
+				missing+=("make para el generador de CMake")
+			;;
+		Ninja|"Ninja Multi-Config")
+			command -v ninja-build >/dev/null || command -v ninja >/dev/null || command -v samu >/dev/null ||
+				missing+=("ninja para el generador de CMake")
+			;;
+	esac
+}
+
 if [[ -n "$portable" ]]; then
 	rust="Lunarc $version · Luau portátil"
 elif [[ -n "$box" ]]; then
@@ -180,12 +210,15 @@ else
 	for tool in cargo rustc cc; do
 		command -v "$tool" >/dev/null || missing+=("$tool")
 	done
+	rust=
 	if command -v rustc >/dev/null; then
-		rust=$(RUSTUP_AUTO_INSTALL=0 rustc --version 2>/dev/null || true)
+		rust=$(RUSTUP_AUTO_INSTALL=0 rustc --version --verbose 2>/dev/null || true)
 		if [[ ! "$rust" =~ ^rustc\ ([0-9]+)\.([0-9]+)\. ]] || (( BASH_REMATCH[1] < 1 || (BASH_REMATCH[1] == 1 && BASH_REMATCH[2] < 100) )); then
 			missing+=("Rust 1.100 o posterior")
 		fi
 	fi
+	if ! "$light"; then check_sloptor_tools; fi
+	rust=${rust%%$'\n'*}
 fi
 if "$link"; then
 	dest="${HOME:?Define HOME para usar --link}/.local/bin/lunarc"
@@ -201,6 +234,7 @@ if (( ${#missing[@]} )); then
 		echo "Consulta los requisitos del paquete de Luau en LEEME.md." >&2
 	else
 		echo "Revisa los requisitos de docs/lunarc.md. Para usar Rust en Distrobox añade --distrobox NOMBRE." >&2
+		if ! "$light"; then echo "Para trabajar solo con Luau, usa ./lunarc setup --luau-only." >&2; fi
 	fi
 	exit 1
 fi
@@ -208,6 +242,7 @@ if "$check"; then
 	echo "Linux $arch · requisitos locales disponibles"
 	if [[ -n "$box" ]]; then
 		echo "Comprueba Rust 1.100, Cargo y cc dentro de $box antes de instalar."
+		if ! "$light"; then echo "Para Sloptor comprueba también CMake 3.18 o posterior y su generador dentro del contenedor."; fi
 	else
 		echo "$rust"
 	fi

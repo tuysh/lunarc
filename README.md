@@ -6,7 +6,7 @@ Lunarc crea proyectos de Roblox en Linux y sincroniza uno o varios lugares con R
 
 **Luau sin compilar.** Descarga la [edición portátil de Linux](docs/portatil.md) para x86‑64 o ARM64 desde [GitHub Releases](https://github.com/tuysh/lunarc/releases). Verifica el paquete, extráelo en una carpeta nueva y usa `./lunarc setup --link`. Puedes crear tu primer juego sin instalar Rust ni Node.js.
 
-**Desde las fuentes.** Con [los requisitos de Linux](docs/lunarc.md#preparar-el-entorno), ejecuta lo siguiente desde el repositorio. `--link` crea un enlace en `~/.local/bin`. Añade esa carpeta al `PATH` si hace falta. Instala Node.js y npm si vas a usar TypeScript.
+**Desde las fuentes.** Revisa [los requisitos de Linux](docs/lunarc.md#preparar-el-entorno) y ejecuta lo siguiente desde el repositorio. La versión completa usa CMake 3.18 o posterior y Make o Ninja para compilar Sloptor. Para instalar solo Luau añade `--luau-only` a las dos órdenes de `setup`. La opción `--link` crea un enlace en `~/.local/bin`. Instala Node.js y npm si vas a usar TypeScript.
 
 ```bash
 ./lunarc setup --check
