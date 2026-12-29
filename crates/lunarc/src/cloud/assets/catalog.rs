@@ -8,6 +8,7 @@ use std::path::{Component, Path};
 use serde::{Deserialize, Serialize};
 
 use super::super::local::{self, Artifact};
+use super::delivery::{Deliveries, Map, Mode};
 use crate::Result;
 
 const MAX_ENTRIES: usize = 4096;
@@ -33,6 +34,7 @@ pub(super) struct Group {
 #[derive(Serialize, Default)]
 pub(super) struct Catalog {
 	pub groups: BTreeMap<String, Group>,
+	pub maps: Vec<Map>,
 	pub ignored: Vec<String>,
 }
 
@@ -135,7 +137,7 @@ fn files(dir: &Path, depth: usize, entries: &mut usize, out: &mut Vec<std::path:
 }
 
 impl Catalog {
-	pub fn read(root: &Path) -> Result<Self> {
+	pub fn read(root: &Path, mode: Option<Mode>) -> Result<Self> {
 		if !valid_path(root) || root.ancestors().any(Path::is_symlink) {
 			return Err("assets.directory debe ser una carpeta del proyecto sin enlaces ni rutas ocultas.".into());
 		}
@@ -143,6 +145,7 @@ impl Catalog {
 		let mut entries = 0;
 		files(root, 0, &mut entries, &mut paths).map_err(|e| format!("Revisa {}. {e}", root.display()))?;
 		paths.sort();
+		let deliveries = Deliveries::read(root, &paths, mode)?;
 		let mut result = Self::default();
 		for path in paths {
 			let key = path.strip_prefix(root)?.to_string_lossy().replace('\\', "/");
@@ -151,13 +154,14 @@ impl Catalog {
 				.and_then(|s| s.to_str())
 				.unwrap_or_default()
 				.to_ascii_lowercase();
-			let Some((kind, mime)) = format(&ext) else {
+			let Some((kind, mime)) = format(&ext).filter(|_| !deliveries.excluded(&path)) else {
 				result.ignored.push(key);
 				continue;
 			};
 			let data = local::read(&path, MAX_BYTES).map_err(|e| format!("{key} · {e}"))?;
 			validate(mime, &data).map_err(|e| format!("{key} · {e}"))?;
 			let file = Artifact::new(&path, &data, mime)?;
+			deliveries.check(&file)?;
 			let group = result.groups.entry(file.sha256.clone()).or_insert_with(|| Group {
 				kind,
 				file,
@@ -175,6 +179,7 @@ impl Catalog {
 			}
 			group.keys.push(key);
 		}
+		result.maps = deliveries.maps;
 		Ok(result)
 	}
 }

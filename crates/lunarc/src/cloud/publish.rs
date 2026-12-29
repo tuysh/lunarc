@@ -94,6 +94,21 @@ impl Destination<'_> {
 		json!({"environment": self.env, "place":self.place.alias, "placeId":self.id.to_string(),"mode":self.mode})
 	}
 
+	fn shared_with(&self, environments: &Environments) -> Vec<Value> {
+		let mut shared = Vec::new();
+		for (name, env) in environments {
+			if name == self.env {
+				continue;
+			}
+			for (alias, id) in &env.places {
+				if id.get() == self.id {
+					shared.push(json!({"environment":name, "place":alias, "mode":env.mode}));
+				}
+			}
+		}
+		shared
+	}
+
 	fn snapshot(&self) -> Result<(Artifact, Snapshot)> {
 		let path = &self.place.output;
 		let bytes = local::read(path, 100 * 1024 * 1024).map_err(|e| {
@@ -151,7 +166,8 @@ impl Destination<'_> {
 		}
 		report["studioOnly"] = json!(classes);
 		let plan = json!({"schema":1, "command":"publish", "target":self.target(),
-			"file":artifact, "contract":config.contract, "studioOnly": classes});
+			"file":artifact, "contract":config.contract, "studioOnly": classes,
+			"sharedWith": report["sharedWith"]});
 		report["confirmation"] = json!(sha256(&serde_json::to_vec(&plan)?)?);
 		Ok(copy)
 	}
@@ -244,6 +260,7 @@ impl Publish {
 		let target = self.destination(&config)?;
 		let mut report = json!({
 			"kind":"publish", "ok":true, "target":target.target(),
+			"sharedWith":target.shared_with(&config.publish),
 			"state":"planned", "uploadAttempted":false, "operation":null,
 		});
 		let wait = self.wait.unwrap_or(0);
@@ -306,6 +323,13 @@ fn display(report: &Value) -> io::Result<()> {
 		"GUARDAR SIN PUBLICAR"
 	};
 	writeln!(out, "{mode} · {environment} · {place} · Place ID {id}")?;
+	for other in report["sharedWith"].as_array().into_iter().flatten() {
+		writeln!(
+			out,
+			"Aviso · El mismo lugar se usa en {} · mapa {} · modo {}.",
+			other["environment"], other["place"], other["mode"]
+		)?;
+	}
 	if let Some(warning) = report["warning"].as_str() {
 		writeln!(out, "Aviso · {warning} · {}", report["studioOnly"])?;
 	}

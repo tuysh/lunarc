@@ -54,6 +54,9 @@ pub(super) fn publish(data: &Value, ok: bool) -> Result<Digest> {
 		"revisar el diagnóstico"
 	};
 	let mut digest = Digest::new("publish", ok, format!("{state} · {mode} · {note}"));
+	if let Some(shared) = data["sharedWith"].as_array().filter(|v| !v.is_empty()) {
+		digest.push(format!("Lugar compartido · otros entornos={}", shared.len()));
+	}
 	if let Some(classes) = data["studioOnly"].as_object() {
 		let count = total(classes.values().map(number).collect::<Result<Vec<_>>>()?)?;
 		if count > 0 {

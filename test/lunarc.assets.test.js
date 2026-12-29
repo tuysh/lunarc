@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
@@ -416,4 +417,48 @@ test("GLB review checks the binary chunk and all material references, including 
 		assert.equal(check(cmd).summary.uploads, 1);
 	}
 	assert.deepEqual(requests(), []);
+});
+
+test("a map delivery never silently includes both the combined GLB and every zone", t => {
+	const { file, config, write, check, simulate, requests, read } = game(t);
+	const hashes = createHash("sha256").update(glb).digest("hex");
+	const base = "Juego/assets/Isla/";
+	const entries = ["Mapa.glb", "zonas/Z001.glb", "zonas/Z002.glb"];
+	const artifacts = entries.map(path => ({ path, bytes: glb.length, sha256: hashes }));
+	const manifest = base + "map.json";
+	const deliver = () => write(manifest, JSON.stringify({ action: "map", ok: true, schemaVersion: 1, artifacts }));
+	const select = mode => write(settings, config + 'map_mode = "' + mode + '"\n');
+	for (const key of entries) write(base + key, glb);
+	assert.match(check(cmd, 2).error, /map.json/);
+	deliver();
+	assert.match(check(cmd, 2).error, /map_mode/);
+	select("combined");
+	const full = check(cmd);
+	assert.deepEqual(full.maps, [{ path: "Isla/map.json", mode: "combined", selected: 1, excluded: 2 }]);
+	assert.deepEqual(full.items[0].paths, ["Isla/Mapa.glb"]);
+	select("both");
+	assert.equal(check(cmd).summary.files, 3);
+	select("zones");
+	const zones = check(cmd);
+	assert.deepEqual(zones.items[0].paths, ["Isla/zonas/Z001.glb", "Isla/zonas/Z002.glb"]);
+	assert.equal(check(apply(full), 2).state, "invalid");
+	artifacts[2].sha256 = "0".repeat(64);
+	deliver();
+	assert.match(check(apply(zones), 2).error, /difiere/);
+	artifacts[2].sha256 = hashes;
+	deliver();
+	fs.unlinkSync(file(base + entries[1]));
+	assert.match(check(cmd, 2).error, /Falta/);
+	write(base + entries[1], glb);
+	assert.deepEqual(requests(), []);
+	simulate(created("123", "Model"));
+	assert.equal(check(apply(zones)).state, "synced");
+	assert.equal(requests().length, 1);
+	assert.doesNotMatch(read(moduleFile), /Mapa\.glb/);
+	select("combined");
+	const changed = check(cmd);
+	assert.equal(changed.summary.uploads, 0);
+	check(apply(changed), 0, offline);
+	assert.match(read(moduleFile), /Mapa\.glb/);
+	assert.doesNotMatch(read(moduleFile), /Z001\.glb/);
 });

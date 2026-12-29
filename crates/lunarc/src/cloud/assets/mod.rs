@@ -2,6 +2,7 @@
 //! content-addressed receipts shared by developers of the same project.
 
 mod catalog;
+mod delivery;
 mod module;
 mod state;
 mod sync;
@@ -26,6 +27,7 @@ pub struct Settings {
 	owner: String,
 	directory: Option<PathBuf>,
 	module: Option<PathBuf>,
+	map_mode: Option<delivery::Mode>,
 }
 
 impl Settings {
@@ -120,6 +122,7 @@ fn describe(catalog: &Catalog, store: &Store, all: bool, report: &mut Value) -> 
 		items.push(item);
 	}
 	report["items"] = json!(items);
+	report["maps"] = json!(catalog.maps);
 	report["ignored"] = json!(catalog.ignored);
 	report["summary"] = json!({
 		"files": counts.files, "unique":catalog.groups.len(), "uploads":counts.uploads,
@@ -201,7 +204,7 @@ impl Assets {
 		if self.pending_only {
 			return self.pending(&settings.owner, &mut store, report);
 		}
-		let catalog = Catalog::read(settings.root())?;
+		let catalog = Catalog::read(settings.root(), settings.map_mode)?;
 		let (module, current) = Module::review(&config.project, settings.module.as_deref(), &catalog, &store)?;
 		let counts = describe(&catalog, &store, self.all, report)?;
 		report["directory"] = json!(settings.root());
@@ -243,7 +246,8 @@ impl Assets {
 			if report["state"] != "planned" {
 				return Ok(());
 			}
-			if serde_json::to_vec(&Catalog::read(settings.root())?)? != serde_json::to_vec(&catalog)? {
+			if serde_json::to_vec(&Catalog::read(settings.root(), settings.map_mode)?)? != serde_json::to_vec(&catalog)?
+			{
 				return Err("Los recursos cambiaron durante el envío. Se conservaron los recibos. Revisa antes de generar el módulo.".into());
 			}
 		}
@@ -320,6 +324,13 @@ fn display(report: &Value) -> io::Result<()> {
 			summary["blocked"]
 		)?;
 		writeln!(out, "Módulo · {} · Inventario · {LOCK}", report["module"]["path"])?;
+	}
+	for map in report["maps"].as_array().into_iter().flatten() {
+		writeln!(
+			out,
+			"Mapa · {} · {} · {} GLB elegidos · {} excluidos",
+			map["path"], map["mode"], map["selected"], map["excluded"]
+		)?;
 	}
 	if let Some(items) = report["items"].as_array() {
 		for item in items {

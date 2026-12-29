@@ -16,7 +16,7 @@ mode = "publish"
 places = { main = 333333 }
 ```
 
-El nombre del entorno es libre y no concede permisos. `save`, el valor predeterminado, guarda una versión en Roblox sin publicarla. `publish` publica una versión del lugar. Ambos modifican Roblox al aplicar el plan. Usa un lugar separado de pruebas para los primeros ensayos. Revisa el ID aunque el nombre diga `staging`. Si dos entornos apuntan al mismo ID, afectan al mismo lugar.
+El nombre del entorno es libre y no concede permisos. `save`, el valor predeterminado, guarda una versión en Roblox sin publicarla. `publish` publica una versión del lugar. Ambos modifican Roblox al aplicar el plan. Usa un lugar separado de pruebas para los primeros ensayos. Revisa el ID aunque el nombre diga `staging`. Si dos entornos apuntan al mismo ID, afectan al mismo lugar. El plan lo indica con un aviso y enumera las coincidencias en `sharedWith`, aunque los mapas se llamen de otra manera. Un cambio en esas coincidencias invalida la huella.
 
 ## Revisar sin conexión
 
@@ -119,6 +119,18 @@ La revisión funciona sin conexión ni credenciales. `--all` añade al informe l
 | `.glb`, `.fbx` | `Model` | GLB 2.0 con mallas y dependencias incluidas. En FBX incorpora las texturas. El resultado es un paquete. `MeshPart.MeshId` requiere el ID de una malla individual. |
 
 Se comprueban cabeceras y ciertos límites locales. Roblox decide si acepta el contenido. El límite local es de 20 000 000 bytes por archivo y 4096 entradas por carpeta de trabajo, incluidos los subdirectorios. Se omiten nombres ocultos y se enumeran las extensiones ignoradas. Se rechazan enlaces, archivos especiales y rutas fuera del proyecto. Para importar un escenario con control de escala, materiales y colisiones, sigue la [guía de mapas](mapas.md). Un ID de paquete por sí solo no monta el escenario.
+
+### Elegir la representación de un mapa de Blender
+
+Puedes conservar la entrega completa de `lunarc model map` en `assets/Costa/`. Lunarc comprueba los GLB seleccionados contra los tamaños y las huellas de `map.json`, sin subir la guía, las páginas HTML ni la maqueta. Si existen tanto `Mapa.glb` como archivos en `zonas/`, elige una estrategia en la sección `[assets]` que ya tienes.
+
+| Ajuste | Resultado para una isla con cuatro zonas |
+| --- | --- |
+| `map_mode = "combined"` | Un GLB para el mapa completo, si cabe en el límite por archivo. |
+| `map_mode = "zones"` | Cuatro GLB. Cambiar una zona puede reutilizar los otros tres. |
+| `map_mode = "both"` | Ambas representaciones. El mapa completo repite la geometría de las cuatro zonas. |
+
+La elección se aplica a todas las entregas de la carpeta. El campo `maps` de `--json` indica qué se seleccionó y qué se dejó fuera. Un GLB suelto no requiere esta opción. Antes de subir, Lunarc comprueba que estén presentes el bloque binario y las texturas PNG o JPEG integradas, y revisa las referencias de los materiales. Para comprobar cómo se ven, abre la [comparación de la entrega](fidelidad.md#comparar-una-captura-de-studio).
 
 ### Crear y reanudar
 

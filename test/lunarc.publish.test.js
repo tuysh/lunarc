@@ -217,3 +217,19 @@ test("a publish plan calls out unsupported materials, wraps and solid geometry b
 	assert.deepEqual(check([...stage.slice(0, -1), "game"]).studioOnly, classes);
 	assert.deepEqual(requests(), []);
 });
+
+test("a shared staging and production destination warns even across aliases and changes the approval fingerprint", t => {
+	const { check, config, manifest, ok, requests, write } = prepare(t);
+	const first = check(stage);
+	assert.deepEqual(first.sharedWith, []);
+	write(config, manifest.replace("lobby = 801", "game = 701"));
+	const shared = check(stage);
+	assert.deepEqual(shared.sharedWith, [{ environment: "prod", place: "game", mode: "publish" }]);
+	assert.match(ok(stage), /Aviso.*mismo lugar.*prod.*game/);
+	assert.match(ok(["context", "--from", "-"], { input: JSON.stringify(shared) }), /otros entornos=1/);
+	assert.notEqual(first.confirmation, shared.confirmation);
+	assert.equal(check(apply(stage, first), 2).uploadAttempted, false);
+	write(config, manifest);
+	assert.equal(check(apply(stage, shared), 2).uploadAttempted, false);
+	assert.deepEqual(requests(), []);
+});

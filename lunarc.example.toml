@@ -62,3 +62,4 @@ port = 34873
 # owner = "group:123456"
 # directory = "assets"
 # module = "src/shared/Assets.ts"  # Usa Assets.luau para proyectos Luau.
+# map_mode = "zones"  # Si hay una entrega de Lunarc con Mapa.glb y zonas/.
