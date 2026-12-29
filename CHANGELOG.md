@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.35.0] - 2026-12-29
+
+Actualiza el [paquete para Linux](docs/portatil.md) o usa `git pull --ff-only` y `./lunarc setup`. Prueba `lunarc profile diff --example -o Ejemplo` y abre `Ejemplo/Comparar.html`. Para renovar la skill opcional ejecuta `lunarc skills install --only lunarc-performance --update`.
+
 ### Añadido
 
 - [Mediciones de rendimiento en Play](docs/rendimiento.md) con `lunarc profile probe`. Genera una consulta Luau para el cliente o servidor y distingue el calentamiento de cada vuelta.
@@ -456,7 +460,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.34.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.35.0...dev
+[v0.35.0]: https://github.com/tuysh/lunarc/compare/v0.34.0...v0.35.0
 [v0.34.0]: https://github.com/tuysh/lunarc/compare/v0.33.0...v0.34.0
 [v0.33.0]: https://github.com/tuysh/lunarc/compare/v0.32.0...v0.33.0
 [v0.32.0]: https://github.com/tuysh/lunarc/compare/v0.31.0...v0.32.0
