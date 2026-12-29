@@ -6,6 +6,9 @@ use serde_json::Value;
 use super::{Digest, label};
 use crate::Result;
 
+mod map;
+pub(super) use map::focus;
+
 const INVALID: &str = "Informe incompleto o contradictorio. Consulta el JSON original de Lunarc.";
 
 fn number(value: &Value) -> Result<u64> {
@@ -232,35 +235,15 @@ fn model(data: &Value, ok: bool) -> Result<Digest> {
 	let meshes = number(&data["meshCount"])?;
 	let triangles = number(&data["triangles"])?;
 	let issues = data["issues"].as_array().ok_or(INVALID)?;
-	let summary = format!(
-		"{action} · mallas={meshes} triángulos={triangles} incidencias={}",
-		issues.len()
-	);
+	let total = if action == "verify-map" && data["comparison"].is_object() {
+		number(&data["comparison"]["failures"])?
+	} else {
+		issues.len() as u64
+	};
+	let summary = format!("{action} · mallas={meshes} triángulos={triangles} incidencias={total}");
 	let mut digest = Digest::new("model", ok, summary);
 	if action == "verify-map" {
-		let files = number(&data["files"])?;
-		let verified = number(&data["verifiedFiles"])?;
-		if verified > files || (ok && verified != files) {
-			return Err(INVALID.into());
-		}
-		digest.push(format!("archivos={verified}/{files}"));
-		let check = &data["comparison"];
-		if !check.is_null() {
-			let matched = number(&check["checked"])?;
-			let expected = number(&check["expected"])?;
-			let missing = number(&check["missing"])?;
-			let failures = number(&check["failures"])?;
-			let omitted = number(&check["omitted"])?;
-			if matched.checked_add(missing) != Some(expected)
-				|| (ok && failures > 0)
-				|| failures.checked_sub(omitted) != Some(issues.len() as u64)
-			{
-				return Err(INVALID.into());
-			}
-			digest.push(format!(
-				"montaje={matched}/{expected} ausentes={missing} diferencias={failures}"
-			));
-		}
+		map::verification(data, &mut digest, issues.len() as u64)?;
 	}
 	let before_issues = digest.total;
 	for severity in ["error", "warning"] {
@@ -269,9 +252,11 @@ fn model(data: &Value, ok: bool) -> Result<Digest> {
 				return Err(INVALID.into());
 			}
 			let code = key(&issue["code"])?;
-			let object = issue["object"]
-				.as_str()
-				.map_or(String::new(), |name| format!(" · {}", label(name)));
+			let object = if issue["object"].is_string() {
+				format!(" · {}", target(&issue["object"])?)
+			} else {
+				String::new()
+			};
 			digest.push(format!("{severity} {code}{object}"));
 		}
 	}

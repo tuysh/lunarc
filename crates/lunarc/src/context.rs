@@ -25,6 +25,9 @@ pub struct Context {
 	/// Lee un informe JSON de Lunarc en lugar de un proyecto. Usa - para la entrada estándar.
 	#[usage(long, value_name = "INFORME", conflicts = "--place", value_hint = usage_rs::ValueHint::FilePath)]
 	from: Option<PathBuf>,
+	/// Con --from map.json, muestra una zona (Z002), una malla (`Z002_0001`) o un marcador (`COL_Suelo`).
+	#[usage(long, value_name = "ID")]
+	focus: Option<String>,
 	/// Presupuesto de salida en bytes UTF-8, entre 256 y 65536, incluido el salto final.
 	#[usage(long, default = "1600")]
 	max_bytes: usize,
@@ -52,8 +55,16 @@ impl Context {
 				read_file(file)?
 			};
 			let data = serde_json::from_slice(&source).map_err(|_| "Se esperaba un único informe JSON de Lunarc.")?;
-			(reports::summarize(&data)?, source.len())
+			let digest = if let Some(id) = &self.focus {
+				reports::focus(&data, id)?
+			} else {
+				reports::summarize(&data)?
+			};
+			(digest, source.len())
 		} else {
+			if self.focus.is_some() {
+				return Err("Usa --focus con --from Entrega/map.json.".into());
+			}
 			env::set_current_dir(self.project.root()?)?;
 			let source = read_file(Path::new(FILE))?;
 			let config = Config::parse(std::str::from_utf8(&source)?)?;

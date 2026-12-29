@@ -132,3 +132,55 @@ test("context rejects malformed reports, unsafe file kinds and out-of-range limi
 	for (const name of ["large", "link", ".", "/dev/null"]) assert.equal(cli(["context", "--from", name]).status, 2);
 	for (const size of ["255", "65537"]) assert.equal(cli([...fromStdin, "--max-bytes", size]).status, 2);
 });
+
+test("context focuses on one Blender zone, mesh or collider without sharing unrelated names or source fields", (t) => {
+	const { cli, ok } = sandbox(t);
+	const size = [2, 3.5, 4];
+	const center = [1.0019, -0.00001, -5.38];
+	const zone = {
+		id: "Z001", name: "Pórtico", meshCount: 1, triangles: 24, file: "zonas/Z001.glb", studs: { size },
+		meshes: [{ id: "Z001_0001", name: "Arco", triangles: 24, center, size, pivot: [0, 0, 2] }],
+		markers: [{ name: "COL_Suelo", class: "Part", center, size }],
+	};
+	const data = {
+		ok: true, action: "map", schemaVersion: 1, source: "/home/private",
+		zones: [zone, { id: "Z002", name: "Otra", meshes: [], markers: [{ name: "COL_PRIVATE" }] }],
+	};
+	const input = JSON.stringify(data);
+	const focus = (...args) => [...fromStdin, "--focus", ...args];
+	const result = (id) => ok(focus(id), { input });
+	const region = result("Z001");
+	assert.match(region, /Pórtico.*marcadores=1.*zonas\/Z001.glb.*Z001_0001.*Arco.*COL_Suelo/);
+	assert.doesNotMatch(region, /private|Otra|COL_PRIVATE/);
+	const piece = result("Z001_0001");
+	assert.match(piece, /Arco.*centro=\(1.002,0,-5.38\).*tamaño=\(2,3.5,4\).*pivote=\(0,0,2\)/);
+	assert.doesNotMatch(piece, /COL_|Otra/);
+	const marker = result("COL_Suelo");
+	assert.match(marker, /Part · COL_Suelo.*centro/);
+	assert.doesNotMatch(marker, /Arco|pivote|Otra/);
+	assert.ok(Buffer.byteLength(ok(focus("Z001", "--max-bytes", "256"), { input })) <= 256);
+	assert.equal(cli(focus("Z003"), { input }).status, 2);
+	assert.equal(cli(["context", "--focus", "Z001"]).status, 2);
+	assert.equal(cli(focus("Z001"), { input: '{"ok":true,"action":"verify-map"}' }).status, 2);
+	assert.equal(cli(focus("Z001"), { input: JSON.stringify({ ...data, zones: [zone, zone] }) }).status, 2);
+	const changed = structuredClone(data);
+	changed.zones[0].meshes[0].center = [5, 1];
+	assert.equal(cli(focus("Z001_0001"), { input: JSON.stringify(changed) }).status, 2);
+	assert.equal(cli(focus("Z001"), { input: JSON.stringify({ ...data, ok: false }) }).status, 1);
+});
+
+test("map comparison summaries count failures already omitted by the verifier", (t) => {
+	const { cli } = sandbox(t);
+	const data = {
+		action: "verify-map", ok: false, files: 9, verifiedFiles: 9, meshCount: 80, triangles: 105,
+		issues: [{ code: "MAP_MISSING", severity: "error", object: "Z001_0002", message: "PRIVATE" }],
+		comparison: { expected: 80, checked: 0, missing: 80, failures: 80, omitted: 79 },
+	};
+	const result = cli(fromStdin, { input: JSON.stringify(data) });
+	assert.equal(result.status, 1, result.stderr);
+	assert.match(result.stdout, /incidencias=80/);
+	assert.doesNotMatch(result.stdout, /PRIVATE/);
+	assert.equal(JSON.parse(result.stdout).omitted, 79);
+	data.comparison.missing++;
+	assert.equal(cli(fromStdin, { input: JSON.stringify(data) }).status, 2);
+});

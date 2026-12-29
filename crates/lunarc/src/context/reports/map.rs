@@ -1,0 +1,146 @@
+//! Target a single zone or piece without copying the rest of a Blender inventory.
+
+use serde_json::Value;
+
+use super::{Digest, INVALID, flag, key, number, target};
+use crate::Result;
+
+pub(super) fn verification(data: &Value, digest: &mut Digest, shown: u64) -> Result<()> {
+	let files = number(&data["files"])?;
+	let verified = number(&data["verifiedFiles"])?;
+	if verified > files || files == 0 || (digest.ok && verified != files) {
+		return Err(INVALID.into());
+	}
+	digest.push(format!("archivos={verified}/{files}"));
+	let check = &data["comparison"];
+	if check.is_null() {
+		if files - verified != shown {
+			return Err(INVALID.into());
+		}
+		return Ok(());
+	}
+	let matched = number(&check["checked"])?;
+	let expected = number(&check["expected"])?;
+	let missing = number(&check["missing"])?;
+	let failures = number(&check["failures"])?;
+	let omitted = number(&check["omitted"])?;
+	if verified != files
+		|| matched.checked_add(missing) != Some(expected)
+		|| expected == 0
+		|| digest.ok != (failures == 0)
+		|| missing > failures
+		|| failures.checked_sub(omitted) != Some(shown)
+	{
+		return Err(INVALID.into());
+	}
+	digest.push(format!(
+		"montaje={matched}/{expected} ausentes={missing} diferencias={failures}"
+	));
+	digest.total = digest.total.checked_add(usize::try_from(omitted)?).ok_or(INVALID)?;
+	Ok(())
+}
+
+fn vector(data: &Value) -> Result<String> {
+	let values = data.as_array().filter(|v| v.len() == 3).ok_or(INVALID)?;
+	let mut parts = Vec::new();
+	for value in values {
+		let n = value
+			.as_f64()
+			.filter(|n| n.abs() <= f64::from(f32::MAX))
+			.ok_or(INVALID)?;
+		let n = if n.abs() < 0.0005 { 0.0 } else { n };
+		let raw = format!("{n:.3}");
+		parts.push(raw.trim_end_matches('0').trim_end_matches('.').to_owned());
+	}
+	Ok(format!("({})", parts.join(",")))
+}
+
+fn zone_summary(zone: &Value, digest: &mut Digest) -> Result<()> {
+	let meshes = zone["meshes"].as_array().ok_or(INVALID)?;
+	let markers = zone["markers"].as_array().ok_or(INVALID)?;
+	if number(&zone["meshCount"])? != meshes.len() as u64 {
+		return Err(INVALID.into());
+	}
+	digest.push(format!(
+		"mallas={} triángulos={} marcadores={}",
+		meshes.len(),
+		number(&zone["triangles"])?,
+		markers.len()
+	));
+	if !meshes.is_empty() {
+		digest.push(format!(
+			"tamaño={} studs · {}",
+			vector(&zone["studs"]["size"])?,
+			target(&zone["file"])?
+		));
+	}
+	for mesh in meshes {
+		digest.push(format!(
+			"{} · {} · {} triángulos",
+			key(&mesh["id"])?,
+			target(&mesh["name"])?,
+			number(&mesh["triangles"])?
+		));
+	}
+	for marker in markers {
+		digest.push(format!("{} · {}", key(&marker["class"])?, target(&marker["name"])?));
+	}
+	Ok(())
+}
+
+fn piece_summary(piece: &Value, digest: &mut Digest) -> Result<()> {
+	let name = target(&piece["name"])?;
+	if piece["id"].is_string() {
+		digest.push(format!(
+			"{} · {name} · {} triángulos",
+			key(&piece["id"])?,
+			number(&piece["triangles"])?
+		));
+	} else {
+		digest.push(format!("{} · {name}", key(&piece["class"])?));
+	}
+	digest.push(format!("centro={} studs", vector(&piece["center"])?));
+	digest.push(format!("tamaño={} studs", vector(&piece["size"])?));
+	if !piece["pivot"].is_null() {
+		digest.push(format!("pivote={} studs", vector(&piece["pivot"])?));
+	}
+	Ok(())
+}
+
+pub(in crate::context) fn focus(data: &Value, id: &str) -> Result<Digest> {
+	if data["action"] != "map" || data["schemaVersion"] != 1 || id.is_empty() {
+		return Err("Usa --focus con un identificador de zona, malla o marcador de map.json.".into());
+	}
+	let mut result = None;
+	for zone in data["zones"].as_array().ok_or(INVALID)? {
+		let zid = key(&zone["id"])?;
+		let mut entries = zone["meshes"]
+			.as_array()
+			.ok_or(INVALID)?
+			.iter()
+			.filter(|m| m["id"] == id)
+			.chain(
+				zone["markers"]
+					.as_array()
+					.ok_or(INVALID)?
+					.iter()
+					.filter(|m| m["name"] == id),
+			);
+		let entry = entries.next();
+		if zid != id && entry.is_none() {
+			continue;
+		}
+		if result.is_some() || entries.next().is_some() || (zid == id && entry.is_some()) {
+			return Err("El identificador no es único en map.json.".into());
+		}
+		let mut digest = Digest::new("model", flag(&data["ok"])?, format!("map · {zid}"));
+		digest.push(target(&zone["name"])?);
+		if let Some(piece) = entry {
+			piece_summary(piece, &mut digest)?;
+		} else {
+			zone_summary(zone, &mut digest)?;
+		}
+		result = Some(digest);
+	}
+	result.ok_or_else(|| "No se encontró ese identificador en map.json. Revisa la versión del mapa.".into())
+}
