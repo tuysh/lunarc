@@ -4,6 +4,11 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- Catorce skills nuevas sobre diseño de juegos, sistemas de Roblox, pruebas y ahorro de contexto. El catálogo de 17 guías se puede consultar sin conexión con `lunarc skills search "TEMA"` y filtrar con `--pack`.
+- Los asistentes y `--skills-pack` permiten elegir un grupo por proyecto. Las opciones `core`, `design`, `systems`, `quality`, `lean` y `all` también funcionan con `skills install` y `status` mediante `--pack`. Sin grupo, las instalaciones conservan la selección básica de tres guías.
+
 ## [v0.13.0] - 2026-12-29
 
 Actualiza el repositorio con `git pull --ff-only` y repite `./lunarc setup`. Instala Blender solo si quieres crear, revisar, exportar o renderizar escenas. Para renovar la guía anterior usa `lunarc skills install --only lunarc-modeling --update` en el proyecto con el cliente que elegiste.

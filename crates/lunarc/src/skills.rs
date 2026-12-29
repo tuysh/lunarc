@@ -6,42 +6,14 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use tempfile::NamedTempFile;
+use usage_rs::spec::ValueEnum as _;
 
 use crate::manifest::ProjectDir;
 use crate::{Result, prompt};
 
-#[derive(Serialize)]
-struct Skill {
-	name: &'static str,
-	#[serde(skip)]
-	text: &'static str,
-	description: &'static str,
-}
+mod catalog;
 
-const CATALOG: &[Skill] = &[
-	Skill {
-		name: "lunarc-dev",
-		text: include_str!("../templates/skills/lunarc-dev/SKILL.md"),
-		description: "Luau, TypeScript, Rojo, depuración y pruebas locales",
-	},
-	Skill {
-		name: "lunarc-studio",
-		text: include_str!("../templates/skills/lunarc-studio/SKILL.md"),
-		description: "Conexión MCP, permisos de Studio y subidas con Open Cloud",
-	},
-	Skill {
-		name: "lunarc-modeling",
-		text: include_str!("../templates/skills/lunarc-modeling/SKILL.md"),
-		description: "Modelado en Blender, mallas y exportación FBX o GLB",
-	},
-];
-
-fn find(name: &str) -> Result<&'static Skill> {
-	CATALOG
-		.iter()
-		.find(|item| item.name == name)
-		.ok_or_else(|| "Skill desconocida. Consulta lunarc skills list.".into())
-}
+use catalog::{CATALOG, Pack, Skill, find};
 
 #[derive(Debug, usage_rs::Args)]
 pub struct Skills {
@@ -53,6 +25,8 @@ pub struct Skills {
 enum Action {
 	/// Enumera las guías incluidas en Lunarc.
 	List(List),
+	/// Busca por tema sin conectarse a Internet, por ejemplo «ahorrar tokens».
+	Search(Search),
 	/// Lee una guía completa sin instalarla.
 	Show(Show),
 	/// Revisa las copias instaladas en este proyecto.
@@ -62,7 +36,19 @@ enum Action {
 }
 
 #[derive(Debug, usage_rs::Args)]
+struct Search {
+	/// Una palabra o frase entre comillas.
+	#[usage(arg, value_name = "TEMA")]
+	query: String,
+	#[usage(flatten)]
+	options: List,
+}
+
+#[derive(Debug, usage_rs::Args)]
 struct List {
+	/// Filtra por grupo. La lista completa incluye todos los grupos.
+	#[usage(long, value_enum)]
+	pack: Option<Pack>,
 	#[usage(long)]
 	json: bool,
 }
@@ -70,7 +56,7 @@ struct List {
 #[derive(Debug, usage_rs::Args)]
 struct Show {
 	/// Nombre de la guía incluida en Lunarc.
-	#[usage(arg, choices("lunarc-dev", "lunarc-studio", "lunarc-modeling"))]
+	#[usage(arg, complete = catalog::names)]
 	name: String,
 }
 
@@ -82,8 +68,11 @@ struct Selection {
 	#[usage(long, choices("codex", "claude", "vscode", "cursor"), default = "codex")]
 	client: String,
 	/// Solo una de las guías del catálogo.
-	#[usage(long, choices("lunarc-dev", "lunarc-studio", "lunarc-modeling"))]
+	#[usage(long, complete = catalog::names)]
 	only: Option<String>,
+	/// Grupo de guías. Sin selección se usa core.
+	#[usage(long, value_enum, conflicts = "--only")]
+	pack: Option<Pack>,
 	#[usage(long)]
 	json: bool,
 }
@@ -103,12 +92,12 @@ struct Install {
 impl Skills {
 	pub fn run(self) -> Result<u8> {
 		match self.command {
-			Action::List(list) if list.json => writeln!(io::stdout(), "{}", serde_json::to_string(CATALOG)?)?,
-			Action::List(_) => {
-				for skill in CATALOG {
-					writeln!(io::stdout(), "{} · {}", skill.name, skill.description)?;
-				}
-			}
+			Action::List(list) => catalog::list(list.pack.unwrap_or(Pack::All), None, list.json)?,
+			Action::Search(search) => catalog::list(
+				search.options.pack.unwrap_or(Pack::All),
+				Some(&search.query),
+				search.options.json,
+			)?,
 			Action::Show(show) => write!(io::stdout(), "{}", find(&show.name)?.text)?,
 			Action::Status(selection) => return selection.run(None),
 			Action::Install(install) => return install.selection.run(Some(&install)),
@@ -123,7 +112,7 @@ impl Selection {
 		let preview = options.is_some_and(|option| option.dry_run);
 		let update = options.is_some_and(|option| option.update);
 		let root = self.project.root()?;
-		let mut plan = Plan::inspect(&root, &self.client, self.only.as_deref())?;
+		let mut plan = Plan::inspect(&root, &self.client, self.pack.unwrap_or_default(), self.only.as_deref())?;
 		let blocked = plan.blocked(update).is_some();
 		if install && !preview && !blocked {
 			plan.write()?;
@@ -154,7 +143,7 @@ impl Selection {
 /// The wizard never enables skills implicitly, even with --yes or --client.
 #[derive(Debug, usage_rs::Args)]
 pub struct Options {
-	/// Añade las tres skills de Lunarc en este proyecto.
+	/// Añade las tres guías básicas, salvo que elijas otro grupo.
 	#[usage(long, conflicts = "--no-skills")]
 	skills: bool,
 	/// Omite la pregunta sobre skills.
@@ -163,22 +152,31 @@ pub struct Options {
 	/// Instala las guías para este cliente, incluso sin MCP.
 	#[usage(long, choices("codex", "claude", "vscode", "cursor"), conflicts = "--no-skills")]
 	skills_client: Option<String>,
+	/// Añade al proyecto solo el grupo de guías elegido.
+	#[usage(long, value_enum, conflicts = "--no-skills")]
+	skills_pack: Option<Pack>,
 }
 
 impl Options {
 	pub fn choose(self, root: &Path, interactive: bool, mcp: Option<&str>) -> Result<Plan> {
-		let explicit = self.skills || self.skills_client.is_some();
+		let explicit = self.skills || self.skills_client.is_some() || self.skills_pack.is_some();
+		let mut pack = self.skills_pack.unwrap_or_default();
 		let client = self.skills_client.as_deref().or(mcp);
 		if !explicit {
 			if self.no_skills || !interactive {
 				return Ok(Plan::default());
 			}
 			let target = client.map_or(String::new(), |name| format!(" para {name}"));
-			if !prompt::opt_in(&format!(
-				"¿Añadir skills de desarrollo, Studio y modelado{target} en este proyecto?"
-			))? {
+			writeln!(
+				io::stderr(),
+				"  Grupos opcionales · design (diseño), systems (sistemas), quality (pruebas), lean (ahorro de tokens), all (todos)"
+			)?;
+			let question =
+				format!("¿Añadir skills de desarrollo, Studio y modelado{target}? También puedes escribir otro grupo");
+			let Some(chosen) = prompt::opt_in(&question, Pack::Core, Pack::from_choice)? else {
 				return Ok(Plan::default());
-			}
+			};
+			pack = chosen;
 		}
 		let client = match client {
 			Some(client) => client,
@@ -193,7 +191,7 @@ impl Options {
 			)?,
 			None => "codex",
 		};
-		let plan = Plan::inspect(root, client, None)?;
+		let plan = Plan::inspect(root, client, pack, None)?;
 		if let Some(path) = plan.blocked(false) {
 			return Err(format!(
 				"Se conserva {}. Revisa lunarc skills show o continúa con --no-skills.",
@@ -233,7 +231,7 @@ pub struct Plan {
 }
 
 impl Plan {
-	fn inspect(root: &Path, client: &str, only: Option<&str>) -> Result<Self> {
+	fn inspect(root: &Path, client: &str, pack: Pack, only: Option<&str>) -> Result<Self> {
 		let folder = match client {
 			"codex" => ".agents",
 			"claude" => ".claude",
@@ -241,9 +239,10 @@ impl Plan {
 			"cursor" => ".cursor",
 			_ => return Err("Cliente de skills desconocido.".into()),
 		};
+		let single = only.map(find).transpose()?;
 		let mut entries = Vec::new();
 		for skill in CATALOG {
-			if only.is_some_and(|name| name != skill.name) {
+			if !single.map_or_else(|| pack.includes(skill), |wanted| wanted.name == skill.name) {
 				continue;
 			}
 			let path = Path::new(folder).join("skills").join(skill.name).join("SKILL.md");

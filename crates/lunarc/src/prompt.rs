@@ -73,22 +73,30 @@ pub fn select<'a>(question: &str, options: &[(&'a str, &str)]) -> Result<&'a str
 }
 
 pub fn confirm(question: &str, default: bool) -> Result<bool> {
-	confirmation(question, default, false)
-}
-
-/// Older scripted answers can end before a new, optional final question.
-pub fn opt_in(question: &str) -> Result<bool> {
-	confirmation(question, false, true)
-}
-
-fn confirmation(question: &str, default: bool, optional: bool) -> Result<bool> {
 	loop {
-		let answer = read(question, Some(if default { "S/n" } else { "s/N" }), optional)?;
+		let answer = ask(question, Some(if default { "S/n" } else { "s/N" }))?;
 		match answer.to_lowercase().as_str() {
 			"s" | "si" | "sí" | "y" | "yes" => return Ok(true),
 			"n" | "no" => return Ok(false),
 			"s/n" => return Ok(default),
 			_ => writeln!(io::stderr(), "  Responde sí o no.")?,
+		}
+	}
+}
+
+/// Existing scripts can still answer yes, decline, or end before this last optional question.
+pub fn opt_in<T>(question: &str, yes: T, choice: impl Fn(&str) -> Option<T>) -> Result<Option<T>> {
+	loop {
+		let answer = read(question, Some("s/N"), true)?;
+		match answer.to_lowercase().as_str() {
+			"s" | "si" | "sí" | "y" | "yes" => return Ok(Some(yes)),
+			"n" | "no" | "s/n" => return Ok(None),
+			other => {
+				if let Some(selected) = choice(other) {
+					return Ok(Some(selected));
+				}
+				writeln!(io::stderr(), "  Responde sí, no o el nombre de un grupo.")?;
+			}
 		}
 	}
 }

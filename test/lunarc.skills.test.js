@@ -9,7 +9,7 @@ const clients = { codex: ".agents", vscode: ".github", claude: ".claude", cursor
 
 test("skill catalog is local, self-contained, and inspectable before creating a game", (t) => {
 	const { ok, dir } = sandbox(t);
-	const catalog = JSON.parse(ok(["skills", "list", "--json"]));
+	const catalog = JSON.parse(ok(["skills", "list", "--pack", "core", "--json"]));
 	assert.deepEqual(catalog.map(({ name }) => name), names);
 	for (const name of names) {
 		const text = ok(["skills", "show", name]);
@@ -30,7 +30,7 @@ test("noninteractive scaffolding and MCP clients never imply skill consent", (t)
 	ok(["new", "isla", "--yes", "--language", "luau", "--mcp", "vinegar", "--client", "codex"], { env: { XDG_CONFIG_HOME: file("config") } });
 	assert.ok(fs.existsSync(file("isla/.codex/config.toml")));
 	for (const dest of Object.values(clients)) assert.ok(!fs.existsSync(file("isla", dest, "skills")));
-	for (const flags of [["--skills"], ["--skills-client", "codex"]]) {
+	for (const flags of [["--skills"], ["--skills-client", "codex"], ["--skills-pack", "lean"]]) {
 		assert.notEqual(cli(["new", "otro", "--yes", "--no-skills", ...flags]).status, 0);
 		assert.ok(!fs.existsSync(file("otro")));
 	}
@@ -107,4 +107,90 @@ test("init and mcp setup preflight skills, handle symlinks and honor client over
 	assert.notEqual(blocked.status, 0);
 	assert.ok(!fs.existsSync(file("outside/absent")));
 	assert.equal(ok(["mcp", "status", "source", "--json"], { env }), status);
+});
+
+test("the same catalog drives discovery, safe completion and offline guide contents", (t) => {
+	const { dir, ok, cli } = sandbox(t);
+	const packs = { core: 3, design: 5, systems: 3, quality: 3, lean: 3 };
+	const list = (...args) => JSON.parse(ok(["skills", "list", ...args, "--json"]));
+	const guides = list();
+	assert.equal(new Set(guides.map((s) => s.name)).size, 17);
+	assert.deepEqual(guides, list("--pack", "all"));
+	assert.deepEqual(guides, Object.entries(packs).flatMap(([pack, count]) => {
+		const selected = list("--pack", pack);
+		assert.equal(selected.length, count);
+		assert.ok(selected.every((item) => item.pack === pack));
+		return selected;
+	}));
+	for (const { name, description, bytes, text, keywords } of guides) {
+		assert.match(name, /^lunarc-[a-z-]+$/);
+		assert.ok(description.length < 100);
+		assert.equal(text, undefined);
+		assert.equal(keywords, undefined);
+		const file = ok(["skills", "show", name]);
+		assert.match(file, new RegExp(`^---\\nname: ${name}\\ndescription: [^:\\n]{20,250}\\n---\\n\\n# `));
+		assert.equal(bytes, Buffer.byteLength(file));
+		assert.ok(bytes <= (names.includes(name) ? 4000 : 2050), name);
+		assert.doesNotMatch(file, /\/workspace\/|\/home\//);
+	}
+	for (const line of ["skills show lunarc-", "skills install --only lunarc-", "skills status --only lunarc-"]) {
+		const words = ok(["__complete_word__", "--shell", "fish", "--line", "lunarc " + line]);
+		for (const { name } of guides) assert.ok(words.includes(name), name + " " + words);
+	}
+	assert.notEqual(cli(["skills", "show", "../../otra"]).status, 0);
+	assert.deepEqual(fs.readdirSync(dir), []);
+});
+
+test("local skill search ranks topics without returning entire files", (t) => {
+	const { dir, ok, cli } = sandbox(t);
+	const search = (topic, ...args) => JSON.parse(ok(["skills", "search", topic, ...args, "--json"]));
+	for (const [topic, best] of [
+		["ahorrar tokens", "context"], ["MÓVIL", "ui"], ["movil", "ui"], ["mo\u0301vil", "ui"],
+		["diseño de niveles", "level"], ["economía", "balance"], ["datos", "data"], ["seguridad", "network"],
+		["memoria", "performance"], ["errores de CI", "debug"], ["git diff", "review"], ["uv", "modeling"],
+		["upload_directories", "studio"], ["beta", "release"], ["jugar con dos clientes", "playtest"],
+	]) {
+		const [first] = search(topic);
+		assert.equal(first?.name, "lunarc-" + best, topic);
+		assert.equal(first.text, undefined);
+	}
+	assert.deepEqual(search("memoria", "--pack", "design"), []);
+	assert.match(ok(["skills", "search", "zzzzzz"]), /Sin coincidencias/);
+	for (const topic of [" ", "de la", "a".repeat(513)]) {
+		assert.notEqual(cli(["skills", "search", topic, "--json"]).status, 0);
+	}
+	assert.deepEqual(fs.readdirSync(dir), []);
+});
+
+test("pack selection works from the wizard and on existing projects, preserving user edits", (t) => {
+	const { ok, cli, file, read, write } = sandbox(t);
+	const args = ["new", "isla", "--name", "Isla", "--language", "luau", "--template", "game", "--mcp", "none"];
+	const trial = cli([...args, "--interactive", "--dry-run"], { input: "desconocido\nLEAN\n2\n" });
+	assert.equal(trial.status, 0, trial.stderr);
+	assert.match(trial.stderr, /nombre de un grupo/);
+	assert.match(trial.stderr, /ahorro de tokens/);
+	assert.match(trial.stderr, /\.claude\/skills\/lunarc-context/);
+	assert.doesNotMatch(trial.stderr, /lunarc-dev/);
+	assert.ok(!fs.existsSync(file("isla")));
+	ok([...args, "--skills-pack", "lean", "--yes"]);
+	assert.deepEqual(fs.readdirSync(file("isla/.agents/skills")).sort(), ["lunarc-context", "lunarc-debug", "lunarc-review"]);
+	const install = (...flags) => ["skills", "install", "isla", ...flags];
+	for (const flags of [["--pack", "all", "--only", "lunarc-ui"], ["--only", "lunarc-invalid"], ["--pack", "unknown"]]) {
+		assert.notEqual(cli(install(...flags)).status, 0);
+	}
+	assert.equal(cli(["skills", "status", "isla", "--pack", "all"]).status, 1);
+	ok(install("--pack", "design", "--dry-run"));
+	assert.ok(!fs.existsSync(file("isla/.agents/skills/lunarc-ui")));
+	ok(install("--only", "lunarc-ui"));
+	const custom = "isla/.agents/skills/lunarc-ui/SKILL.md";
+	write(custom, "Guía personalizada");
+	assert.equal(cli(install("--pack", "all", "--update")).status, 1);
+	assert.equal(read(custom), "Guía personalizada");
+	assert.equal(fs.readdirSync(file("isla/.agents/skills")).length, 4);
+	for (const client of ["claude", "vscode", "cursor"]) {
+		ok(install("--pack", "all", "--client", client));
+		const status = JSON.parse(ok(["skills", "status", "isla", "--client", client, "--pack", "all", "--json"]));
+		assert.equal(status.skills.length, 17);
+		assert.ok(status.skills.every((s) => s.state === "current" && s.path.startsWith(clients[client] + "/skills/")));
+	}
 });

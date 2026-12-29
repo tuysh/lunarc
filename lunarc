@@ -19,10 +19,12 @@ Uso desde Linux
   lunarc rehearse [--json]                Ensaya en local con dos mapas y SSH y MCP simulados
   lunarc new [CARPETA] [--name NOMBRE]    Crea un juego con --language typescript o luau
     --skills [--skills-client CLIENTE]      Añade guías para el agente de este proyecto
+    --skills-pack GRUPO                    Elige core, design, systems, quality, lean o all
     --dry-run                              Previsualiza el manifiesto y los archivos sin instalar
   lunarc init [PROYECTO] [--dry-run]      Previsualiza o importa mapas existentes en lunarc.toml
   lunarc editor vscode [PROYECTO] [--print] Prepara tareas y ajustes para VS Code
-  lunarc skills list|show|status|install  Consulta o añade skills opcionales al proyecto
+  lunarc skills list|show|status|install  Consulta o añade skills con --pack o --only
+  lunarc skills search "TEMA"             Busca guías locales de desarrollo y diseño
   lunarc model doctor                     Comprueba Blender, Cycles y los exportadores
   lunarc model new MODELO.blend           Crea un faro, un puente o una caja editables
   lunarc model check MODELO               Revisa mallas de Blender, FBX o GLB
