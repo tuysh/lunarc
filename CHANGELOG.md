@@ -4,6 +4,17 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.23.0] - 2026-12-29
+
+Actualiza con `git pull --ff-only` y `./lunarc setup`. Para activar la sincronización añade `[assets]` con el propietario. Para enseñar el flujo a un agente, usa `lunarc skills install --only lunarc-assets`.
+
+### Añadido
+
+- [`lunarc assets`](docs/open-cloud.md#sincronizar-recursos) revisa imágenes, sonidos y modelos sin credenciales. Identifica contenidos repetidos por SHA-256, genera referencias tipadas de Luau o TypeScript y permite comprobar el estado local con `--check`.
+- Las escrituras necesitan una huella de confirmación. `--max-uploads` limita las creaciones. `lunarc.assets.lock.json` conserva los recibos para reanudar la operación con `--pending-only` y bloquea reenvíos inciertos hasta su revisión.
+- Para una [entrega de Blender](docs/open-cloud.md#elegir-la-representación-de-un-mapa-de-blender), `map_mode` distingue el mapa completo de las zonas. La revisión comprueba las huellas, el bloque binario del GLB y las referencias de textura.
+- `publish` avisa cuando dos entornos comparten lugar e incluye las coincidencias en la huella del plan. [`context --from`](docs/contexto.md#revisar-los-cambios-de-open-cloud) resume ambos comandos sin incluir rutas, ID ni huellas.
+
 ## [v0.22.0] - 2026-12-29
 
 Actualiza con `git pull --ff-only` y `./lunarc setup`. Los proyectos existentes siguen funcionando sin configurar Open Cloud. Para renovar la guía del agente, usa `lunarc skills install --only lunarc-release --update`.
@@ -308,7 +319,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.22.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.23.0...dev
+[v0.23.0]: https://github.com/tuysh/lunarc/compare/v0.22.0...v0.23.0
 [v0.22.0]: https://github.com/tuysh/lunarc/compare/v0.21.0...v0.22.0
 [v0.21.0]: https://github.com/tuysh/lunarc/compare/v0.20.0...v0.21.0
 [v0.20.0]: https://github.com/tuysh/lunarc/compare/v0.19.0...v0.20.0
