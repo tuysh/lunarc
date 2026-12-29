@@ -32,6 +32,8 @@ enum Action {
 	Skills(crate::skills::Skills),
 	/// Prepara modelos de Blender para Roblox Studio en Linux.
 	Model(crate::model::Model),
+	/// Revisa un lugar empaquetado y, con confirmación, guarda o publica una versión.
+	Publish(crate::cloud::publish::Publish),
 	/// Configura la conexión con Roblox Studio.
 	Mcp(studio::Mcp),
 	/// Prepara Roblox Studio para trabajar en Linux.
@@ -91,6 +93,7 @@ pub fn execute() -> Result<u8> {
 		Action::Context(context) => context.run(),
 		Action::Skills(skills) => skills.run(),
 		Action::Model(model) => model.run(),
+		Action::Publish(publish) => publish.run(),
 		Action::Mcp(mcp) => mcp.execute(),
 		Action::Studio(studio) => studio.execute(),
 		Action::Syncback(preview) => preview.run(),

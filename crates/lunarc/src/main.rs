@@ -2,6 +2,7 @@
 
 mod analyze;
 mod cli;
+mod cloud;
 mod context;
 mod contract;
 mod doctor;
@@ -89,6 +90,7 @@ fn execute() -> Result<u8> {
 				| "syncback"
 				| "trace"
 				| "logs"
+				| "publish"
 				| "mcp"
 				| "tunnel"
 				| "doctor"

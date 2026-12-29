@@ -72,8 +72,8 @@ fn root(words: &[String]) -> Option<PathBuf> {
 }
 
 // Tab must never execute a project, open sockets or inspect a Studio profile.
-// Read just the map names, even when another part of the manifest is incomplete.
-pub fn places<T>(_: &T, ctx: &CompleteCtx<'_>) -> Vec<Candidate<'static>> {
+// Read just the table keys, even when another part of the manifest is incomplete.
+fn keys(ctx: &CompleteCtx<'_>, table: &str) -> Vec<Candidate<'static>> {
 	let Some(dir) = root(ctx.command_words) else {
 		return Vec::new();
 	};
@@ -87,7 +87,7 @@ pub fn places<T>(_: &T, ctx: &CompleteCtx<'_>) -> Vec<Candidate<'static>> {
 	else {
 		return Vec::new();
 	};
-	let Some(maps) = manifest.get("rojo").and_then(toml::Value::as_table) else {
+	let Some(maps) = manifest.get(table).and_then(toml::Value::as_table) else {
 		return Vec::new();
 	};
 	let mut selected = ctx.command_words;
@@ -99,10 +99,27 @@ pub fn places<T>(_: &T, ctx: &CompleteCtx<'_>) -> Vec<Candidate<'static>> {
 	}
 	let building = ctx.words.get(1).is_some_and(|command| command == "build");
 	maps.keys()
-		.filter(|alias| alias.as_str() != "parallel" && manifest::check_alias(alias).is_ok())
+		.filter(|alias| (table != "rojo" || alias.as_str() != "parallel") && manifest::check_alias(alias).is_ok())
 		.filter(|alias| !building || !selected.contains(alias))
-		.map(|alias| Candidate::described(alias, "Mapa de Rojo"))
+		.map(|alias| {
+			Candidate::described(
+				alias,
+				if table == "rojo" {
+					"Mapa de Rojo"
+				} else {
+					"Entorno de publicación"
+				},
+			)
+		})
 		.collect()
+}
+
+pub fn places<T>(_: &T, ctx: &CompleteCtx<'_>) -> Vec<Candidate<'static>> {
+	keys(ctx, "rojo")
+}
+
+pub fn environments<T>(_: &T, ctx: &CompleteCtx<'_>) -> Vec<Candidate<'static>> {
+	keys(ctx, "publish")
 }
 
 pub fn after_dir<T>(partial: &T, ctx: &CompleteCtx<'_>) -> Vec<Candidate<'static>> {

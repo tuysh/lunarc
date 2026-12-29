@@ -7,6 +7,7 @@ use super::super::probe::{Report, Session};
 use super::file::Model;
 use super::wire;
 use crate::Result;
+pub use crate::cloud::operation_id;
 
 const SCHEMA: &str = "No se reconoce el esquema de archivos de open_cloud_invoke. Consulta la skill rbx-open-cloud-usage en tu cliente. No se envió el modelo.";
 const RECEIPT: &str =
@@ -102,19 +103,6 @@ pub fn preview(report: &Report, studio: &str, model: &Model) -> Result<Value> {
 	});
 	required(schema, &args)?;
 	Ok(args)
-}
-
-pub fn operation_id(path: &str) -> Result<&str> {
-	let value = path.strip_prefix("operations/").unwrap_or(path);
-	if value.is_empty()
-		|| value.len() > 180
-		|| !value
-			.bytes()
-			.all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-	{
-		return Err("Indica solo el ID de operación o la ruta operations/ID que devolvió Roblox.".into());
-	}
-	Ok(value)
 }
 
 #[derive(Serialize)]
