@@ -31,19 +31,31 @@ local function overlaps(a, b)
 	return true
 end
 
-local function block(obj)
-	return (obj.ClassName == "Part" and obj.Shape.Name == "Block")
-		or obj.ClassName == "SpawnLocation" or obj.ClassName == "Seat"
-end
-
 local root = selectPath(request.object)
-if not movable(root) then reject("target") end
-local parts = treeParts(root)
-if #parts > 512 then reject("tooManyParts") end
-local initial = pivot(root, parts)
-local moving = {[root] = true}
-for _, child in root:GetDescendants() do moving[child] = true end
-if request.copy and root.Parent:FindFirstChild(request.copy) then reject("duplicate") end
+local other = if request.with then selectPath(request.with) else nil
+if not movable(root) or (other and not movable(other)) then reject("target") end
+if other and (other == root or other:IsDescendantOf(root) or root:IsDescendantOf(other)
+	or (request.copy and other.Parent == root.Parent)) then reject("group") end
+
+local roots, poses, moving, parts = {root}, {}, {}, {}
+if other then table.insert(roots, other) end
+for _, group in roots do
+	local zone, peer = pair(group)
+	if zone and (group ~= zone or peer ~= (if group == root then other else root)) then
+		return {
+			action = "place", ok = false, applied = false, reason = "linkedZone",
+			group = pathOf(zone), pairedWith = pathOf(peer),
+		}
+	end
+	if request.copy and group.Parent:FindFirstChild(request.copy) then reject("duplicate") end
+	local own = treeParts(group)
+	if #parts + #own > 512 then reject("tooManyParts") end
+	poses[group] = pivot(group, own)
+	for _, part in own do table.insert(parts, part) end
+	moving[group] = group
+	for _, child in group:GetDescendants() do moving[child] = group end
+end
+local initial = poses[root]
 
 -- Never drag another assembly or leave an external joint under tension.
 -- Cloning code would run a new script in the next Play session.
@@ -58,16 +70,21 @@ for _, entry in objects do
 		a, b = obj.Part0, obj.Part1
 	elseif obj:IsA("Constraint") then
 		a, b = obj.Attachment0, obj.Attachment1
+	elseif request.copy and moving[obj] and obj:IsA("ObjectValue") then
+		a = obj.Value
 	end
 	if (a and moving[a] or b and moving[b] or moving[obj] and (a or b))
 		and ((a and not moving[a]) or (b and not moving[b]) or not moving[obj]) then
+		reject("externalLink")
+	end
+	if request.copy and moving[obj] and ((a and moving[a] ~= moving[obj]) or (b and moving[b] ~= moving[obj])) then
 		reject("externalLink")
 	end
 end
 
 local function fixed(path)
 	local obj = selectPath(path)
-	if moving[obj] or root:IsDescendantOf(obj) then reject("selfReference") end
+	if moving[obj] or root:IsDescendantOf(obj) or (other and other:IsDescendantOf(obj)) then reject("selfReference") end
 	return obj
 end
 
@@ -106,6 +123,21 @@ local function tangent(vector, up)
 end
 
 local target = if request.face then centerOf(fixed(request.face)) else nil
+-- Front can be a real feature of the asset (door, headlight, etc.).
+-- Project the direction from the object's own center into its pivot plane.
+local frontAxis, correction = V3.new(0,0,-1), identity
+if request.front then
+	local marker = selectPath(request.front)
+	if moving[marker] ~= root or marker == root or not (isPart(marker) or marker:IsA("Attachment")) then
+		reject("front")
+	end
+	local offset = initial:VectorToObjectSpace(centerOf(marker) - centerOf(root))
+	local flat = V3.new(offset.X,0,offset.Z)
+	if flat.Magnitude <= tolerance then reject("front") end
+	frontAxis = flat.Unit
+	local vertical = V3.new(0,1,0)
+	correction = CF.fromMatrix(V3.new(), frontAxis:Cross(vertical), vertical, -frontAxis):Inverse()
+end
 local turn = CF.Angles(0, math.rad(request.turn or 0), 0)
 local function orientation(center, up)
 	if not target and not request.on then return initial.Rotation * turn end
@@ -115,13 +147,13 @@ local function orientation(center, up)
 		look = up:Cross(initial.XVector)
 	end
 	local forward = tangent(look, up)
-	return CF.fromMatrix(V3.new(), forward:Cross(up), up, -forward) * turn
+	return CF.fromMatrix(V3.new(), forward:Cross(up), up, -forward) * correction * turn
 end
 
 local function alignment()
 	if request.snap then
 		local origin = selectPath(request.snap)
-		if not moving[origin] then reject("socket") end
+		if moving[origin] ~= root then reject("socket") end
 		local dest = attachment(fixed(request.to))
 		local flip = if request.opposed then CF.Angles(0, math.pi, 0) else identity
 		return dest * flip * attachment(origin):Inverse()

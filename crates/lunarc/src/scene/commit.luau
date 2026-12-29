@@ -8,8 +8,7 @@ local started, recording = pcall(function()
 end)
 if not started or not recording then return failed("history") end
 
-local copy, attempted
-local originals = {}
+local changes, originals = {}, {}
 local function close(actual, expected)
 	-- Compare the axes directly. A small rounding error in their lengths
 	-- must not look like a rotation when testing a serialized CFrame.
@@ -19,20 +18,28 @@ local function close(actual, expected)
 		and (actual.ZVector - expected.ZVector).Magnitude <= 0.0001
 end
 local function perform()
-	local obj = context.root
-	if request.copy then
-		copy = assert(obj:Clone())
-		copy.Name = request.copy
-		obj = copy
+	-- Prepare every target first. Both transforms use the same rigid
+	-- motion and share one undo recording, even for detached colliders.
+	for _, root in context.roots do
+		local obj = if request.copy then assert(root:Clone()) else root
+		local initial = context.poses[root]
+		local change = {obj = obj, root = root, initial = initial, desired = context.delta * initial, attempted = false}
+		table.insert(changes, change)
+		if request.copy then obj.Name = request.copy end
+		if obj:IsA("BasePart") then originals[obj] = obj.CFrame end
+		for _, child in obj:GetDescendants() do
+			if child:IsA("BasePart") then originals[child] = child.CFrame end
+		end
 	end
-	if obj:IsA("BasePart") then originals[obj] = obj.CFrame end
-	for _, child in obj:GetDescendants() do
-		if child:IsA("BasePart") then originals[child] = child.CFrame end
+	for _, change in changes do
+		change.attempted = true
+		change.obj:PivotTo(change.desired)
+		if request.copy then change.obj.Parent = change.root.Parent end
 	end
-	attempted = true
-	obj:PivotTo(context.desired)
-	if copy then copy.Parent = context.root.Parent end
-	assert(close(obj:GetPivot(), context.desired))
+	for _, change in changes do
+		assert(close(change.obj:GetPivot(), change.desired))
+		assert(change.obj.Parent == change.root.Parent)
+	end
 	local total = 0
 	for part, original in originals do
 		assert(close(part.CFrame, context.delta * original))
@@ -43,15 +50,24 @@ end
 
 local changed = pcall(perform)
 if not changed then
-	local restored = pcall(function()
-		if copy then
-			copy:Destroy()
-		elseif attempted then
-			context.root:PivotTo(context.initial)
-			assert(close(context.root:GetPivot(), context.initial))
+	local restored = true
+	for i = #changes, 1, -1 do
+		local item = changes[i]
+		local undone = pcall(function()
+			if request.copy then
+				item.obj:Destroy()
+			elseif item.attempted then
+				item.obj:PivotTo(item.initial)
+				assert(close(item.obj:GetPivot(), item.initial))
+			end
+		end)
+		restored = undone and restored
+	end
+	if not request.copy then
+		restored = pcall(function()
 			for part, original in originals do assert(close(part.CFrame, original)) end
-		end
-	end)
+		end) and restored
+	end
 	local cancelled = pcall(function()
 		history:FinishRecording(recording, Enum.FinishRecordingOperation.Cancel)
 	end)

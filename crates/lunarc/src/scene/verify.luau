@@ -10,19 +10,21 @@ end
 local before, after = workspace("original"), workspace("trial")
 local request = serde.decode("json", fs.readFile("request.json"))
 local edits = serde.decode("json", fs.readFile("edits.json"))
-local rootSlot = edits[1].slot
-local wanted = {}
-for _, edit in edits do if edit.frame then wanted[edit.slot] = r.CFrame.new(table.unpack(edit.frame)) end end
+local rootSlots, wanted = {}, {}
+for _, edit in edits do
+	if edit.root then rootSlots[edit.slot] = true end
+	if edit.frame then wanted[edit.slot] = r.CFrame.new(table.unpack(edit.frame)) end
+end
 local function close(a,b)
 	local first, last = {a:GetComponents()}, {b:GetComponents()}
 	for i = 1, 12 do
 		assert(math.abs(first[i]-last[i]) <= (if i <= 3 then 0.002 else 0.0003))
 	end
 end
-local checked, found = 0, false
+local checked, found = 0, 0
 local function compare(a, b, slot, moved, copy)
 	assert(a.ClassName == b.ClassName)
-	assert(b.Name == (if slot == rootSlot and copy then request.copy else a.Name))
+	assert(b.Name == (if rootSlots[slot] and copy then request.copy else a.Name))
 	if a:IsA("BasePart") and not a:IsA("Terrain") then
 		assert(a.Size == b.Size)
 		if moved then
@@ -41,8 +43,8 @@ local function compare(a, b, slot, moved, copy)
 	for _, child in left do
 		j += 1
 		local nextSlot = slot + 1
-		local match = nextSlot == rootSlot
-		if match then found = true end
+		local match = rootSlots[nextSlot]
+		if match then found += 1 end
 		slot = compare(child, assert(right[j]), nextSlot, moved or (match and not request.copy), copy)
 		if match and request.copy then
 			j += 1
@@ -53,5 +55,6 @@ local function compare(a, b, slot, moved, copy)
 	return slot
 end
 compare(before, after, 0, false, false)
-assert(found and checked == serde.decode("json",fs.readFile("report.json")).parts)
+assert(found == (if request.with then 2 else 1))
+assert(checked == serde.decode("json",fs.readFile("report.json")).parts)
 fs.writeFile("checked", "ok")

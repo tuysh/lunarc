@@ -160,6 +160,9 @@ struct Placement {
 	/// Modelo o pieza. Usa una ruta de scene list relativa a Workspace.
 	#[usage(arg, value_name = "OBJETO")]
 	object: String,
+	/// Desplaza también este segundo grupo, por ejemplo las colisiones de la zona.
+	#[usage(long, value_name = "GRUPO")]
+	with: Option<String>,
 	/// Apóyalo sobre la cara superior de esta pieza rectangular.
 	#[usage(long, value_name = "BASE")]
 	on: Option<String>,
@@ -181,6 +184,9 @@ struct Placement {
 	/// Orienta el frente del pivote hacia el objeto o Attachment.
 	#[usage(long, value_name = "DESTINO")]
 	face: Option<String>,
+	/// Pieza o Attachment que marca el frente dentro del objeto, por ejemplo su puerta.
+	#[usage(long, value_name = "MARCA")]
+	front: Option<String>,
 	/// Giro adicional alrededor de Y local en grados.
 	#[usage(long)]
 	turn: Option<f64>,
@@ -240,6 +246,12 @@ impl Placement {
 			self.find_free = true;
 		}
 		let beside = self.beside.is_some();
+		if self.front.is_some() && self.face.is_none() {
+			return Err("Indica --face DESTINO para orientar la marca de --front.".into());
+		}
+		if self.with.as_ref() == Some(&self.object) {
+			return Err("Elige otro grupo para --with.".into());
+		}
 		let on = self.on.is_some();
 		let snap = self.snap.is_some();
 		if snap != self.to.is_some()
@@ -316,6 +328,11 @@ pub fn reason(code: &str) -> &'static str {
 		"support" => "Elige como apoyo una pieza rectangular, por ejemplo un Part de tipo Block.",
 		"selfReference" => "La referencia debe estar fuera del objeto y de sus antecesores.",
 		"direction" => "La dirección no está definida sobre el plano. Elige otra referencia.",
+		"front" => "Elige una pieza o un Attachment del objeto que marque el frente desde su centro.",
+		"group" => "Usa dos objetos independientes. Si los duplicas, deben estar en carpetas distintas.",
+		"linkedZone" => {
+			"La maqueta y sus colisiones están separadas. Usa la zona completa y añade --with con la ruta del otro grupo."
+		}
 		"collision" => "Hay solapamientos. Revisa los obstáculos o prueba --find-free.",
 		"outside" => "El objeto sobresale del apoyo. Revisa el tamaño o busca otra posición.",
 		"duplicate" => "Ya existe un objeto con el nombre de la copia en esta carpeta.",
@@ -360,6 +377,9 @@ fn show(mut report: Value, json: bool) -> Result<u8> {
 		writeln!(out, "{report}")?;
 	} else if let Some(hint) = report["hint"].as_str() {
 		writeln!(out, "{hint}")?;
+		if let (Some(group), Some(peer)) = (report["group"].as_str(), report["pairedWith"].as_str()) {
+			writeln!(out, "  {group} · {peer}")?;
+		}
 		if let Some(items) = report["blockers"].as_array() {
 			for item in items.iter().filter_map(Value::as_str) {
 				writeln!(out, "  · {item}")?;
@@ -374,6 +394,9 @@ fn show(mut report: Value, json: bool) -> Result<u8> {
 				row["path"].as_str().unwrap_or("?"),
 				row["class"].as_str().unwrap_or("?")
 			)?;
+			if let Some(other) = row["pairedWith"].as_str() {
+				writeln!(out, "    Zona vinculada · {other}")?;
+			}
 		}
 	} else {
 		let live = report["source"] == "studio";
@@ -392,6 +415,9 @@ fn show(mut report: Value, json: bool) -> Result<u8> {
 			amount(&report["attempts"], "intento")
 		)?;
 		let p = &report["after"];
+		if let Some(other) = report["withDestination"].as_str() {
+			writeln!(out, "Segundo grupo · {other}")?;
+		}
 		writeln!(
 			out,
 			"Centro en studs · {:.3}, {:.3}, {:.3}",

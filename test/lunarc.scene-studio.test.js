@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
@@ -180,4 +181,30 @@ test("the agent binds one Studio window, separates preview from editing and cons
 	assert.equal(rejected.result.isError, true);
 	assert.equal(events().filter(x => x === "commit").length, 1);
 	assert.notEqual(read("Scene.rbxlx"), initial);
+});
+
+test("the two Blender layers share one Studio recording and a failure in the second move restores both", t => {
+	const { request, dir, calls, read } = gateway(t);
+	const made = spawnSync(local("../target/lunarc/bin/lune"), ["run", local("lunarc.scene-groups.luau")], { cwd: dir, encoding: "utf8" });
+	assert.equal(made.status, 0, made.stderr + made.stdout);
+	const source = read("Scene.rbxlx");
+	const first = ["place", "Maqueta/Casa", "--on", "Plaza", "--face", "Torre", "--front", "Maqueta/Casa/Puerta"];
+	const [visual, physical] = request(["list", "--find", "Casa"]).items;
+	assert.equal(visual.pairedWith, physical.path);
+	assert.equal(request(first, "", 1).pairedWith, physical.path);
+	const move = [...first, "--with", physical.path];
+	const preview = request(move);
+	assert.equal(preview.parts, 3);
+	assert.equal(preview.with, physical.path);
+	assert(Math.abs(preview.forward[2] + 1) < 0.001);
+	const apply = [...move, "--apply", "--confirm", preview.confirmation];
+	const error = request(apply, "second-failure", 1);
+	assert.equal(error.reason, "cancelled");
+	assert.deepEqual(calls(), ["Begin", "PivotTo", "PivotTo", "PivotTo", "PivotTo", "Cancel"]);
+	assert.equal(read("Scene.rbxlx"), source);
+	const done = request(apply);
+	assert.equal(done.history, "committed");
+	assert.deepEqual(calls(), ["Begin", "PivotTo", "PivotTo", "Commit"]);
+	const [wall, collider] = request(["list", "--find", "Pared"]).items;
+	wall.center.forEach((v, i) => assert(Math.abs(v - collider.center[i]) < 0.001));
 });

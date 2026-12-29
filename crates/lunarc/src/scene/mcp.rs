@@ -145,6 +145,7 @@ impl Service for Server {
 				"Calcula una propuesta sin mover nada. Usa on para apoyar, face para mirar y copy para duplicar. Encaja con snap y to en vez de on. Comprueba ok y blockers.",
 				&json!({
 					"object":field("Ruta del objeto a mover o copiar."),
+					"with":field("Segundo modelo o pieza independiente que se desplazará junto al primero. Usa pairedWith para una zona de la maqueta."),
 					"on":field("Superficie rectangular de apoyo."),
 					"at":field("Centrar sobre la proyección de esta referencia. Excluye beside."),
 					"near":field("Buscar sitio alrededor de este objeto sobre on. Admite face con la misma referencia. Excluye at y beside."),
@@ -152,6 +153,7 @@ impl Service for Server {
 					"side":{"type":"string","enum":["left","right","front","back"],"description":"Lado local de beside."},
 					"gap":{"type":"number","minimum":0,"maximum":10000,"description":"Studs entre bordes con beside."},
 					"face":field("Referencia hacia la que orientar el frente."),
+					"front":field("Pieza o Attachment dentro del objeto que marca su frente, como una puerta. Requiere face."),
 					"turn":{"type":"number","minimum":-360,"maximum":360,"description":"Giro adicional en grados."},
 					"copy":{"type":"string","minLength":1,"maxLength":100,"description":"Nombre nuevo, bajo el mismo padre. Omite para mover."},
 					"findFree":{"type":"boolean","description":"Buscar un hueco si no cabe en el primer intento sobre on."},

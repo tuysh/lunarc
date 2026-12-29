@@ -44,6 +44,7 @@ r.implementMethod("PVInstance", "PivotTo", function(obj, target)
 		if part:IsA("BasePart") then part.CFrame = delta * part.CFrame end
 	end
 	if mode == "pivot-failure" and #trace == 2 then error("simulated failure during a move") end
+	if mode == "second-failure" and #trace == 3 then error("second group failed") end
 end)
 
 local services = {

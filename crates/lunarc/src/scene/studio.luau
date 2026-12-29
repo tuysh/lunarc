@@ -44,8 +44,10 @@ local function snapshot()
 	text(tostring(game.PlaceId))
 	text(tostring(game.GameId))
 	identity(world)
-	identity(context.root)
-	frame(context.initial)
+	for _, root in context.roots do
+		identity(root)
+		frame(context.poses[root])
+	end
 	frame(context.desired)
 	for _, item in context.objects do
 		local obj = item.obj

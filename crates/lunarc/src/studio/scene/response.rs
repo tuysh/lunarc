@@ -29,6 +29,10 @@ fn items(data: &mut Value, request: &Value) -> Result<()> {
 	for row in rows {
 		if !label(&row["path"])
 			|| !label(&row["class"])
+			|| row.get("support").is_some_and(|val| !val.is_boolean())
+			|| ["group", "pairedWith"]
+				.iter()
+				.any(|key| row.get(*key).is_some_and(|v| !label(v)))
 			|| row.get("parts").is_some_and(|n| !n.is_u64())
 			|| ["center", "size"]
 				.iter()
@@ -36,9 +40,12 @@ fn items(data: &mut Value, request: &Value) -> Result<()> {
 		{
 			return Err(INVALID.into());
 		}
-		row.as_object_mut()
-			.ok_or(INVALID)?
-			.retain(|k, _| matches!(k.as_str(), "path" | "class" | "parts" | "center" | "size"));
+		row.as_object_mut().ok_or(INVALID)?.retain(|k, _| {
+			matches!(
+				k.as_str(),
+				"path" | "class" | "parts" | "center" | "size" | "support" | "group" | "pairedWith"
+			)
+		});
 	}
 	data.as_object_mut()
 		.ok_or(INVALID)?
@@ -46,8 +53,8 @@ fn items(data: &mut Value, request: &Value) -> Result<()> {
 	Ok(())
 }
 
-fn destination(request: &Value) -> Result<String> {
-	let source = request["object"].as_str().ok_or(INVALID)?;
+fn destination(request: &Value, key: &str) -> Result<String> {
+	let source = request[key].as_str().ok_or(INVALID)?;
 	Ok(request["copy"].as_str().map_or_else(
 		|| source.to_owned(),
 		|name| {
@@ -62,12 +69,17 @@ fn destination(request: &Value) -> Result<String> {
 
 fn placement(data: &mut Value, request: &Value, commit: bool) -> Result<()> {
 	if data["object"] != request["object"]
-		|| data["destination"] != destination(request)?
+		|| data["destination"] != destination(request, "object")?
+		|| data.get("with") != request.get("with")
+		|| data.get("withDestination").is_some() != request.get("with").is_some()
+		|| (request.get("with").is_some() && data["withDestination"] != destination(request, "with")?)
 		|| !label(&data["destination"])
 		|| data["parts"].as_u64().is_none_or(|n| !(1..=512).contains(&n))
 		|| data["attempts"].as_u64().is_none_or(|n| !(1..=289).contains(&n))
 		|| !data["approximate"].is_boolean()
-		|| ["before", "after", "size"].iter().any(|k| !numeric(&data[*k], 3))
+		|| ["before", "after", "size", "forward"]
+			.iter()
+			.any(|k| !numeric(&data[*k], 3))
 		|| ["pivot", "previousPivot", "delta"]
 			.iter()
 			.any(|k| !numeric(&data[*k], 12))
@@ -99,6 +111,9 @@ fn placement(data: &mut Value, request: &Value, commit: bool) -> Result<()> {
 				| "action"
 				| "object"
 				| "destination"
+				| "forward"
+				| "with"
+				| "withDestination"
 				| "after"
 				| "before"
 				| "size"
@@ -142,6 +157,11 @@ pub(super) fn validated(mut data: Value, request: &Value, commit: bool) -> Resul
 				.any(|k| data.get(*k).is_some())
 		{
 			return Err(INVALID.into());
+		}
+		if reason == "linkedZone" && label(&data["group"]) && label(&data["pairedWith"]) {
+			return Ok(
+				json!({"action":"place","ok":false,"reason":reason,"applied":false,"group":data["group"],"pairedWith":data["pairedWith"]}),
+			);
 		}
 		if !matches!(reason, "collision" | "outside") {
 			return Ok(json!({"ok":false,"action":request["action"],"reason":reason,"applied":false}));

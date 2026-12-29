@@ -21,10 +21,9 @@ fs.writeFile("report.json", serde.encode("json", report))
 -- the game. Rust applies those to the XML, including internal references.
 if ok and report.ok and request.edits then
 	local changes = {}
-	local root = context.root
 	for obj in context.moving do
 		local entry = context.byObject[obj]
-		local edit = {slot = entry.serial, class = obj.ClassName}
+		local edit = {slot = entry.serial, class = obj.ClassName, root = context.poses[obj] ~= nil}
 		local cf
 		if obj:IsA("BasePart") then
 			cf = obj.CFrame
@@ -35,7 +34,7 @@ if ok and report.ok and request.edits then
 				local hasWorld, worldPivot = pcall(function() return obj.WorldPivot end)
 				if hasWorld then cf = worldPivot end
 			end
-			if obj == root then cf = context.initial end
+			if context.poses[obj] then cf = context.poses[obj] end
 		end
 		if cf then edit.frame = {(context.delta * cf):GetComponents()} end
 		table.insert(changes, edit)

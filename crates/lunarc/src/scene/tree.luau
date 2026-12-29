@@ -20,6 +20,11 @@ local function movable(obj)
 	return isPart(obj) or obj:IsA("Model")
 end
 
+local function block(obj)
+	return (obj.ClassName == "Part" and obj.Shape.Name == "Block")
+		or obj.ClassName == "SpawnLocation" or obj.ClassName == "Seat"
+end
+
 -- Paths are relative to Workspace. Suffixes appear only on repeated sibling
 -- names, and are resolved again on every operation. Never FindFirstChild().
 local byPath, byObject, objects, solids, ambiguous = {}, {}, {}, {}, {}
@@ -60,6 +65,35 @@ local function pathOf(obj)
 	local entry = byObject[obj]
 	if not entry or not entry.addressable then return "?" end
 	return entry.path
+end
+
+-- Recognize the script-free layout produced by model map, including older
+-- bundles. These pairs are only a warning. They never authorize a second edit.
+local partners = {}
+local visual, physical = byPath.Maqueta, byPath.Colisiones
+if visual and physical and visual:IsA("Model") and physical:IsA("Model") then
+	for _, area in physical:GetChildren() do
+		local group = byPath["Maqueta/" .. escape(area.Name)]
+		if group and group:IsA("Model") and area:IsA("Model")
+			and byPath["Colisiones/" .. escape(area.Name)] == area then
+			for _, part in area:GetChildren() do
+				if isPart(part) and (string.match(part.Name,"^COL_") or string.match(part.Name,"^SPAWN_")) then
+					partners[group], partners[area] = area, group
+					partners[visual], partners[physical] = physical, visual
+					break
+				end
+			end
+		end
+	end
+end
+
+local function pair(obj)
+	while obj and obj ~= world do
+		if partners[obj] then return obj, partners[obj] end
+		if obj.Parent == visual or obj.Parent == physical then break end
+		obj = obj.Parent
+	end
+	return nil, nil
 end
 
 local function selectPath(path)
@@ -164,6 +198,12 @@ local function browse()
 			count += 1
 			if count > request.offset and #items < request.limit then
 				local row = {path = entry.path, class = obj.ClassName}
+				local group, partner = pair(obj)
+				if group then
+					row.group = pathOf(group)
+					row.pairedWith = pathOf(partner)
+				end
+				if isPart(obj) then row.support = block(obj) end
 				if movable(obj) then
 					local all = obj:GetDescendants()
 					local parts = if isPart(obj) then {obj} else {}

@@ -282,3 +282,63 @@ test("placement preserves hollow models and rotated boxes, follows tilted suppor
 	assert.notEqual(writing.status, 0);
 	assert(!fs.existsSync(file("Wrong.rbxlx")));
 });
+
+test("paired Blender groups move and copy together, with a door defining the visual front", t => {
+	const { dir, ok, cli, read } = sandbox(t);
+	const sample = fileURLToPath(new URL("lunarc.scene-groups.luau", import.meta.url));
+	const made = spawnSync(lune, ["run", sample], { cwd: dir, encoding: "utf8" });
+	assert.equal(made.status, 0, made.stderr + made.stdout);
+	const initial = read("Scene.rbxlx");
+	const rows = file => JSON.parse(ok(["scene", "list", "--input", file, "--find", "a", "--json"])).items;
+	const house = "Maqueta/Casa", bounds = "Colisiones/Casa";
+	const row = name => rows("Scene.rbxlx").find(item => item.path === name);
+	assert.equal(row(house).pairedWith, bounds);
+	assert.equal(row(bounds).pairedWith, house);
+	assert.equal(row(house + "/Puerta").group, house);
+	assert.equal(row("Plaza").support, true);
+	const plan = (object, args, status = 0) => {
+		const res = cli(["scene", "place", object, "--input", "Scene.rbxlx", "--json", ...args]);
+		assert.equal(res.status, status, res.stderr + res.stdout);
+		return JSON.parse(res.stdout);
+	};
+	for (const object of [house, bounds, house + "/Puerta"]) {
+		const rejected = plan(object, ["--on", "Plaza"], 1);
+		assert.equal(rejected.reason, "linkedZone");
+		assert.equal(rejected.pairedWith, object === bounds ? house : bounds);
+		assert.equal(rejected.confirmation, undefined);
+	}
+	assert.equal(plan(house, ["--on", "Plaza", "--with", "Torre"], 1).reason, "linkedZone");
+	const args = ["--with", bounds, "--on", "Plaza", "--face", "Torre"];
+	assert.equal(plan(house, [...args, "--front", "Torre"], 1).reason, "front");
+	assert.equal(plan(house, [...args, "--front", bounds + "/COL_Pared"], 1).reason, "front");
+	assert.equal(plan(house, ["--with", house + "/Puerta", "--on", "Plaza"], 1).reason, "group");
+	const move = [...args, "--front", house + "/Puerta"];
+	const preview = plan(house, [...move, "--preview", "Pair.svg"]);
+	assert.match(read("Pair.svg"), /Colisiones\/Casa/);
+	assert.match(read("Pair.svg"), /Maqueta\/Casa/);
+	assert.equal(preview.parts, 3);
+	assert.equal(preview.withDestination, bounds);
+	near(preview.forward[2], -1);
+	near(preview.forward[0], 0);
+	const check = (file, name) => {
+		const listed = rows(file);
+		const center = path => listed.find(item => item.path === path).center;
+		const wall = center("Maqueta/" + name + "/Pared");
+		const door = center("Maqueta/" + name + "/Puerta");
+		const collider = center("Colisiones/" + name + "/COL_Pared");
+		wall.forEach((value, axis) => near(value, collider[axis]));
+		near(door[0], wall[0]);
+		near(door[2], wall[2] - 2);
+	};
+	const save = (args, file) => ["--apply", "--confirm", plan(house, args).confirmation, "-o", file];
+	assert(plan(house, [...move, ...save(move, "Moved.rbxlx")]).applied);
+	check("Moved.rbxlx", "Casa");
+	const copy = [...move, "--copy", "Otra"];
+	const result = plan(house, [...copy, ...save(copy, "Copy.rbxlx")]);
+	assert(result.applied);
+	assert.equal(result.withDestination, "Colisiones/Otra");
+	check("Copy.rbxlx", "Otra");
+	assert.equal(rows("Copy.rbxlx").find(row => row.path === "Maqueta/Otra").pairedWith, "Colisiones/Otra");
+	assert.deepEqual(rows("Copy.rbxlx").find(row => row.path === house), row(house));
+	assert.equal(read("Scene.rbxlx"), initial);
+});

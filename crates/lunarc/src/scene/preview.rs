@@ -14,9 +14,10 @@ type Point = (f64, f64);
 #[serde(rename_all = "camelCase")]
 struct Plan {
 	destination: String,
+	with_destination: Option<String>,
 	before: [f64; 3],
 	after: [f64; 3],
-	pivot: [f64; 12],
+	forward: [f64; 3],
 	parts: u32,
 	attempts: u32,
 	ok: bool,
@@ -145,7 +146,7 @@ impl View {
 				r##"<circle cx="{cx:.2}" cy="{cy:.2}" r="14" fill="none" stroke="white" stroke-width="6"/><circle cx="{cx:.2}" cy="{cy:.2}" r="14" fill="none" stroke="#bd5900" stroke-width="3.5"/>"##
 			)?;
 		}
-		let (vx, vz) = (-plan.pivot[5], -plan.pivot[11]);
+		let (vx, vz) = (plan.forward[0], plan.forward[2]);
 		let (x, y) = (
 			plan.after[0].mul_add(self.scale, self.ox),
 			plan.after[2].mul_add(self.scale, self.oy),
@@ -217,6 +218,10 @@ pub(super) fn save(path: &Path, data: &Value) -> Result<()> {
 	let doc = format!(
 		include_str!("preview.svg"),
 		name = label(&plan.destination, 25),
+		peer = plan
+			.with_destination
+			.as_deref()
+			.map_or_else(String::new, |name| format!("   /   + {}", label(name, 26))),
 		ink = ink,
 		status = status,
 		parts = super::count(plan.parts, "pieza"),

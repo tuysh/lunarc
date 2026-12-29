@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 720" width="1080" height="720" role="img" aria-labelledby="title detail">
-  <title id="title">{name} · {status}</title>
-  <desc id="detail">Vista en planta en studs. X hacia la derecha y Z hacia abajo. La flecha indica el frente del pivote.</desc>
+  <title id="title">{name}{peer} · {status}</title>
+  <desc id="detail">Vista en planta en studs. X hacia la derecha y Z hacia abajo. La flecha indica el frente elegido.</desc>
   <defs>
     <clipPath id="sheet"><rect x="32" y="108" width="680" height="535" rx="14"/></clipPath>
     <pattern id="grid" x="{ox:.2}" y="{oy:.2}" width="{step:.2}" height="{step:.2}" patternUnits="userSpaceOnUse">
@@ -12,7 +12,7 @@
   </defs>
   <rect width="1080" height="720" fill="#fbfaf6"/>
   <g fill="#122f39" font-family="DejaVu Sans, sans-serif">
-    <text x="34" y="39" font-size="14" font-weight="700" letter-spacing="2.2">LUNARC   /   VISTA EN PLANTA</text>
+    <text x="34" y="39" font-size="14" font-weight="700" letter-spacing="2.2">LUNARC   /   VISTA EN PLANTA{peer}</text>
     <text x="32" y="81" font-size="33" font-weight="700">{name}</text>
     <rect x="757" y="36" width="286" height="49" rx="24.5" fill="{ink}"/>
     <text x="900" y="67" text-anchor="middle" fill="white" font-size="18" font-weight="700">{status}</text>

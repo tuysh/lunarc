@@ -17,6 +17,7 @@ const INVALID: &str = "No se pudo identificar el árbol XML exacto. Usa una copi
 pub(super) struct Edit {
 	slot: usize,
 	class: String,
+	root: bool,
 	frame: Option<[f32; 12]>,
 }
 
@@ -235,6 +236,27 @@ impl Patches {
 }
 
 pub(super) fn apply(bytes: &[u8], edits: &[Edit], copy: Option<&str>, hash: &str) -> Result<Vec<u8>> {
+	let [first, rest @ ..] = edits else {
+		return Err(INVALID.into());
+	};
+	if !first.root {
+		return Err(INVALID.into());
+	}
+	// A paired edit acts on disjoint subtrees. Patch the later one first,
+	// so cloning it cannot change the index of the earlier subtree.
+	if let Some(offset) = rest.iter().position(|e| e.root) {
+		let (earlier, later) = edits.split_at(offset + 1);
+		if later.iter().skip(1).any(|e| e.root) || later[0].slot < first.slot + earlier.len() {
+			return Err(INVALID.into());
+		}
+		let suffix = crate::sha256(format!("{hash}/second").as_bytes())?;
+		let stage = subtree(bytes, later, copy, &suffix)?;
+		return subtree(&stage, earlier, copy, hash);
+	}
+	subtree(bytes, edits, copy, hash)
+}
+
+fn subtree(bytes: &[u8], edits: &[Edit], copy: Option<&str>, hash: &str) -> Result<Vec<u8>> {
 	let first = edits.first().ok_or(INVALID)?;
 	let range = locate(bytes, first.slot)?;
 	let data = &bytes[range.clone()];

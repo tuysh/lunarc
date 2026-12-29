@@ -50,12 +50,14 @@ if not fit and request.findFree then
 end
 if not delta then reject("direction") end
 
-local resultPath = pathOf(root)
-if request.copy then
-	local parent = if root.Parent == world then "" else pathOf(root.Parent) .. "/"
-	resultPath = parent .. escape(request.copy)
-	if not usable(resultPath) then reject("tooDeep") end
+local function destination(group)
+	if not request.copy then return pathOf(group) end
+	local parent = if group.Parent == world then "" else pathOf(group.Parent) .. "/"
+	local path = parent .. escape(request.copy)
+	if not usable(path) then reject("tooDeep") end
+	return path
 end
+local resultPath = destination(root)
 local originalCenter = midpoint(parts, identity)
 local center, size = midpoint(parts, delta)
 local desired = validFrame(delta * initial)
@@ -64,7 +66,12 @@ local report = {
 	parts = #parts, attempts = attempts, before = xyz(originalCenter), after = xyz(center), size = xyz(size),
 	pivot = {desired:GetComponents()}, previousPivot = {initial:GetComponents()},
 	delta = {delta:GetComponents()}, approximate = approximate, applied = false,
+	forward = xyz(desired:VectorToWorldSpace(frontAxis)),
 }
+if other then
+	report.with = request.with
+	report.withDestination = destination(other)
+end
 if not fit then
 	report.reason = if inside then "collision" else "outside"
 	if #hits > 0 then report.blockers = hits end
@@ -104,5 +111,5 @@ end
 
 return report, {
 	root = root, parts = parts, byObject = byObject, objects = objects, moving = moving, delta = delta, desired = desired,
-	destination = resultPath, pathOf = pathOf, selectPath = selectPath, initial = initial,
+	destination = resultPath, pathOf = pathOf, selectPath = selectPath, initial = initial, roots = roots, poses = poses,
 }
