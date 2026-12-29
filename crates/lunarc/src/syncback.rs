@@ -1,4 +1,6 @@
-//! Always ask Rojo for a dry-run. Never apply Studio edits to sources or generated files.
+//! Preview only. Never apply Studio edits to sources or generated files.
+
+mod review;
 
 use std::env;
 use std::io::{self, BufRead as _, BufReader, Seek as _, Write as _};
@@ -18,30 +20,47 @@ pub struct Preview {
 	/// Copia del lugar guardada en Studio. Ruta desde la terminal actual.
 	#[usage(long, short = 'i', value_name = "ARCHIVO", value_hint = usage_rs::ValueHint::FilePath, extensions("rbxl", "rbxlx"))]
 	input: PathBuf,
+	/// Lugar original antes de editarlo en Studio. Compara solo scripts de Luau con las fuentes locales.
+	#[usage(long, value_name = "ORIGINAL", value_hint = usage_rs::ValueHint::FilePath, extensions("rbxl", "rbxlx"))]
+	base: Option<PathBuf>,
+	/// Con --base, imprime un parche de Git que contiene código. Omite el parche si hay conflictos.
+	#[usage(long, requires = "--base", conflicts = "--json")]
+	patch: bool,
 	/// Mapa de referencia. Si hay varios, elige uno.
 	#[usage(long, value_name = "MAPA", complete = crate::shell::places)]
 	place: Option<String>,
 	/// Devuelve código 1 si hay cambios propuestos.
 	#[usage(long)]
 	fail_on_change: bool,
-	/// Muestra la base y dos listas de rutas en JSON.
+	/// Muestra las rutas y los cambios en JSON, sin incluir el código.
 	#[usage(long)]
 	json: bool,
 }
 
+fn place_file(path: &Path) -> Result<PathBuf> {
+	let input = path.canonicalize().map_err(|e| format!("{}: {e}", path.display()))?;
+	if !input.is_file() || !matches!(input.extension().and_then(|s| s.to_str()), Some("rbxlx" | "rbxl")) {
+		return Err("Usa un lugar .rbxl o .rbxlx para --input y --base.".into());
+	}
+	Ok(input)
+}
+
 impl Preview {
 	pub fn run(self) -> Result<u8> {
-		let input = self
-			.input
-			.canonicalize()
-			.map_err(|e| format!("{}: {e}", self.input.display()))?;
-		if !input.is_file() || !matches!(input.extension().and_then(|s| s.to_str()), Some("rbxlx" | "rbxl")) {
-			return Err("Usa --input con un lugar .rbxl o .rbxlx guardado en Studio.".into());
-		}
+		let input = place_file(&self.input)?;
+		let original = self.base.as_deref().map(place_file).transpose()?;
 		env::set_current_dir(self.project.root()?)?;
 		ctrlc::set_handler(|| INTERRUPTED.store(true, Ordering::Relaxed))?;
 		let config = Config::load()?;
 		let place = sourcemap::single(&config, self.place.as_ref())?;
+		if let Some(base) = original {
+			let result = review::run(&config, place, &base, &input, &self);
+			return if INTERRUPTED.load(Ordering::Relaxed) {
+				Ok(130)
+			} else {
+				result
+			};
+		}
 		let generated = config.project.language == Language::Typescript;
 		let mut inputs = Inputs::default();
 		let file = inputs.rojo(&config, place)?;

@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import test from "node:test";
+
+import { sandbox } from "./lunarc.fixture.js";
+
+function example(t) {
+	const ctx = sandbox(t);
+	const { ok, read, write } = ctx;
+	ok(["new", "islas", "--language", "luau", "--template", "tutorial", "--yes"]);
+	ok(["build", "islas"]);
+	const config = "islas/src/shared/config.luau";
+	const original = read("islas/dist/main.rbxlx");
+	const edit = original.replace("gap = 4", "gap = 6");
+	assert.notEqual(edit, original);
+	write("copia de Studio.rbxlx", edit);
+	const args = ["syncback", "islas", "-i", "copia de Studio.rbxlx", "--base", "islas/dist/main.rbxlx"];
+	return { ...ctx, original, edit, config, args };
+}
+
+test("three-way review shows only incoming scripts, exports a checked Git patch and preserves local-only edits", t => {
+	const { args, config, file, cli, ok, read, write } = example(t);
+	const source = read(config);
+	const server = "islas/src/server/main.server.luau";
+	const local = read(server) + "-- LOCAL_ONLY\n";
+	write(server, local);
+	const expected = {
+		place: "main", dryRun: true, scope: "scripts", compared: 3, changed: true, ready: 1, alreadyApplied: 0, blocked: 0,
+		changes: [{ path: ["ReplicatedStorage", "Shared", "config"], file: "src/shared/config.luau", status: "ready" }],
+	};
+	assert.deepEqual(JSON.parse(ok([...args, "--json"])), expected);
+	const report = cli([...args, "--fail-on-change"]);
+	assert.equal(report.status, 1);
+	assert.match(report.stdout, /Listo.*src\/shared\/config.luau/);
+	assert.doesNotMatch(report.stdout + report.stderr, /gap =|LOCAL_ONLY|projectName =/);
+	const patch = ok([...args, "--patch"]);
+	assert.match(patch, /^diff --git a\/src\/shared\/config.luau b\/src\/shared\/config.luau/);
+	assert.match(patch, /-\s*gap = 4/);
+	assert.match(patch, /\+\s*gap = 6/);
+	assert.doesNotMatch(patch, /LOCAL_ONLY|\/tmp\/|lunarc-review-/);
+	assert.equal(read(config), source);
+	assert.equal(read(server), local);
+	const apply = (...flags) => execFileSync("git", ["apply", ...flags, "-"], { cwd: file("islas"), input: patch });
+	apply("--check");
+	apply();
+	assert.equal(read(config), source.replace("gap = 4", "gap = 6"));
+	assert.equal(read(server), local);
+	assert.equal(ok([...args, "--patch"]), "");
+	const result = JSON.parse(ok([...args, "--json"]));
+	assert.equal(result.alreadyApplied, 1);
+	assert.equal(result.changes[0].status, "alreadyApplied");
+	assert.equal(result.ready, 0);
+});
+
+test("conflicting edits block the entire patch even when another file is ready", t => {
+	const { args, cli, config, edit, read, write } = example(t);
+	const local = read(config).replace("gap = 4", "gap = 7");
+	write(config, local);
+	const server = read("islas/src/server/main.server.luau");
+	assert(edit.includes(server));
+	write("copia de Studio.rbxlx", edit.replace(server, server + '\nerror("STUDIO_ONLY")\n'));
+	const outcome = cli([...args, "--json"]);
+	assert.equal(outcome.status, 1, outcome.stderr);
+	const review = JSON.parse(outcome.stdout);
+	assert.equal(review.ready, 1);
+	assert.equal(review.blocked, 1);
+	assert.deepEqual(review.changes.map(i => i.status), ["conflict", "ready"]);
+	const patch = cli([...args, "--patch"]);
+	assert.equal(patch.status, 1);
+	assert.equal(patch.stdout, "");
+	assert.match(patch.stderr, /Conflicto con cambios locales/);
+	assert.doesNotMatch(outcome.stdout + outcome.stderr + patch.stderr, /gap =|STUDIO_ONLY/);
+	assert.equal(read(config), local);
+	assert.equal(read("islas/src/server/main.server.luau"), server);
+});
+
+test("review validates options, unchanged data and file paths relative to the caller", t => {
+	const { file, cli, ok, args, write, original } = example(t);
+	const cwd = file("islas/src");
+	write("copia de Studio.rbxlx", original);
+	const report = JSON.parse(ok(["syncback", "-i", "../../copia de Studio.rbxlx",
+		"--base", "../dist/main.rbxlx", "--fail-on-change", "--json"], { cwd }));
+	assert.equal(report.changed, false);
+	assert.deepEqual(report.changes, []);
+	assert.equal(ok([...args, "--patch"]), "");
+	ok(["new", "ts", "--yes", "--language", "typescript"]);
+	for (const invalid of [
+		[...args.slice(0, 4), "--patch"],
+		[...args, "--patch", "--json"],
+		[...args.slice(0, -1), "islas/lunarc.toml"],
+		["syncback", "ts", ...args.slice(2)],
+	]) {
+		const result = cli(invalid);
+		assert.equal(result.status, 2, result.stderr);
+		assert.equal(result.stdout, "");
+	}
+	write("copia de Studio.rbxlx", "malformed");
+	const bad = cli([...args, "--patch"]);
+	assert.equal(bad.status, 2, bad.stderr);
+	assert.equal(bad.stdout, "");
+});
+
+test("review rejects additions, deletions, ambiguous paths, changes to execution and broken Luau", t => {
+	const { original, edit, args, config, cli, read, write } = example(t);
+	const source = read(config);
+	const start = '<Item class="ModuleScript" referent="2">';
+	const module = original.slice(original.indexOf(start), original.indexOf("</Item>") + 7);
+	assert(module.includes("gap = 4"));
+	const extra = '<Item class="Folder" referent="99"><Properties><string name="Name">Shared</string></Properties></Item>';
+	const cases = [
+		[original.replace(module, ""), "removed"],
+		[original.replace(module, module + module.replace('referent="2"', 'referent="99"').replace(">config<", ">../untrusted<")), "added"],
+		[edit.replace('<Item class="Folder" referent="1">', extra + '<Item class="Folder" referent="1">'), "ambiguous"],
+		[original.replace('class="ModuleScript"', 'class="Script"'), "properties"],
+		[original.replace('>main</string>', '>main</string><bool name="Disabled">true</bool>'), "properties"],
+		[original.replace("gap = 4", "gap = if then"), "invalidSyntax"],
+	];
+	for (const [xml, status] of cases) {
+		write("copia de Studio.rbxlx", xml);
+		const result = cli([...args, "--json"]);
+		assert.equal(result.status, 1, status + result.stderr + result.stdout);
+		const details = JSON.parse(result.stdout);
+		assert.equal(details.blocked, 1, result.stdout);
+		assert.equal(details.changes[0].status, status);
+		const patch = cli([...args, "--patch"]);
+		assert.equal(patch.status, 1, patch.stderr);
+		assert.equal(patch.stdout, "");
+		assert.doesNotMatch(patch.stderr + result.stdout, /gap =|local config/);
+		assert.equal(read(config), source);
+	}
+});
+
+test("a linked, moved or missing local file cannot become a patch destination", t => {
+	const { file, cli, read, write, config, args } = example(t);
+	const source = read(config);
+	fs.renameSync(file(config), file("outside.luau"));
+	const assertBlocked = () => {
+		const report = cli([...args, "--json"]);
+		assert.equal(report.status, 1, report.stderr);
+		assert.equal(JSON.parse(report.stdout).changes[0].status, "unmapped");
+		assert.equal(cli([...args, "--patch"]).stdout, "");
+	};
+	write("islas/src/shared/other.luau", source);
+	assertBlocked();
+	fs.symlinkSync(file("outside.luau"), file(config));
+	assertBlocked();
+	assert.equal(read("outside.luau"), source);
+});

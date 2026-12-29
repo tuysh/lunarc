@@ -38,6 +38,18 @@ use manifest::{Config, Language, Layout, Place};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
+fn sha256(bytes: &[u8]) -> Result<String> {
+	use std::fmt::Write as _;
+
+	use sha2::{Digest as _, Sha256};
+
+	let mut result = String::with_capacity(64);
+	for byte in Sha256::digest(bytes) {
+		write!(result, "{byte:02x}")?;
+	}
+	Ok(result)
+}
+
 static INTERRUPTED: AtomicBool = AtomicBool::new(false);
 
 fn main() -> ExitCode {

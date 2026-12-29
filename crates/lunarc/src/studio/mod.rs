@@ -18,21 +18,9 @@ use serde_json::json;
 
 use crate::manifest::{self, ProjectDir as Project};
 use crate::prompt::Interaction;
-use crate::{Result, selection};
+use crate::{Result, selection, sha256};
 
 pub use profile::Options;
-
-fn sha256(bytes: &[u8]) -> Result<String> {
-	use std::fmt::Write as _;
-
-	use sha2::{Digest as _, Sha256};
-
-	let mut result = String::with_capacity(64);
-	for byte in Sha256::digest(bytes) {
-		write!(result, "{byte:02x}")?;
-	}
-	Ok(result)
-}
 
 #[derive(Debug, usage_rs::Args)]
 pub struct Studio {

@@ -25,7 +25,7 @@ struct Diagnostic {
 	message: String,
 }
 
-fn source_file(path: &Path) -> bool {
+pub fn source_file(path: &Path) -> bool {
 	matches!(path.extension().and_then(|s| s.to_str()), Some("luau" | "lua"))
 		&& !path
 			.file_name()
