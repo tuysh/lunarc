@@ -28,6 +28,8 @@ enum Action {
 	Editor(crate::editor::Editor),
 	/// Resume el manifiesto o un informe JSON local sin ejecutar el proyecto.
 	Context(crate::context::Context),
+	/// Servidor MCP local de solo lectura para agentes. Usa --config para obtener la entrada del cliente.
+	Agent(crate::agent::Agent),
 	/// Consulta o instala guías opcionales de Lunarc para agentes.
 	Skills(crate::skills::Skills),
 	/// Prepara modelos de Blender para Roblox Studio en Linux.
@@ -93,6 +95,7 @@ pub fn execute() -> Result<u8> {
 		Action::Init(import) => import.import(),
 		Action::Editor(editor) => editor.run(),
 		Action::Context(context) => context.run(),
+		Action::Agent(agent) => agent.run(),
 		Action::Skills(skills) => skills.run(),
 		Action::Model(model) => model.run(),
 		Action::Publish(publish) => publish.run(),

@@ -46,7 +46,7 @@ pub(super) fn open(path: &Path) -> Result<File> {
 	Ok(file)
 }
 
-pub(super) fn read(path: &Path, limit: u64) -> Result<Vec<u8>> {
+pub fn read(path: &Path, limit: u64) -> Result<Vec<u8>> {
 	let file = open(path)?;
 	let len = file.metadata()?.len();
 	if len == 0 || len > limit {

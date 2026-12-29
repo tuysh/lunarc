@@ -20,7 +20,7 @@ pub(super) fn file_name(format: &str) -> &'static str {
 	}
 }
 
-pub(super) fn launcher() -> io::Result<PathBuf> {
+pub fn launcher() -> io::Result<PathBuf> {
 	env::var_os("LUNARC_LAUNCHER").map_or_else(env::current_exe, |s| Ok(PathBuf::from(s)))
 }
 
@@ -34,15 +34,19 @@ pub(super) fn render(root: &Path, format: &str, command: &Path) -> Result<String
 		"run",
 		root.to_str().ok_or("La ruta del proyecto debe ser UTF-8.")?,
 	];
+	entry("roblox-studio", format, command, &args)
+}
+
+pub fn entry(name: &str, format: &str, command: &Path, args: &impl serde::Serialize) -> Result<String> {
 	let mut server = json!({ "command": command, "args": args });
 	if format == "codex" {
-		return Ok(toml::to_string(&json!({ "mcp_servers": { "roblox-studio": server } }))?);
+		return Ok(toml::to_string(&json!({ "mcp_servers": { (name): server } }))?);
 	}
 	let value = if format == "vscode" {
 		server["type"] = json!("stdio");
-		json!({ "servers": { "roblox-studio": server } })
+		json!({ "servers": { (name): server } })
 	} else {
-		json!({ "mcpServers": { "roblox-studio": server } })
+		json!({ "mcpServers": { (name): server } })
 	};
 	Ok(serde_json::to_string_pretty(&value)? + "\n")
 }

@@ -2,7 +2,7 @@
 
 mod assets;
 pub mod audit;
-mod client;
+pub mod client;
 pub mod open;
 pub mod paths;
 mod plugin;

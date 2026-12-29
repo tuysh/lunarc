@@ -2,7 +2,7 @@
 
 pub mod assets;
 mod http;
-mod local;
+pub mod local;
 pub mod publish;
 
 use std::time::{Duration, Instant};

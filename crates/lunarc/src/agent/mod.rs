@@ -1,0 +1,105 @@
+//! Project-scoped local MCP tools. No Studio connection or Open Cloud
+//! credentials are necessary. The owner binds all file inputs at startup.
+
+mod catalog;
+mod log;
+mod protocol;
+mod review;
+
+use std::env;
+use std::io::{self, Write as _};
+use std::path::{Path, PathBuf};
+
+use serde_json::Value;
+
+use crate::manifest::{self, Config, ProjectDir};
+use crate::{Result, cloud, studio};
+
+#[derive(Debug, usage_rs::Args)]
+pub struct Agent {
+	#[usage(flatten)]
+	project: ProjectDir,
+	/// Solo imprime la configuración MCP del cliente. No modifica sus archivos.
+	#[usage(long, choices("json", "codex", "claude", "vscode", "cursor"), conflicts = "--list")]
+	config: Option<String>,
+	/// Lista las herramientas MCP disponibles como JSON sin iniciar el servidor.
+	#[usage(long)]
+	list: bool,
+	/// Autoriza el resumen de una entrega concreta de Blender (carpeta o map.json).
+	#[usage(long, value_name = "ENTREGA", value_hint = usage_rs::ValueHint::FilePath)]
+	map: Option<PathBuf>,
+	/// Autoriza una única ruta de registro de Studio. Comparte solo ubicaciones y recuentos.
+	#[usage(long, value_name = "REGISTRO", value_hint = usage_rs::ValueHint::FilePath)]
+	log: Option<PathBuf>,
+	/// Presupuesto por diagnóstico compacto en bytes (512 a 16384).
+	#[usage(long, default = "1600")]
+	max_bytes: usize,
+}
+
+struct Server {
+	launcher: PathBuf,
+	map: Option<PathBuf>,
+	log: Option<PathBuf>,
+	budget: usize,
+}
+
+type Answer = std::result::Result<Value, &'static str>;
+
+fn regular(path: &Path) -> bool {
+	!path.ancestors().any(Path::is_symlink) && path.is_file()
+}
+
+fn bound(path: &Path, map: bool) -> Result<PathBuf> {
+	let mut file = std::path::absolute(path)?;
+	if map && file.is_dir() {
+		file.push("map.json");
+	}
+	if !regular(&file) || map && file.file_name().is_none_or(|n| n != "map.json") {
+		return Err("Elige un registro normal o el map.json de una entrega, sin enlaces simbólicos.".into());
+	}
+	Ok(file.canonicalize()?)
+}
+
+fn project() -> Result<Config> {
+	let bytes = cloud::local::read(Path::new(manifest::FILE), 1024 * 1024)?;
+	Config::parse(std::str::from_utf8(&bytes)?)
+}
+
+impl Agent {
+	pub fn run(self) -> Result<u8> {
+		let root = self.project.root()?;
+		if !(512..=16_384).contains(&self.max_bytes) {
+			return Err("Usa --max-bytes entre 512 y 16384.".into());
+		}
+		let server = Server {
+			launcher: studio::client::launcher()?.canonicalize()?,
+			map: self.map.as_deref().map(|p| bound(p, true)).transpose()?,
+			log: self.log.as_deref().map(|p| bound(p, false)).transpose()?,
+			budget: self.max_bytes,
+		};
+		env::set_current_dir(&root)?;
+		project().map_err(|_| "Revisa lunarc.toml. Debe ser un manifiesto válido, sin enlaces y de hasta 1 MiB.")?;
+		if let Some(format) = self.config {
+			let mut args = vec![
+				"agent".to_owned(),
+				root.to_str().ok_or("Usa una ruta UTF-8.")?.to_owned(),
+			];
+			for (flag, selected) in [("--map", &server.map), ("--log", &server.log)] {
+				if let Some(path) = selected {
+					args.push(flag.to_owned());
+					args.push(path.to_str().ok_or("Usa una ruta UTF-8.")?.to_owned());
+				}
+			}
+			if server.budget != 1600 {
+				args.extend(["--max-bytes".to_owned(), server.budget.to_string()]);
+			}
+			let config = studio::client::entry("lunarc", &format, &server.launcher, &args)?;
+			io::stdout().write_all(config.as_bytes())?;
+		} else if self.list {
+			writeln!(io::stdout(), "{}", server.tools())?;
+		} else {
+			protocol::serve(&server)?;
+		}
+		Ok(0)
+	}
+}

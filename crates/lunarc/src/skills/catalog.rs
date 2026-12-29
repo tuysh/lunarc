@@ -230,7 +230,7 @@ fn score(skill: &Skill, terms: &[&str]) -> usize {
 		.sum()
 }
 
-pub(super) fn list(pack: Pack, query: Option<&str>, json: bool) -> Result<()> {
+pub(super) fn search(pack: Pack, query: Option<&str>) -> Result<Vec<&'static Skill>> {
 	if query.is_some_and(|q| q.len() > 512) {
 		return Err("Usa una búsqueda de hasta 512 bytes.".into());
 	}
@@ -259,7 +259,11 @@ pub(super) fn list(pack: Pack, query: Option<&str>, json: bool) -> Result<()> {
 		})
 		.collect();
 	results.sort_by_key(|(score, _)| std::cmp::Reverse(*score));
-	let skills: Vec<_> = results.into_iter().map(|(_, skill)| skill).collect();
+	Ok(results.into_iter().map(|(_, skill)| skill).collect())
+}
+
+pub(super) fn list(pack: Pack, query: Option<&str>, json: bool) -> Result<()> {
+	let skills = search(pack, query)?;
 	let mut out = io::stdout().lock();
 	if json {
 		writeln!(out, "{}", serde_json::to_string(&skills)?)?;

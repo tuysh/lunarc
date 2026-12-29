@@ -149,6 +149,25 @@ fn project(config: &Config, selected: Option<&str>) -> Result<Digest> {
 	Ok(digest)
 }
 
+pub fn agent_project(config: &Config, place: Option<&str>, limit: usize) -> Result<serde_json::Value> {
+	let digest = project(config, place)?;
+	let mut value: serde_json::Value = serde_json::from_str(&digest.render(0, limit, true)?)?;
+	value.as_object_mut().ok_or("Resumen inválido.")?.remove("inputBytes");
+	Ok(value)
+}
+
+pub fn agent_report(data: &serde_json::Value, focus: Option<&str>, limit: usize) -> Result<serde_json::Value> {
+	let digest = match focus {
+		Some(id) => reports::focus(data, id)?,
+		None => reports::summarize(data)?,
+	};
+	Ok(serde_json::from_str(&digest.render(
+		serde_json::to_vec(data)?.len(),
+		limit,
+		true,
+	)?)?)
+}
+
 struct Digest {
 	kind: &'static str,
 	ok: bool,

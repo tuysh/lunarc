@@ -15,6 +15,24 @@ mod catalog;
 
 use catalog::{CATALOG, Pack, find};
 
+pub fn search(topic: &str) -> Result<serde_json::Value> {
+	let mut found = catalog::search(Pack::All, Some(topic))?;
+	let total = found.len();
+	found.truncate(4);
+	Ok(serde_json::json!({"skills":found,"omitted":total-found.len()}))
+}
+
+pub fn guide(name: &str, reference: Option<&str>) -> Option<serde_json::Value> {
+	let skill = find(name).ok()?;
+	let more = references(name);
+	let text = match reference {
+		Some(id) => more.iter().find(|(key, _)| *key == id)?.1,
+		None => skill.text,
+	};
+	let topics: Vec<_> = more.iter().map(|(key, _)| *key).collect();
+	Some(serde_json::json!({"name":skill.name,"reference":reference,"references":topics,"text":text}))
+}
+
 // Short entry points stay cheap to load. A client can open just one of the
 // static Markdown references when it needs that part of the workflow.
 fn references(name: &str) -> &'static [(&'static str, &'static str)] {

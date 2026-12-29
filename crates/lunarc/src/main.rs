@@ -1,5 +1,6 @@
 //! Project orchestration for the Linux launcher.
 
+mod agent;
 mod analyze;
 mod cli;
 mod cloud;
@@ -84,6 +85,7 @@ fn execute() -> Result<u8> {
 				| "init"
 				| "editor"
 				| "context"
+				| "agent"
 				| "skills"
 				| "model"
 				| "studio"

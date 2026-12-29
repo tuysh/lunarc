@@ -68,7 +68,7 @@ pub(super) fn discover(filter: Option<Launcher>) -> Result<Vec<Source>> {
 	Ok(files)
 }
 
-fn open_file(path: &Path) -> io::Result<File> {
+pub fn open_file(path: &Path) -> io::Result<File> {
 	#[cfg(unix)]
 	let file = {
 		use rustix::fs::{Mode, OFlags, open};

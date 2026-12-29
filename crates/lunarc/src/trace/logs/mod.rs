@@ -3,6 +3,7 @@
 mod output;
 mod source;
 mod stream;
+pub use source::open_file;
 
 use std::env;
 use std::io::{self, IsTerminal as _, Write as _};

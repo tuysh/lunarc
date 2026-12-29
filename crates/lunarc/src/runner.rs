@@ -69,6 +69,18 @@ pub fn execute(command: Command, timeout: Option<Duration>, capture: bool) -> Re
 	collect(command, capture, |cmd| run_for(&mut [cmd], false, timeout))
 }
 
+// Agent diagnostics require separate stdin, JSON stdout and private stderr.
+pub fn review(command: Command, limit: Duration) -> Result<u8> {
+	#[cfg(target_os = "linux")]
+	{
+		group::run(command, Some(limit), &AtomicBool::new(false))
+	}
+	#[cfg(not(target_os = "linux"))]
+	{
+		run_for(&mut [command], false, Some(limit))
+	}
+}
+
 fn collect(mut command: Command, capture: bool, run: impl FnOnce(Command) -> Result<u8>) -> Result<Outcome> {
 	let log = if capture {
 		let file = tempfile::tempfile()?;
