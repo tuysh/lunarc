@@ -25,7 +25,7 @@ La guía de mapas instala tres referencias de texto en su propia carpeta `refere
 | `design` | [lunarc-level](../crates/lunarc/templates/skills/lunarc-level/SKILL.md) | Probar obstáculos, bifurcaciones, cámara y reaparición antes de decorar. |
 | `design` | [lunarc-blender-map](../crates/lunarc/templates/skills/lunarc-blender-map/SKILL.md) | [Pasar un mapa de Blender a Studio](mapas.md) por zonas, [comparar formas y materiales con capturas](fidelidad.md#comparar-una-captura-de-studio) y comprobar medidas, colisiones y aparición. |
 | `design` | [lunarc-feel](../crates/lunarc/templates/skills/lunarc-feel/SKILL.md) | Ajustar los tiempos y las señales de un salto o golpe con latencia. |
-| `design` | [lunarc-ui](../crates/lunarc/templates/skills/lunarc-ui/SKILL.md) | Adaptar menús y controles a móvil, mando, teclado y texto grande. |
+| `design` | [lunarc-ui](../crates/lunarc/templates/skills/lunarc-ui/SKILL.md) | Adaptar menús a móvil, mando y teclado. [Comparar medidas de Play](interfaz.md) y localizar recortes de botones y texto. |
 | `design` | [lunarc-balance](../crates/lunarc/templates/skills/lunarc-balance/SKILL.md) | Comparar economía, dificultad y probabilidades con las mismas semillas. |
 | `systems` | [lunarc-architecture](../crates/lunarc/templates/skills/lunarc-architecture/SKILL.md) | Ordenar dependencias y código compartido entre mapas. |
 | `systems` | [lunarc-network](../crates/lunarc/templates/skills/lunarc-network/SKILL.md) | Definir qué valida el servidor y probar solicitudes repetidas. |

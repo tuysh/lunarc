@@ -4,6 +4,18 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+Actualiza el [paquete portátil](docs/portatil.md) o ejecuta `git pull --ff-only` y `./lunarc setup` en tu clon. Para actualizar la guía de interfaz del juego usa `lunarc skills install --only lunarc-ui --update`.
+
+### Añadido
+
+- [Medición de pantallas](docs/interfaz.md) en el cliente de Play. `lunarc ui probe` prepara una consulta para los controles que elijas. `lunarc ui check` compara hasta seis pantallas, marca recortes, textos que no caben y botones que se solapan. `--example` incluye cuatro pantallas simuladas con dos avisos.
+- Comparador `Comparar.html` sin conexión, con capturas opcionales que permanecen en el navegador. La herramienta de [MCP `lunarc_ui`](docs/agentes.md#revisar-la-interfaz) y `lunarc context --from Pantallas/ui.json --focus C1` resumen el mismo informe por control.
+- La guía opcional `lunarc-ui` y el tutorial de saltos enseñan a repetir la medición. En nuevos proyectos del tutorial, el contador de Luau y TypeScript se llama `Mision/Progreso`.
+
+### Corregido
+
+- El lanzador reconoce `lunarc help smoke prepare` y `lunarc help smoke check` fuera de un proyecto.
+
 ## [v0.26.0] - 2026-12-29
 
 Actualiza el paquete siguiendo la [guía portátil](docs/portatil.md) o usa `git pull --ff-only` y `./lunarc setup` desde el repositorio. Para renovar la guía de pruebas, ejecuta `lunarc skills install --only lunarc-playtest --update` en el juego.

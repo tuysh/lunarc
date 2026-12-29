@@ -1,6 +1,6 @@
 # Un agente de IA en tu proyecto de Roblox
 
-El servidor local `lunarc` responde por entrada y salida estándar. Un agente que solo tiene acceso a herramientas MCP puede localizar el código, revisar un plan de Open Cloud, consultar guías y resumir un registro de Studio o una entrega de Blender. No necesita una terminal, una clave de Roblox ni una sesión de Studio.
+El servidor local `lunarc` responde por entrada y salida estándar. Un agente que solo tiene acceso a herramientas MCP puede localizar el código, revisar un plan de Open Cloud, consultar guías y resumir un registro de Studio, una entrega de Blender o las medidas de una interfaz. No necesita una terminal, una clave de Roblox ni una sesión de Studio.
 
 El [servidor de Studio](studio.md) se llama `roblox-studio` y puede modificar el lugar abierto. Decide por separado si quieres habilitarlo. También puedes instalar [skills en Markdown](skills.md) sin habilitar ninguno de los dos servidores.
 
@@ -39,7 +39,7 @@ lunarc agent --config codex
 
 Si el archivo ya existe, integra solo la entrada `lunarc` bajo la sección correspondiente. Evita redirigir la salida sobre un archivo existente. Revisa las rutas absolutas y mantenlas fuera de Git. Recarga el cliente, revisa sus permisos y pídele que consulte `lunarc_project`. Para otro cliente stdio usa `--config json` y adapta el formato.
 
-Si cambias de carpeta, `lunarc mcp status --check-clients` comprueba las rutas base. `lunarc mcp repair --client codex` propone reparar entradas locales, de Studio o combinadas creadas por el asistente. Revisa la propuesta antes de añadir `--apply`. Si editaste el archivo o añadiste `--map`, `--log` o `--smoke`, vuelve a generar la entrada con tus rutas actuales. Para usar de nuevo Studio en una carpeta trasladada hay que [configurar su perfil](studio.md#si-cambias-el-proyecto-o-lunarc-de-carpeta).
+Si cambias de carpeta, `lunarc mcp status --check-clients` comprueba las rutas base. `lunarc mcp repair --client codex` propone reparar entradas locales, de Studio o combinadas creadas por el asistente. Revisa la propuesta antes de añadir `--apply`. Si editaste el archivo o añadiste `--map`, `--log`, `--smoke` o `--ui`, vuelve a generar la entrada con tus rutas actuales. Para usar de nuevo Studio en una carpeta trasladada hay que [configurar su perfil](studio.md#si-cambias-el-proyecto-o-lunarc-de-carpeta).
 
 ## Qué puede pedir el agente
 
@@ -52,6 +52,7 @@ Si cambias de carpeta, `lunarc mcp status --check-clients` comprueba las rutas b
 | `lunarc_publish` | `{"environment":"staging","place":"main"}` | Modo, reglas del paquete, destinos compartidos y materiales que requieren Studio. Requiere un [entorno](open-cloud.md) y un lugar ya generado. |
 | `lunarc_logs` | `{"level":"error","place":"main"}` | Solo con `--log`. Agrupa ubicaciones locales y recuentos, sin texto de mensajes. |
 | `lunarc_smoke` | `{}` o `{"cursor":"CURSOR"}` | Solo con `--smoke CARPETA --log REGISTRO`. [Prueba de arranque](arranque.md) de cliente y servidor con el mapa, la fase y los estados de cada lado. |
+| `lunarc_ui` | `{}` o `{"focus":"C1"}` | Solo con `--ui Pantallas`. Avisos por pantalla y control. Con foco incluye la ruta del control y sus dimensiones si caben. |
 | `lunarc_map` | `{"focus":"Z001_0006"}` | Solo con `--map`. Examina una zona, pieza o marcador. Con `{}` devuelve un resumen de la entrega. |
 
 Desde v0.25.0, `lunarc_project` incluye [las capacidades de la edición instalada](portatil.md#comprobar-la-edición-desde-un-agente) en `installation`.
@@ -76,6 +77,19 @@ Las rutas se interpretan desde la carpeta donde escribes el comando y deben exis
 Después de preparar una prueba con `lunarc smoke prepare -o Arranque`, inicia Play en esa copia, elige el registro de Studio y configura el cliente con `lunarc agent --config codex --log Salida.log --smoke Arranque`. La carpeta de la prueba se interpreta desde la raíz del juego. El servidor fija la copia al iniciarse y rechaza un reemplazo durante la sesión. Solo revisa la evidencia local.
 
 Pide «Comprueba que `smokePlace` corresponde al mapa que me interesa. Con `lunarc_smoke` dime si pasaron las dos comprobaciones y si había rutas exigidas. Guarda el cursor para el siguiente Play». Una prueba preparada o una llamada MCP sin error todavía pueden estar pendientes. Consulta [los estados y las fases](arranque.md#interpretar-el-resultado). Los cursores de `lunarc_smoke` y `lunarc_logs` son independientes.
+
+## Revisar la interfaz
+
+En el proyecto puedes ensayar con cuatro pantallas simuladas antes de [medir las del juego](interfaz.md). La primera orden devuelve 1 por dos problemas deliberados. La segunda genera la configuración para el archivo de tu cliente.
+
+```bash
+lunarc ui check --example --min-screens 4 --min-button 44 -o Ejemplo
+lunarc agent --config codex --ui Ejemplo
+```
+
+Prueba a pedir «Usa `lunarc_ui` con `{}`. Si hay avisos, consulta solo el primer control con `focus`. Indica el dispositivo, cuánto sobresale el botón y cómo confirmarías el ajuste». `lunarc_project.uiBound` indica si autorizaste un informe. `example` identifica las medidas simuladas. `ok` y `counts` corresponden al conjunto completo, incluso al centrarse en un control.
+
+El servidor lee solo el `ui.json` indicado, de hasta 1 MiB, y vuelve a calcular los avisos. El agente puede solicitar todas las rutas del informe una por una. Usa etiquetas y nombres de controles que puedas compartir. No necesita ver el registro de Studio, el texto del juego ni las imágenes que superpongas en el comparador.
 
 ## Para integrar un cliente
 

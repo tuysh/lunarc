@@ -40,6 +40,8 @@ Desde `v0.25.0` los [paquetes para Linux](portatil.md) permiten empezar con Luau
 
 En `v0.26.0` la [prueba de arranque en Play](arranque.md) requiere un intercambio entre servidor y cliente y permite verificar objetos que crea el propio juego. Las pruebas locales simulan el intercambio con los scripts del lugar empaquetado. La confirmación en el motor requiere una sesión de Studio. Al revisar la prueba se corrigieron la pérdida de propiedades de terreno en XML y la reutilización de un resultado al comenzar otra sesión.
 
+En `v0.27.0` la [comparación de pantallas](interfaz.md) usa el diseño calculado por el cliente. En el ejemplo de cuatro tamaños detecta un botón que rebasa 12 px el área segura en horizontal y un texto que deja de caber en vertical. Un agente puede investigar uno de ellos sin pedir capturas de imagen.
+
 ## Cómo elegimos las próximas herramientas
 
 Priorizamos acciones del ciclo diario que puedan repetirse desde una terminal, un editor o un agente. Cada operación de escritura en Roblox necesita una vista previa local y una confirmación vinculada a lo revisado. Para leer datos basta con un comando acotado y una salida que permita decidir el siguiente paso.
@@ -47,7 +49,6 @@ Priorizamos acciones del ciclo diario que puedan repetirse desde una terminal, u
 | Prioridad | Qué probar | Cómo saber si funciona |
 | --- | --- | --- |
 | Prueba remota | Ampliar la comprobación de Play a una versión concreta de un lugar privado de pruebas. | El informe identifica la versión, el motor y qué comprobaciones aún requieren un cliente. [Luau Execution](https://create.roblox.com/docs/cloud/reference/features/luau-execution) permite ejecutar una tarea de servidor. La interfaz y la replicación necesitan pruebas con cliente. |
-| Interfaz en varias pantallas | Comparar capturas reales con zonas seguras e identificar controles cortados. | Un botón fuera del área táctil falla en móvil y conserva la evidencia de qué cambió en escritorio. |
 | Rendimiento | Comparar dos capturas del mismo recorrido en hardware equivalente. | Separar un cambio reproducible de las diferencias de escena, caché o dispositivo. |
 
 Un visor 3D editable, la recarga de módulos en Play y un simulador de físicas requieren otras garantías. Antes de editar un lugar desde un visor hay que comprobar que cada cambio conserva los objetos y propiedades que no se ven. Para recargar módulos hay que verificar que no queden dos conexiones al mismo evento. Un simulador necesita comparaciones contra el motor real para conocer sus límites. Mientras tanto, la [vista de modelos](modelado.md), las [pruebas al guardar](lunarc.md#probar-al-guardar) y la [reproducción de rondas](lunarc.md#reproducir-una-ronda-con-retrasos) ya cubren parte del trabajo.

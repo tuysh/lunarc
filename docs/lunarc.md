@@ -328,6 +328,10 @@ lunarc logs --follow --tail 0 --frames-only --timeout 20 --limit 8 --jsonl
 
 Después de `lunarc build`, puedes pedirle a Studio que ejecute una copia con dos observadores. En la misión de saltos usa `lunarc smoke prepare -o Arranque --expect-server Workspace/Meta --expect-client PlayerGui/Mision`. Inicia Play con un jugador en `Arranque/Play.rbxlx` y ejecuta `lunarc smoke check Arranque --wait 75`. La [guía de arranque](arranque.md) explica cómo leer el resultado, repetir una sesión y dar acceso al agente.
 
+## Comparar una interfaz en móvil y escritorio
+
+Ejecuta `lunarc ui probe Mision/Progreso -o Medir.luau` para el contador del tutorial. Usa la consulta en el cliente de Play con dos tamaños de pantalla y guarda las líneas `LunarcUI1` en `Medidas.log`. `lunarc ui check Medidas.log --min-screens 2 -o Pantallas` compara las medidas. La [guía de interfaz](interfaz.md) enseña a identificar texto que no cabe, botones fuera de la zona segura y recortes en una lista. Para probar el visor sin Studio, usa `lunarc ui check --example -o Ejemplo`. Devuelve 1 por dos avisos deliberados.
+
 ## Probar módulos sin abrir Studio
 
 Todas las plantillas incluyen `tests/config.test.luau`. Lune ejecuta cada archivo `.test.luau` o `.test.lua` de `tests/` y sus subcarpetas en un proceso separado. Los archivos se ordenan por ruta. Se omiten enlaces simbólicos.

@@ -2,7 +2,7 @@
 
 Si el agente solo necesita saber qué falló, puedes empezar por el resumen de Lunarc y volver al informe original cuando necesites el mensaje exacto. El comando funciona localmente. Resume archivos en el equipo sin iniciar Studio, consultar credenciales, ejecutar el código del juego ni enviar datos.
 
-Para un agente sin terminal, [`lunarc agent`](agentes.md) utiliza estos mismos resúmenes mediante MCP. Puedes limitar el presupuesto del diagnóstico y autorizar un registro o una entrega de Blender concretos. En `lunarc_logs` pasa el último `nextCursor` como `cursor` y comprueba `reset` y `trimmed` para distinguir las novedades de una lectura parcial.
+Para un agente sin terminal, [`lunarc agent`](agentes.md) utiliza estos mismos resúmenes mediante MCP. Puedes limitar el presupuesto del diagnóstico y autorizar por separado un registro, una entrega de Blender o medidas de interfaz. En `lunarc_logs` pasa el último `nextCursor` como `cursor` y comprueba `reset` y `trimmed` para distinguir las novedades de una lectura parcial.
 
 ## Orientarse en un proyecto
 
@@ -33,6 +33,7 @@ lunarc context --from informe.json --max-bytes 900
 | [`publish --env staging --json`](open-cloud.md) | Estado, modo, bytes, reglas, aviso de instancias que requieren Studio y necesidad de consultar una operación. |
 | [`assets --json`](open-cloud.md#sincronizar-recursos) | Recuento del plan, subidas previstas, caché, bloqueos y resultados de operaciones. Omite propietario, IDs, rutas y huellas. |
 | [`smoke check Arranque --json`](arranque.md) | Fase pendiente o resultado del servidor y el cliente. Indica si se exigieron rutas, sin mensajes ni identificadores de sesión. |
+| [`ui check Medidas.log --json`](interfaz.md) o `ui.json` | Avisos por pantalla y control, con el estado global. `--focus C1` añade la ruta y las medidas de ese control. |
 | `test --json` | Resultados, parada anticipada, pruebas fallidas, código, semilla e intento. |
 | `verify --json` | Código, pasos, pruebas omitidas o ejecutadas, mapas construidos, fallos y métricas de scripts. |
 | `contract --json` | Reglas, incumplimientos y rutas de instancias afectadas. |
@@ -123,6 +124,12 @@ Esta medición cuenta el texto de cuatro ejecuciones locales correctas. Usamos `
 | **Total** | **3 390** | **95** | **180** |
 
 Con una lectura completa de [lunarc-context](../crates/lunarc/templates/skills/lunarc-context/SKILL.md) se suman 358 tokens, para un total de 453 con las cuatro salidas de texto. Las cifras dependen de las rutas, duración, fallos y tokenizador. Excluyen el resto de la conversación, las herramientas y cualquier consulta posterior del informe original. En una entrada muy pequeña, resumir puede aumentar el consumo.
+
+### Cuatro pantallas
+
+En el [ejemplo simulado](interfaz.md#probarlo-en-un-minuto-sin-studio) de v0.27.0, con `--min-screens 4 --min-button 44`, el JSON completo ocupó 1971 tokens con `o200k_base`. El contenido de texto de `lunarc_ui` sin parámetros ocupó 136 y la consulta con `{"focus":"C1"}`, 204. El primer aviso de ambas consultas indica que el botón sale 12 px de la zona segura en el móvil horizontal.
+
+Se midió cada respuesta una sola vez, con el SDK de MCP para JavaScript, sin las definiciones de herramientas, el envoltorio del protocolo ni la copia de datos estructurados. El coste del cliente y el modelo puede variar.
 
 ### Un mapa con texturas
 
