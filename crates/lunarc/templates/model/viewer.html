@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-RakkyxG+/BgzUW5hH8fWLegv5rFJwCWaOAqqKZEnwh4='; img-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-4+PE5PaYcOvW6WYZGXswrEQQi3Pfh5PGik3T79isgr0='; img-src blob:; base-uri 'none'; form-action 'none'">
 <title>Lunarc · Visor 3D</title>
 <style>
 :root{--ink:#172139;--muted:#63718b;--edge:#dce2ed;--accent:#5543cd;--soft:#efedff;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
@@ -39,6 +39,9 @@ main{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,25vw,370px);mi
 .stage{position:relative;min-height:0;min-width:0;overflow:hidden}
 #scene{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 #scene.drag{cursor:grabbing}
+#scene[data-ready="false"]{visibility:hidden}
+#loading{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:white;border:1px solid var(--edge);box-shadow:0 4px 18px #32446b12;border-radius:12px;padding:15px 21px;color:#445073;font-weight:600;min-width:218px;text-align:center}
+#loading progress{display:block;width:100%;height:8px;accent-color:#6052da;margin-top:8px}
 .title{position:absolute;top:26px;left:29px;pointer-events:none;max-width:68%}
 h1{font-size:clamp(27px,2.4vw,38px);font-weight:710;letter-spacing:-1px;line-height:1.2;color:#1c2743}
 .title p{margin-top:6px;color:#52627b;font-size:13px;font-weight:520}
@@ -173,6 +176,7 @@ dialog .caption{display:block;max-width:82ch}
 		<canvas tabindex="0" id="scene" aria-label="Arrastra o usa las flechas para girar. Usa más y menos para acercar y alejar, R para centrar y Escape para deseleccionar."></canvas>
 		<div class="title"><h1 id="name" class="truncate"></h1><p id="format"></p></div>
 		<canvas id="axes" width="176" height="176" aria-hidden="true"></canvas>
+		<label id="loading" hidden>Preparando texturas<progress id="loaded" value="0" max="1"></progress></label>
 		<p id="fallback" hidden></p>
 		<div class="camera" aria-label="Controles de cámara">
 			<label><select aria-label="Vista" id="angle">
@@ -598,13 +602,18 @@ function makeRenderer() {
 	let generation=0;
 	async function populate(index,images) {
 		const warning=byId("warning");
+		const status=byId("loading"),progress=byId("loaded");
+		status.hidden=!images.size;
+		progress.max=images.size||1;
+		progress.value=0;
 		warning.hidden=true;
+		const stale=()=>index!==generation||gl.isContextLost()||renderer?.load!==load;
 		// Decode one at a time. Stop uploads when the user selects another model.
 		for(const [id,image] of images.entries()) {
 			let bitmap,texture;
 			try {
 				bitmap=await decodeImage(image);
-				if(index!==generation || gl.isContextLost()) return;
+				if(stale()) return;
 				texture=gl.createTexture();
 				gl.bindTexture(gl.TEXTURE_2D,texture);
 				gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bitmap);
@@ -617,13 +626,16 @@ function makeRenderer() {
 				textures[id]=texture;
 			} catch {
 				if(texture) gl.deleteTexture(texture);
-				if(index!==generation) return;
+				if(stale()) return;
 				warning.hidden=false;
 				warning.textContent="No se pudo leer una textura. Comprueba las imágenes del GLB en Materiales.";
 			} finally {bitmap?.close();}
-			update();
+			progress.value+=1;
 		}
-		if(index===generation) {
+		if(!stale()) {
+			// Never paint white placeholders as if they were the artist's
+			// material, or redraw an entire map after each decoded texture.
+			status.hidden=true;
 			canvas.dataset.ready="true";
 			byId("save").disabled=false;
 			update();
@@ -735,7 +747,7 @@ function drawAxes(cam) {
 	ctx.fillStyle="#52617f";ctx.beginPath();ctx.arc(88,88,6,0,Math.PI*2);ctx.fill();
 }
 function draw() {
-	if(!renderer) return;
+	if(!renderer || canvas.dataset.ready==="false") return;
 	const scale=Math.min(2,window.devicePixelRatio||1);
 	const w=Math.max(1,Math.round(canvas.clientWidth*scale));
 	const h=Math.max(1,Math.round(canvas.clientHeight*scale));
@@ -917,6 +929,7 @@ canvas.addEventListener("keydown",event=>{
 	if(Object.hasOwn(shortcuts,event.key)){event.preventDefault();shortcuts[event.key]();}
 });
 function failed(){
+	byId("loading").hidden=true;
 	byId("fallback").hidden=false;
 	byId("fallback").textContent="Este navegador no pudo iniciar WebGL 2. Aún puedes consultar las medidas y los recuentos de cada malla.";
 	byId("save").disabled=true;
