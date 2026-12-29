@@ -188,3 +188,11 @@ test("a portable manager checks its own architecture and hash before a download 
 	assert(!fs.existsSync(file("EXECUTED")));
 	assert(!fs.existsSync(file("target/lunarc")));
 });
+
+test("portable archive validation, notices and deterministic packaging run without a cross compiler", {
+	skip: process.env.LUNARC_E2E !== "1" && "set LUNARC_E2E=1 for Python 3.11+ packaging tests",
+}, () => {
+	const script = path.join(import.meta.dirname, "lunarc.portable.py");
+	const result = spawnSync("python3", ["-B", script], { encoding: "utf8", timeout: 20000 });
+	assert.equal(result.status, 0, String(result.error ?? "") + result.stdout + result.stderr);
+});
