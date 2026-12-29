@@ -98,12 +98,16 @@ def run(job):
         return {"blender": tools, "ok": all(tools[k] for k in ("fbx", "glb", "cycles"))}
     output = Path(job["output"]) if job.get("output") else None
     source = Path(job["source"]) if job.get("source") else None
+    decorated = 0
     for path in (source, output):
         if path and path.suffix.lower() in {".fbx", ".glb"} and not tools[path.suffix[1:].lower()]:
             raise ValueError(f"Falta el soporte para {path.suffix} en esta instalación de Blender.")
     if action == "new":
         bpy.ops.wm.read_factory_settings(use_empty=True)
         examples.create(job["template"], job["palette"])
+        if job.get("textured"):
+            import finishes
+            decorated = finishes.apply()
     else:
         load(source)
     if action == "map":
@@ -117,6 +121,26 @@ def run(job):
     limit = job.get("maxTriangles", 20000)
     strict = job.get("strict", False)
     report = audit.inspect(objects, visible, limit, exporting=action == "export")
+    if decorated:
+        report["proceduralMeshes"] = decorated
+    if source and source.suffix.lower() == ".blend" and action in {"check", "export"}:
+        import map_material
+        import map_scene
+        for obj, count in map_scene.instances(objects).items():
+            report["issues"].append(audit.issue(
+                "MAP_INSTANCES", f"Hay {count} instancias sin convertir. Revisa model map --realize-instances "
+                "o convierte la geometría en una copia de Blender.", obj.name, error=action == "export"))
+        map_scene.modifier_warnings(objects, report)
+        graph = bpy.context.evaluated_depsgraph_get()
+        for obj in objects:
+            material, errors, warnings = map_material.inspect(obj, graph)
+            if material["reasons"] or errors:
+                details = ", ".join(material["reasons"] + errors)
+                report["issues"].append(audit.issue(
+                    "MATERIAL_PORTABILITY", f"Revisa {details}. La exportación directa puede cambiar el aspecto. "
+                    "Prueba model map --dry-run y, para materiales compatibles, model map --bake 1024.", obj.name))
+            for warning in warnings:
+                report["issues"].append(audit.issue("MAP_SAMPLING", warning, obj.name))
     report["blender"] = tools
     if source and source.suffix.lower() != ".blend" and source.stat().st_size > 20_000_000:
         report["issues"].append(audit.issue("UPLOAD_SIZE", "El archivo supera los 20 MB de Open Cloud."))

@@ -1,6 +1,7 @@
 """Optional neutral, fixed-camera renders of the artist's selection and the actual GLB."""
 
 import base64
+import html
 import json
 from pathlib import Path
 
@@ -53,7 +54,7 @@ def encoded(path):
     return base64.b64encode(path.read_bytes()).decode("ascii")
 
 
-def compare(directory, frames, separate):
+def compare(directory, frames, separate, focus=None):
     if separate:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         for path in sorted((directory / "zonas").glob("*.glb")):
@@ -61,6 +62,10 @@ def compare(directory, frames, separate):
                 raise ValueError(f"No se pudo abrir {path.name} para la comparación visual.")
     # In a combined delivery the final reimport is already Mapa.glb.
     objects, _ = audit.select(None)
+    if focus:
+        objects = [obj for obj in objects if obj.name.partition(" ")[0] == focus["id"]]
+        if len(objects) != 1:
+            raise ValueError("No se identificó una única pieza en el GLB reimportado para --compare-mesh.")
     data, report = [], []
     for view in VIEWS:
         original = directory.parent / f"source-{view}.png"
@@ -71,5 +76,8 @@ def compare(directory, frames, separate):
         report.append(numbers)
     template = Path(__file__).with_name("compare.html").read_text(encoding="utf-8")
     text = template.replace("<!-- LUNARC_FRAMES -->", json.dumps(data, separators=(",", ":"), allow_nan=False))
+    if focus:
+        label = html.escape(f'{focus["id"]} · {focus["name"]}')
+        text = text.replace("<!-- LUNARC_FOCUS -->", f"<strong>{label}</strong><br>")
     (directory / "Comparar.html").write_text(text, encoding="utf-8")
     return report

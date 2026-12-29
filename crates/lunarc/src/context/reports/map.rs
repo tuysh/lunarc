@@ -60,6 +60,13 @@ pub(super) fn verification(data: &Value, digest: &mut Digest, shown: u64) -> Res
 }
 
 pub(super) fn appearance(data: &Value, digest: &mut Digest) -> Result<()> {
+	if !data["visualFocus"].is_null() {
+		digest.push(format!(
+			"comparación={} · {}",
+			key(&data["visualFocus"]["id"])?,
+			target(&data["visualFocus"]["name"])?
+		));
+	}
 	let appearance = &data["appearance"];
 	if appearance.is_object() {
 		let plan = number(&appearance["requiresBake"])?;

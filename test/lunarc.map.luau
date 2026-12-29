@@ -33,6 +33,10 @@ end
 assert(count == data.collisions + data.spawns)
 local visual = root.Maqueta
 local meshes = {}
+local channels = 0
+local properties = {
+	color = "ColorMap", normal = "NormalMap", roughness = "RoughnessMap", metalness = "MetalnessMap",
+}
 for _, zone in data.zones do
 	for _, mesh in zone.meshes do
 		local box = visual[zone.name][mesh.name]
@@ -45,6 +49,18 @@ for _, zone in data.zones do
 		part.Anchored = true
 		part.Size = size
 		part.CFrame = frame
+		if mesh.textureChannels and #mesh.textureChannels > 0 then
+			local surface = roblox.Instance.new("SurfaceAppearance")
+			for _, channel in mesh.textureChannels do
+				channels += 1
+				if channel == "alpha" then
+					surface.AlphaMode = roblox.Enum.AlphaMode.Transparency
+				else
+					surface[assert(properties[channel], channel)] = "rbxassetid://123456789"
+				end
+			end
+			surface.Parent = part
+		end
 		table.insert(meshes, part)
 	end
 end
@@ -62,6 +78,7 @@ local function run(parts)
 	end
 	local environment = {
 		game = editor, Vector3 = roblox.Vector3, math = math, string = string,
+		typeof = typeof, type = type, pcall = pcall,
 		print = function() end, warn = function() end, tostring = tostring,
 	}
 	return luau.load(source, { environment = environment, injectGlobals = false, debugName = "Comprobar" })()
@@ -71,6 +88,7 @@ assert(#meshes == data.meshCount and #meshes > 2)
 assert(run({}) == nil)
 local valid = run(meshes)
 assert(valid.checked == #meshes and valid.failures == 0 and valid.missing == 0 and valid.other == 0)
+assert(valid.textureChecks == channels and valid.textureFailures == 0)
 local node = roblox.Instance.new("Model")
 node.Name = meshes[1].Name .. "_Node"
 local nested = meshes[1]:Clone()

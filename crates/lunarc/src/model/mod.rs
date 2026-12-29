@@ -59,6 +59,9 @@ struct New {
 	/// Colores de puerto, bosque o atardecer.
 	#[usage(long, choices("harbor", "alpine", "dusk"), default = "harbor")]
 	palette: String,
+	/// Añade materiales procedurales editables para probar model map --bake.
+	#[usage(long)]
+	textured: bool,
 	#[usage(flatten)]
 	settings: Settings,
 }
@@ -129,7 +132,7 @@ impl Model {
 		match &self.command {
 			Action::Doctor(settings) => settings.run(json!({"action":"doctor"}), None, None),
 			Action::New(new) => new.settings.run(
-				json!({"action":"new","template":new.template,"palette":new.palette}),
+				json!({"action":"new","template":new.template,"palette":new.palette,"textured":new.textured}),
 				None,
 				Some(&new.output),
 			),
@@ -248,6 +251,13 @@ fn summary(report: &Value) -> Result<()> {
 				crate::cli::count(item["materials"].as_u64().unwrap_or_default(), "material", "materiales")
 			)?;
 		}
+	}
+	if let Some(n) = report["proceduralMeshes"].as_u64().filter(|n| *n > 0) {
+		writeln!(
+			out,
+			"Materiales procedurales en {}. En Blender usa la vista previa de materiales. Para Studio prueba model map con --bake 1024 --compare.",
+			crate::cli::count(n, "malla", "mallas")
+		)?;
 	}
 	if let Some(items) = report["issues"].as_array() {
 		for item in items {

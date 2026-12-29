@@ -65,6 +65,9 @@ struct Conversion {
 	/// Compara el original y los GLB en tres vistas de Cycles con la misma cámara y luz.
 	#[usage(long)]
 	compare: bool,
+	/// Compara una sola malla aislada por nombre exacto o ID. Se exporta todo el mapa.
+	#[usage(long, value_name = "PIEZA")]
+	compare_mesh: Option<String>,
 }
 
 impl Map {
@@ -91,7 +94,8 @@ impl Map {
 			"action": "map", "collection": self.collection, "studsPerUnit": self.studs_per_unit,
 			"strict": self.limits.strict, "maxTriangles": self.limits.max_triangles,
 			"zonesOnly": self.zones_only, "dryRun": self.dry_run,
-			"bake": self.conversion.bake, "compare": self.conversion.compare,
+			"bake": self.conversion.bake, "compare": self.conversion.compare || self.conversion.compare_mesh.is_some(),
+			"compareMesh": self.conversion.compare_mesh,
 			"convertCurves": self.conversion.convert_curves,
 			"realizeInstances": self.conversion.realize_instances,
 		});
@@ -157,6 +161,9 @@ pub(super) fn summary(report: &Value, out: &mut impl Write) -> Result<()> {
 	}
 	if let Some(n) = report["realizedInstances"].as_u64().filter(|n| *n > 0) {
 		writeln!(out, "Instancias de Geometry Nodes convertidas · {n}")?;
+	}
+	if let Some(key) = report["visualFocus"]["id"].as_str() {
+		writeln!(out, "Comparación visual de una pieza · {key}")?;
 	}
 	if report["dryRun"] == true {
 		writeln!(

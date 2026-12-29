@@ -230,6 +230,8 @@ def generate(job, report, grouped, meters, export, load):
     if job.get("compare"):
         import map_compare
         originals = [obj for _, objects, _ in grouped for obj in objects]
+        if focus := report.get("visualFocus"):
+            originals = [obj for obj in originals if obj.name == focus["name"]]
         frames = map_compare.reference(directory.parent, originals, meters)
     all_objects = []
     batches = []
@@ -288,7 +290,7 @@ def generate(job, report, grouped, meters, export, load):
         report["appearance"]["corners"] = sum(
             z["reimport"]["geometry"]["corners"] for z in report["zones"] if z["meshes"])
         if job.get("compare"):
-            report["visual"] = map_compare.compare(directory, frames, job.get("zonesOnly"))
+            report["visual"] = map_compare.compare(directory, frames, job.get("zonesOnly"), report.get("visualFocus"))
         map_place.write(directory, report["zones"])
 
 
@@ -316,6 +318,11 @@ def run(job, export, load):
     zones_only = job.get("zonesOnly", False)
     dry_run = job.get("dryRun", False)
     zones = plan(grouped, report, factor, zones_only)
+    if (key := job.get("compareMesh")) is not None:
+        matches = [p for z in zones for p in z["meshes"] if key in (p["id"], p["name"])]
+        if len(matches) != 1:
+            raise ValueError("Elige una única malla visible con --compare-mesh. Usa un nombre exacto o el ID de esta entrega.")
+        report["visualFocus"] = {k: matches[0][k] for k in ("id", "name")}
     stamps = [m for z in zones for m in z["markers"]]
     report.update(schemaVersion=1, zones=zones, studsPerUnit=factor, metersPerUnit=meters, scaleUnit="Meter",
                   axes=["X", "Z", "-Y"], studs=map_place.bounds(report["bounds"], factor),

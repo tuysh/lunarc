@@ -468,6 +468,29 @@ test("map catches procedural channels, extra UVs and several materials before wr
 	assert.equal(channels.status, 0, channels.stderr + channels.stdout);
 });
 
+test("a textured workshop prop is editable and feeds the map, viewer and material recovery workflow", { skip }, (t) => {
+	const {file, ok, cli, read} = sandbox(t);
+	const created = JSON.parse(ok(["model", "new", "wood.blend", "--template", "crate", "--textured", "--json"], options));
+	assert.equal(created.proceduralMeshes, 1);
+	const original = fs.readFileSync(file("wood.blend"));
+	const check = cli(["model", "export", "wood.blend", "--strict", "-o", "preview.glb", "--json"], options);
+	assert.equal(check.status, 1);
+	assert.match(check.stdout, /MATERIAL_PORTABILITY/);
+	assert.ok(!fs.existsSync(file("preview.glb")));
+	const args = ["model", "map", "wood.blend", "--json"];
+	assert.match(cli([...args, "--dry-run"], options).stdout, /MAP_BAKE_REQUIRED/);
+	const result = JSON.parse(ok([...args, "-o", "Wood", "--strict", "--bake", "256"], options));
+	assert.equal(result.appearance.baked, 1);
+	assert.equal(result.appearance.textureChannels, 3);
+	const piece = result.zones[0].meshes.find(m => m.textureChannels.length);
+	assert.deepEqual(piece.textureChannels, ["color", "normal", "roughness"]);
+	const digest = ok(["context", "--from", "Wood/map.json", "--focus", piece.id]);
+	assert.match(digest, /texturas=color, normal, roughness/);
+	assert.match(read("Wood/Vista.html"), /Materiales para Studio/);
+	ok(["model", "verify", "Wood"]);
+	assert.deepEqual(fs.readFileSync(file("wood.blend")), original);
+});
+
 test("map detects shape changes at constant counts and preserves smooth normals with mirrored or skewed scale", { skip }, (t) => {
 	const { dir, ok, file, cli } = sandbox(t);
 	const fixture = (script, arg) => {
@@ -491,13 +514,16 @@ test("map detects shape changes at constant counts and preserves smooth normals 
 	assert.ok(!fs.existsSync(file("levels")));
 	assert.match(cli(optional("nouv", "--bake", "256"), options).stdout, /MAP_SHADER/);
 	assert.ok(!fs.existsSync(file("nouv")));
-	const mask = JSON.parse(ok(optional("cutout", "--bake", "256", "--compare", "--zones-only"), renderOptions));
+	assert.match(cli(optional("cutout", "--compare-mesh", "otra"), options).stdout, /única malla/);
+	const mask = JSON.parse(ok(optional("cutout", "--bake", "256", "--compare-mesh", "Azulejo", "--zones-only"), renderOptions));
+	assert.deepEqual(mask.visualFocus, { id: "Z001_0001", name: "Azulejo" });
 	assert.equal(mask.appearance.corners, mask.triangles * 3);
 	assert.equal(mask.appearance.textureChannels, 2);
 	assert.equal(mask.visual.length, 3);
 	assert.ok(mask.visual.every((v) => v.color < 0.08 && v.opacity < 0.09), JSON.stringify(mask.visual));
 	ok(["model", "verify", "cutout"]);
 	const summary = ok(["context", "--from", "cutout/map.json"]);
+	assert.match(summary, /comparación=Z001_0001 · Azulejo/);
 	assert.match(summary, /horneadas=1\/1/);
 	assert.match(summary, /canales de textura=2/);
 	assert.match(summary, /iso · diferencia color=\d+\.\d\d% opacidad=/);
