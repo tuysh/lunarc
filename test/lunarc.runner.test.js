@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import test from "node:test";
 
-import { sandbox } from "./lunarc.fixture.js";
+import { eventually, launcher, sandbox } from "./lunarc.fixture.js";
 
 test("test lists without running any code and supports sorting, filtering, isolated failures and JSON", (t) => {
 	const { ok, cli, write, file } = sandbox(t);
@@ -47,6 +49,63 @@ test("test enforces per-file timeouts, limits JSON logs and continues to later f
 	assert.equal(report.tests[0].result.code, 124);
 	assert(report.tests[2].result.output.length < 66000);
 	assert.match(report.tests[2].result.output, /\[\.\.\.\]$/);
+});
+
+const linux = { skip: process.platform !== "linux" };
+const longTest = 'require("@lune/process").exec("/bin/sh", { "-c", "echo $$ > helper.pid; exec /bin/sleep 10" })';
+function assertReaped(pid) {
+	assert.match(pid, /^[1-9]\d*$/);
+	assert(!fs.existsSync("/proc/" + pid), "Helper process survived its test file · " + pid);
+}
+
+test("test and verify both reap Lune helpers on timeout and preserve the test status", linux, (t) => {
+	const { ok, file, read, write, cli } = sandbox(t);
+	ok(["new", "game", "--language", "luau", "--yes"]);
+	const cwd = file("game");
+	write("game/tests/aux.test.luau", longTest);
+	for (const action of ["test", "verify"]) {
+		const result = cli([action, "--timeout", "1", "--json"], { cwd, timeout: 30000 });
+		assert.equal(result.status, 1, result.stderr + result.stdout);
+		const report = JSON.parse(result.stdout);
+		const files = action === "test" ? report.tests.map(t => t.result) : report.steps.filter(s => s.kind === "test");
+		assert.deepEqual(files.map(f => f.code), [124, 0]);
+		assertReaped(read("game/helper.pid").trim());
+		fs.unlinkSync(file("game/helper.pid"));
+	}
+});
+
+test("interrupting a running watch test reaps only that test's process group", linux, async (t) => {
+	const { file, ok, read, write } = sandbox(t);
+	ok(["new", "game", "--language", "luau", "--yes"]);
+	write("game/tests/aux.test.luau", longTest);
+	const sibling = spawn("/bin/sleep", ["30"]);
+	const stopped = once(sibling, "exit");
+	const watch = spawn(launcher, ["test", "--watch", "--timeout", "0"], { cwd: file("game") });
+	const ended = once(watch, "exit");
+	try {
+		await eventually(() => fs.existsSync(file("game/helper.pid")) && read("game/helper.pid").trim(),
+			() => "Lune did not start its subprocess");
+		const pid = read("game/helper.pid").trim();
+		watch.kill("SIGINT");
+		assert.equal((await ended)[0], 130);
+		assertReaped(pid);
+		assert.equal(sibling.exitCode, null);
+		assert.equal(sibling.signalCode, null);
+	} finally {
+		if (watch.exitCode === null) watch.kill("SIGINT");
+		sibling.kill();
+		await Promise.all([ended, stopped]);
+	}
+});
+
+test("successful files also close background helpers before the next test", linux, (t) => {
+	const { ok, file, read, write } = sandbox(t);
+	ok(["new", "game", "--language", "luau", "--yes"]);
+	write("game/tests/aux.test.luau",
+		'require("@lune/process").exec("/bin/sh", { "-c", "/bin/sleep 10 </dev/null >/dev/null 2>&1 & echo $! > helper.pid" })');
+	const report = JSON.parse(ok(["test", "--json"], { cwd: file("game") }));
+	assert.equal(report.passed, 2);
+	assertReaped(read("game/helper.pid").trim());
 });
 
 test("test does not start tests when TypeScript compilation fails, skips the compiler only on request", (t) => {

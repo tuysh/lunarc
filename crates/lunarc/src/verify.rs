@@ -123,7 +123,8 @@ impl Report {
 		let limit = (timeout != 0).then(|| Duration::from_secs(u64::from(timeout)));
 		let mut failed = false;
 		for file in files {
-			match self.command("test", &file.to_string_lossy(), runner::command(file), limit)? {
+			let result = runner::test_file(file, None, limit, self.json)?;
+			match self.record("test", &file.to_string_lossy(), result)? {
 				0 => {}
 				130 => return Ok(130),
 				_ => failed = true,

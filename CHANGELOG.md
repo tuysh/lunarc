@@ -10,6 +10,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 - `lunarc test --watch` vuelve a probar al guardar fuentes, pruebas o datos. Con TypeScript y `dev` activo puedes usar `--no-compile`. Incluye tareas de VS Code y un informe JSON por ejecución.
 - `lunarc new --dry-run` muestra el manifiesto y los archivos previstos sin crear el proyecto. El asistente indica si encuentra Vinegar con StudioMCP, el servidor de TuxBlox y el cliente SSH, manteniendo la conexión desactivada por defecto.
 
+### Corregido
+
+- En Linux, `lunarc test` y `lunarc verify` cierran los auxiliares del grupo de cada prueba al terminar, agotar el tiempo o recibir Ctrl+C. Así una prueba bloqueada deja de ocupar recursos durante la siguiente ejecución.
+
 ## [v0.8.0] - 2026-12-29
 
 Para actualizar, ejecuta `git pull --ff-only` y repite `./lunarc setup` con las opciones de tu instalación. Antes de abrir Studio, prueba `./lunarc rehearse`. También funciona en la instalación ligera.

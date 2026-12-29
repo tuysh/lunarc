@@ -1,5 +1,7 @@
 //! Local, explicitly requested tests. Every file runs in its own Lune process.
 
+#[cfg(target_os = "linux")]
+mod group;
 mod watch;
 
 use std::env;
@@ -63,7 +65,11 @@ pub struct Outcome {
 	pub output: String,
 }
 
-pub fn execute(mut command: Command, timeout: Option<Duration>, capture: bool) -> Result<Outcome> {
+pub fn execute(command: Command, timeout: Option<Duration>, capture: bool) -> Result<Outcome> {
+	collect(command, capture, |cmd| run_for(&mut [cmd], false, timeout))
+}
+
+fn collect(mut command: Command, capture: bool, run: impl FnOnce(Command) -> Result<u8>) -> Result<Outcome> {
 	let log = if capture {
 		let file = tempfile::tempfile()?;
 		command.stdout(file.try_clone()?).stderr(file.try_clone()?);
@@ -73,7 +79,7 @@ pub fn execute(mut command: Command, timeout: Option<Duration>, capture: bool) -
 	};
 	command.stdin(Stdio::null());
 	let start = Instant::now();
-	let code = run_for(&mut [command], false, timeout)?;
+	let code = run(command)?;
 	let duration_ms = start.elapsed().as_millis();
 	let output = log.map_or_else(|| Ok(String::new()), read_output)?;
 	Ok(Outcome {
@@ -112,10 +118,20 @@ pub fn files(filter: Option<&str>) -> Result<Vec<PathBuf>> {
 	Ok(files)
 }
 
-pub fn command(path: &Path) -> Command {
+pub fn test_file(path: &Path, seed: Option<u32>, limit: Option<Duration>, capture: bool) -> Result<Outcome> {
 	let mut command = Command::new("lune");
 	command.arg("run").arg(path);
-	command
+	if let Some(value) = seed {
+		command.env("LUNARC_SEED", value.to_string());
+	}
+	#[cfg(target_os = "linux")]
+	{
+		collect(command, capture, |cmd| group::run(cmd, limit))
+	}
+	#[cfg(not(target_os = "linux"))]
+	{
+		execute(command, limit, capture)
+	}
 }
 
 impl Tests {
@@ -170,11 +186,7 @@ impl Tests {
 		'trials: for trial in 0..count {
 			let seed = first.map(|n| n + trial);
 			for path in files {
-				let mut task = command(path);
-				if let Some(value) = seed {
-					task.env("LUNARC_SEED", value.to_string());
-				}
-				let result = execute(task, timeout, self.json)?;
+				let result = test_file(path, seed, timeout, self.json)?;
 				if INTERRUPTED.load(Ordering::Relaxed) {
 					return Ok(130);
 				}

@@ -271,6 +271,8 @@ En TypeScript, `test` compila una vez y utiliza el Luau generado. Si ya tienes `
 
 El tiempo límite predeterminado es de 30 segundos por archivo. Usa `--timeout 0` para desactivarlo. En JSON, `passed` y `failed` resumen la ejecución y `tests` detalla la ruta, el resultado, la duración y hasta 64 KiB de salida por archivo. Las pruebas que agotan el tiempo devuelven el código 124 en el informe. Un fallo de compilación impide ejecutar las pruebas.
 
+En Linux, `test` y `verify` ejecutan cada archivo de prueba en un grupo de procesos propio. Cuando el archivo termina, se agota el tiempo o pulsas Ctrl+C, Lunarc cierra también los auxiliares que siguen dentro de ese grupo. Si necesitas mantener un servicio entre pruebas, arráncalo por separado. Los procesos que se desvinculan deliberadamente del grupo quedan fuera de esta limpieza. Las pruebas mantienen acceso a tus archivos y a la red.
+
 ### Probar al guardar
 
 Para ejecutar pruebas automáticamente en un proyecto de confianza, deja abierta una segunda terminal. Usa uno de estos comandos.
