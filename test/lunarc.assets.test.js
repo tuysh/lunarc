@@ -379,3 +379,41 @@ test("a pending-only plan can reconcile old operations after moving the sources 
 	assert.equal(check(apply(check(cmd)), 0, offline).state, "synced");
 	assert.equal(requests().length, 2);
 });
+
+test("GLB review checks the binary chunk and all material references, including unused and embedded images", t => {
+	const { write, check, requests } = game(t);
+	const name = "Juego/assets/Mapa.glb";
+	const end = 20 + glb.readUInt32LE(12);
+	const broken = Buffer.from(glb.subarray(0, end));
+	broken.writeUInt32LE(broken.length, 8);
+	const edit = mutate => {
+		const doc = JSON.parse(glb.subarray(20, end));
+		mutate(doc);
+		const bytes = Buffer.from(JSON.stringify(doc));
+		const json = Buffer.concat([bytes, Buffer.alloc((4 - bytes.length % 4) % 4, 32)]);
+		const out = Buffer.concat([glb.subarray(0, 20), json, glb.subarray(end)]);
+		out.writeUInt32LE(out.length, 8);
+		out.writeUInt32LE(json.length, 12);
+		return out;
+	};
+	for (const bytes of [
+		broken, edit(doc => doc.buffers[0].byteLength++),
+		edit(doc => doc.bufferViews[0].byteOffset = 9007199254740991),
+		edit(doc => doc.images[0].bufferView = 99999),
+		edit(doc => doc.bufferViews[doc.images[0].bufferView].byteLength -= 5),
+		edit(doc => doc.images.push({ uri: "../outside.jpg" })),
+		edit(doc => doc.textures[0].source = doc.images.length),
+		edit(doc => doc.materials.push({ normalTexture: { index: doc.textures.length } })),
+		edit(doc => doc.meshes[0].primitives[0].attributes.POSITION = 99999),
+	]) {
+		write(name, bytes);
+		const plan = check(cmd, 2);
+		assert.equal(plan.state, "invalid");
+		assert.match(plan.error, /Mapa\.glb/);
+	}
+	for (const bytes of [glb, edit(doc => doc.images.push({ uri: "data:image/png;base64," + png.toString("base64") }))]) {
+		write(name, bytes);
+		assert.equal(check(cmd).summary.uploads, 1);
+	}
+	assert.deepEqual(requests(), []);
+});

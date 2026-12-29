@@ -503,22 +503,75 @@ impl<'a> Decoder<'a> {
 	}
 }
 
-pub fn decode(bytes: &[u8], limits: &mut Limits) -> Result<(Vec<Part>, Vec<Embedded>)> {
+fn unpack(bytes: &[u8]) -> Result<(Document, &[u8])> {
 	if !bytes.starts_with(b"glTF") || u32_at(bytes, 4)? != 2 || u32_at(bytes, 8)? as usize != bytes.len() {
 		return Err(INVALID.into());
 	}
 	let mut rest = bytes.get(12..).ok_or(INVALID)?;
 	let doc: Document = serde_json::from_slice(chunk(&mut rest, b"JSON")?).map_err(|_| INVALID)?;
 	let bin = chunk(&mut rest, b"BIN\0")?;
-	if doc.asset.version != "2.0"
-		|| !doc.animations.is_empty()
-		|| !doc.skins.is_empty()
-		|| doc.buffers.len() != 1
-		|| doc.buffers[0].uri.is_some()
-	{
+	if doc.asset.version != "2.0" || doc.buffers.len() != 1 || doc.buffers[0].uri.is_some() {
+		return Err("Exporta un GLB 2.0 con todos los datos en su bloque binario.".into());
+	}
+	let size = doc.buffers[0].byte_length;
+	if size == 0 || bin.len().saturating_sub(size) > 3 {
+		return Err(INVALID.into());
+	}
+	Ok((doc, bin.get(..size).ok_or(INVALID)?))
+}
+
+/// Check referenced bytes without imposing the offline viewer's restrictions
+/// on rigs, poses, render budgets, or shader options.
+pub fn validate_asset(bytes: &[u8]) -> Result<()> {
+	let (doc, bin) = unpack(bytes)?;
+	if doc.meshes.is_empty() || doc.scenes.get(doc.scene).is_none() {
+		return Err("Faltan la escena o sus mallas en el GLB.".into());
+	}
+	for view in &doc.buffer_views {
+		if view.buffer != 0
+			|| view.byte_length == 0
+			|| bin.get(view.byte_offset..).is_none_or(|s| s.len() < view.byte_length)
+		{
+			return Err("Un bloque de geometría o textura queda fuera del GLB.".into());
+		}
+	}
+	for accessor in &doc.accessors {
+		let view = doc.buffer_views.get(accessor.buffer_view).ok_or(INVALID)?;
+		if accessor.count == 0 || accessor.byte_offset >= view.byte_length {
+			return Err(INVALID.into());
+		}
+	}
+	for mesh in &doc.meshes {
+		if mesh.primitives.is_empty() {
+			return Err(INVALID.into());
+		}
+		for item in &mesh.primitives {
+			let attributes = &item.attributes;
+			for index in [
+				Some(attributes.position),
+				attributes.normal,
+				attributes.texcoord_0,
+				attributes.tangent,
+				item.indices,
+			]
+			.into_iter()
+			.flatten()
+			{
+				doc.accessors.get(index).ok_or(INVALID)?;
+			}
+			if let Some(material) = item.material {
+				doc.materials.get(material).ok_or(INVALID)?;
+			}
+		}
+	}
+	material::validate_images(&doc, bin)
+}
+
+pub fn decode(bytes: &[u8], limits: &mut Limits) -> Result<(Vec<Part>, Vec<Embedded>)> {
+	let (doc, bin) = unpack(bytes)?;
+	if !doc.animations.is_empty() || !doc.skins.is_empty() {
 		return Err(UNSUPPORTED.into());
 	}
-	let bin = bin.get(..doc.buffers[0].byte_length).ok_or(INVALID)?;
 	let roots = doc.scenes.get(doc.scene).ok_or(INVALID)?.nodes.clone();
 	let mut decoder = Decoder {
 		doc,

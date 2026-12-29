@@ -69,37 +69,6 @@ fn format(ext: &str) -> Option<(Kind, &'static str)> {
 	})
 }
 
-fn embedded_glb(data: &[u8]) -> bool {
-	let Ok(size) = u32::try_from(data.len()) else {
-		return false;
-	};
-	if data.len() < 20
-		|| !data.starts_with(b"glTF\x02\0\0\0")
-		|| data.get(8..12) != Some(size.to_le_bytes().as_slice())
-		|| data.get(16..20) != Some(b"JSON")
-	{
-		return false;
-	}
-	let Ok(length) = <[u8; 4]>::try_from(&data[12..16]) else {
-		return false;
-	};
-	let n = u32::from_le_bytes(length) as usize;
-	let Some(json) = data[20..].get(..n) else { return false };
-	let Ok(doc) = serde_json::from_slice::<serde_json::Value>(json) else {
-		return false;
-	};
-	doc["asset"]["version"] == "2.0"
-		&& doc["meshes"].as_array().is_some_and(|items| !items.is_empty())
-		&& ["buffers", "images"].iter().all(|key| {
-			doc[key].as_array().is_none_or(|items| {
-				items.iter().all(|item| {
-					item.get("uri")
-						.is_none_or(|uri| uri.as_str().is_some_and(|s| s.starts_with("data:")))
-				})
-			})
-		})
-}
-
 fn validate(mime: &str, bytes: &[u8]) -> Result<()> {
 	let valid = match mime {
 		"image/jpeg" | "image/png" => {
@@ -116,7 +85,7 @@ fn validate(mime: &str, bytes: &[u8]) -> Result<()> {
 		"audio/ogg" => bytes.len() >= 27 && bytes.starts_with(b"OggS"),
 		"audio/flac" => bytes.len() >= 42 && bytes.starts_with(b"fLaC"),
 		"audio/mpeg" => bytes.len() > 10 && (bytes.starts_with(b"ID3") || bytes[0] == 0xff && bytes[1] & 0xe0 == 0xe0),
-		"model/gltf-binary" => embedded_glb(bytes),
+		"model/gltf-binary" => return crate::model::validate_asset(bytes),
 		"model/fbx" => {
 			bytes.len() > 26
 				&& (bytes.starts_with(b"Kaydara FBX Binary  \0\x1a\0")

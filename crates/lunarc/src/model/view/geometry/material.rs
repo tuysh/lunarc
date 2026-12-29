@@ -112,6 +112,76 @@ fn sampling(sampler: Option<&Sampler>) -> Result<([u32; 2], [u32; 2])> {
 	Ok((wrap, filter))
 }
 
+fn embedded<'a>(doc: &Document, bin: &'a [u8], image: &Image) -> Result<&'a [u8]> {
+	let view = doc
+		.buffer_views
+		.get(image.buffer_view.ok_or(UNSUPPORTED)?)
+		.ok_or(INVALID)?;
+	if image.uri.is_some() || view.buffer != 0 || view.byte_stride.is_some() || view.extensions.is_some() {
+		return Err(UNSUPPORTED.into());
+	}
+	bin.get(view.byte_offset..)
+		.and_then(|d| d.get(..view.byte_length))
+		.ok_or_else(|| INVALID.into())
+}
+
+fn identify(data: &[u8], mime: Option<&str>) -> Result<&'static str> {
+	match (mime, imagesize::image_type(data)) {
+		(Some("image/png"), Ok(imagesize::ImageType::Png)) => Ok("image/png"),
+		(Some("image/jpeg"), Ok(imagesize::ImageType::Jpeg)) => Ok("image/jpeg"),
+		_ => Err("La textura no es una imagen PNG o JPEG integrada válida.".into()),
+	}
+}
+
+pub(super) fn validate_images(doc: &Document, bin: &[u8]) -> Result<()> {
+	for image in &doc.images {
+		let decoded;
+		let (bytes, mime) = if let Some(uri) = &image.uri {
+			let (mime, payload) = uri
+				.strip_prefix("data:")
+				.and_then(|s| s.split_once(";base64,"))
+				.ok_or("Incorpora las texturas en el GLB sin referencias externas.")?;
+			if image.buffer_view.is_some() || image.mime_type.as_ref().is_some_and(|m| m != mime) {
+				return Err(INVALID.into());
+			}
+			decoded = base64::engine::general_purpose::STANDARD
+				.decode(payload)
+				.map_err(|_| INVALID)?;
+			(decoded.as_slice(), Some(mime))
+		} else {
+			(embedded(doc, bin, image)?, image.mime_type.as_deref())
+		};
+		let kind = identify(bytes, mime)?;
+		if !imagesize::blob_size(bytes).is_ok_and(|s| s.width > 0 && s.height > 0)
+			|| (kind == "image/png" && !bytes.ends_with(b"\0\0\0\0IEND\xae\x42\x60\x82"))
+			|| (kind == "image/jpeg" && !bytes.ends_with(&[0xff, 0xd9]))
+		{
+			return Err("Una textura integrada en el GLB está incompleta.".into());
+		}
+	}
+	for texture in &doc.textures {
+		doc.images.get(texture.source.ok_or(INVALID)?).ok_or(INVALID)?;
+	}
+	for material in &doc.materials {
+		let pbr = &material["pbrMetallicRoughness"];
+		for map in [
+			&pbr["baseColorTexture"],
+			&pbr["metallicRoughnessTexture"],
+			&material["normalTexture"],
+			&material["emissiveTexture"],
+			&material["occlusionTexture"],
+		] {
+			if !map.is_null() {
+				let index = usize::try_from(map["index"].as_u64().ok_or(INVALID)?)?;
+				doc.textures
+					.get(index)
+					.ok_or("Falta una textura indicada por el material del GLB.")?;
+			}
+		}
+	}
+	Ok(())
+}
+
 impl Library {
 	fn resolve(&mut self, doc: &Document, bin: &[u8], limits: &mut Limits, info: &Value) -> Result<Option<usize>> {
 		if info.is_null() {
@@ -128,22 +198,8 @@ impl Library {
 		}
 		let spec = doc.textures.get(id).ok_or(INVALID)?;
 		let image = doc.images.get(spec.source.ok_or(UNSUPPORTED)?).ok_or(INVALID)?;
-		let view = doc
-			.buffer_views
-			.get(image.buffer_view.ok_or(UNSUPPORTED)?)
-			.ok_or(INVALID)?;
-		if image.uri.is_some() || view.buffer != 0 || view.byte_stride.is_some() || view.extensions.is_some() {
-			return Err(UNSUPPORTED.into());
-		}
-		let data = bin
-			.get(view.byte_offset..)
-			.and_then(|d| d.get(..view.byte_length))
-			.ok_or(INVALID)?;
-		let mime = match (image.mime_type.as_deref(), imagesize::image_type(data)) {
-			(Some("image/png"), Ok(imagesize::ImageType::Png)) => "image/png",
-			(Some("image/jpeg"), Ok(imagesize::ImageType::Jpeg)) => "image/jpeg",
-			_ => return Err("La textura no es una imagen PNG o JPEG integrada válida.".into()),
-		};
+		let data = embedded(doc, bin, image)?;
+		let mime = identify(data, image.mime_type.as_deref())?;
 		let imagesize::ImageSize { width, height } = imagesize::blob_size(data).map_err(|_| INVALID)?;
 		if !(1..=4096).contains(&width) || !(1..=4096).contains(&height) {
 			return Err("El visor admite imágenes de hasta 4096 píxeles por lado.".into());
