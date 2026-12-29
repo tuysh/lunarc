@@ -77,13 +77,69 @@ def used_materials(obj, mesh):
     return [slots[i].material if i < len(slots) else None for i in sorted({p.material_index for p in mesh.polygons})]
 
 
-def assess(material, channels, reasons, errors, warnings):
+def upstream(inputs):
+    """Trace connected sockets through groups. Ignore unused, disconnected nodes."""
+    pending = [(socket, ()) for socket in inputs if socket.is_linked]
+    seen = set()
+    while pending:
+        socket, groups = pending.pop()
+        for link in socket.links:
+            if not link.is_valid or link.is_muted:
+                continue
+            source = link.from_socket
+            if (source, groups) in seen:
+                continue
+            seen.add((source, groups))
+            node = source.node
+            if node.mute:
+                pending.extend((pair.from_socket, groups) for pair in node.internal_links if pair.to_socket == source)
+            elif node.type == "GROUP" and node.node_tree and node not in groups:
+                for output in node.node_tree.nodes:
+                    if output.type == "GROUP_OUTPUT" and output.is_active_output:
+                        pending.extend((s, groups + (node,)) for s in output.inputs if s.identifier == source.identifier)
+            elif node.type == "GROUP_INPUT" and groups:
+                pending.extend((s, groups[:-1]) for s in groups[-1].inputs if s.identifier == source.identifier)
+            else:
+                yield source
+                pending.extend((s, groups) for s in node.inputs if s.is_linked)
+
+
+def check_inputs(shader_node, mesh, errors):
+    # Creating a destination UV must never repair a broken source by accident.
+    # Even an image behind a color ramp or a node group can depend on the UV.
+    active_uv = next((layer.name for layer in mesh.uv_layers if layer.active_render), None)
+    for source in upstream(shader_node.inputs):
+        node = source.node
+        kind = node.type
+        needs_uv = False
+        if kind == "TEX_IMAGE":
+            if not node.image:
+                errors.add("Falta la imagen de un nodo de textura conectado. Asígnala antes de hornear.")
+            elif node.image.source not in {"FILE", "GENERATED"}:
+                errors.add("Prepara una imagen fija por canal en la copia para secuencias, vídeos o mosaicos UDIM.")
+            needs_uv = not connection(node.inputs["Vector"])
+        elif kind == "UVMAP" or (kind == "TEX_COORD" and source.name == "UV"):
+            needs_uv = True
+        elif kind == "NORMAL_MAP" and node.space == "TANGENT":
+            needs_uv = True
+        if needs_uv:
+            name = getattr(node, "uv_map", "") or active_uv
+            if not name:
+                errors.add("El material necesita las UV originales. Despliega la malla en la copia antes de hornear.")
+            elif name not in mesh.uv_layers:
+                errors.add(f"Falta la UV {name!r} que usa el material. Recupera la capa o corrige el nodo en la copia.")
+
+
+def assess(material, mesh, channels, reasons, errors, warnings):
     if not material or not material.use_nodes:
         return
     output, node = shader(material)
     if not node:
         errors.add("Usa un Principled BSDF directo o prepara imágenes de los canales en una copia.")
         return
+    if any(material.node_tree.get_output_node(engine) != output for engine in ("CYCLES", "EEVEE")):
+        errors.add("Hay salidas distintas para cada motor. Usa una sola salida de material para todos en la copia.")
+    check_inputs(node, mesh, errors)
     for key in ("Volume", "Displacement"):
         if output.inputs.get(key) and output.inputs[key].is_linked:
             errors.add(f"Convierte {key} a geometría o a mapas PBR antes de exportar.")
@@ -124,23 +180,13 @@ def inspect(obj, graph):
         materials = used_materials(evaluated, mesh)
         reasons, channels, errors, warnings = set(), set(), set(), set()
         for mat in materials:
-            assess(mat, channels, reasons, errors, warnings)
+            assess(mat, mesh, channels, reasons, errors, warnings)
         if len(materials) > 1:
             reasons.add("varios materiales en una malla")
         if len(mesh.uv_layers) > 1:
             reasons.add("varios conjuntos UV")
         if channels and not mesh.uv_layers:
             reasons.add("texturas sin UV")
-            for material in materials:
-                if not material:
-                    continue
-                _, node = shader(material)
-                if not node:
-                    continue
-                for key, channel in CHANNELS.items():
-                    if direct(node.inputs.get(key), channel):
-                        errors.add("Una imagen necesita las UV originales para ubicar sus píxeles. Despliega la malla en la copia antes de hornear.")
-                        break
         if mesh.uv_layers:
             uv = mesh.uv_layers.active.data
             if any(not isfinite(x) for item in uv for x in item.uv):
