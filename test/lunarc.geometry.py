@@ -9,12 +9,35 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(sys.argv[-1]).resolve()))
 import map_geometry as geom
 import map_compare
+import studio_light
 
 # Blender 4.0 has the API, but the array starts empty on a fresh mesh.
 cube = bpy.context.object
 corners = geom.corner_normals(cube.data)
 assert corners.shape == (len(cube.data.loops), 3)
 assert np.allclose(np.linalg.norm(corners, axis=1), 1.0)
+
+# A rotated child under nonuniform scale contains shear. A fresh standalone
+# object's rotation and scale cannot represent its evaluated matrix.
+parent = bpy.data.objects.new("Escala", None)
+origin = bpy.data.objects.new("Origen", None)
+copy = bpy.data.objects.new("Copia", cube.data)
+for item in [parent, origin, copy]:
+    bpy.context.scene.collection.objects.link(item)
+cube.parent = parent
+cube.location = (0.3, -1, 2.1)
+cube.rotation_euler = (0.41, 0.2, 0.61)
+cube.color = (0.8, 0.025, 0.05, 1)
+cube.pass_index = 17
+for scale in (2.8, -2.8):
+    parent.scale = (scale, 0.5, 1.2)
+    bpy.context.view_layer.update()
+    evaluated = cube.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    expected = evaluated.matrix_world.copy()
+    studio_light.place_copy(copy, evaluated, origin)
+    bpy.context.view_layer.update()
+    assert np.allclose(copy.matrix_world, expected, atol=1e-6), (copy.matrix_world, expected)
+    assert np.allclose(copy.color, cube.color) and copy.pass_index == 17
 
 # The window covers every possible offset, not just multiples of its size.
 side, width = map_compare.SIZE, map_compare.WINDOW

@@ -11,6 +11,7 @@ import bpy
 import numpy as np
 
 from map_material import CHANNELS, shader
+from studio_light import place_copy
 
 
 def principled(name):
@@ -195,10 +196,9 @@ def flatten(mesh, obj, name, resolution):
     scene.cycles.samples = 2
     scene.cycles.use_denoising = False
     clone = bpy.data.objects.new(name + "_bake", mesh)
-    # A shared shader can give each object a different tint or pass index.
-    clone.color = obj.color[:]
-    clone.pass_index = obj.pass_index
-    clone.matrix_world = obj.matrix_world.copy()
+    origin = bpy.data.objects.new("Lunarc Origin", None)
+    place_copy(clone, obj, origin)
+    scene.collection.objects.link(origin)
     scene.collection.objects.link(clone)
     used = sorted({face.material_index for face in mesh.polygons})
     source_uv = next((layer.name for layer in mesh.uv_layers if layer.active_render), None)
@@ -225,3 +225,4 @@ def flatten(mesh, obj, name, resolution):
         return channels
     finally:
         bpy.data.objects.remove(clone, do_unlink=True)
+        bpy.data.objects.remove(origin, do_unlink=True)

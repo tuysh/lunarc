@@ -4,6 +4,17 @@ import bpy
 from mathutils import Vector
 
 
+def place_copy(target, source, origin):
+    """Preserve the full evaluated transform, including shear inherited from a parent."""
+    # A new object's matrix_world is decomposed into rotation, scale and
+    # translation during evaluation. An identity parent with an explicit
+    # parent-inverse matrix keeps all affine terms and local texture coordinates.
+    target.parent = origin
+    target.matrix_parent_inverse = source.matrix_world
+    target.color = source.color[:]
+    target.pass_index = source.pass_index
+
+
 def point(camera, target):
     camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
 
@@ -35,6 +46,8 @@ def floor(scene, center, low, extent):
 def render(objects, output, view, resolution, transparent, samples, *, meters=1.0, frame=None):
     active = bpy.context.window.scene
     scene = bpy.data.scenes.new("Lunarc Preview")
+    origin = bpy.data.objects.new("Lunarc Origin", None)
+    scene.collection.objects.link(origin)
     # Evaluated geometry contains the current frame of rigs and modifiers.
     # Do not render the source scene's compositor, cameras or other collections.
     graph = bpy.context.evaluated_depsgraph_get()
@@ -46,12 +59,10 @@ def render(objects, output, view, resolution, transparent, samples, *, meters=1.
             if slot.link == "OBJECT" and index < len(mesh.materials):
                 mesh.materials[index] = slot.material
         copy = bpy.data.objects.new(obj.name, mesh)
-        # Object Info reads these values from the object, not its mesh.
-        copy.color = evaluated.color[:]
-        copy.pass_index = evaluated.pass_index
-        copy.matrix_world = evaluated.matrix_world
+        place_copy(copy, evaluated, origin)
+        matrix = evaluated.matrix_world.copy()
         scene.collection.objects.link(copy)
-        points.extend(copy.matrix_world @ v.co for v in mesh.vertices)
+        points.extend(matrix @ v.co for v in mesh.vertices)
     if not points:
         raise ValueError("No hay vértices visibles para la vista previa.")
     low = Vector(min(p[i] for p in points) for i in range(3))
@@ -132,7 +143,7 @@ def render(objects, output, view, resolution, transparent, samples, *, meters=1.
         for obj in list(scene.objects):
             data, kind = obj.data, obj.type
             bpy.data.objects.remove(obj, do_unlink=True)
-            if not data.users:
+            if data and not data.users:
                 {"MESH": bpy.data.meshes, "LIGHT": bpy.data.lights, "CAMERA": bpy.data.cameras}[kind].remove(data)
         bpy.data.scenes.remove(scene)
         bpy.data.worlds.remove(world)
