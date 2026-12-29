@@ -1,0 +1,164 @@
+"""Compare oriented triangle corners, not just bounding boxes and totals.
+
+Records contain positions in meters, world-space unit normals and optional UVs.
+Index buffers need not match: glTF splits vertices at seams and hard edges.
+"""
+
+import bpy
+import numpy as np
+from mathutils.kdtree import KDTree
+
+
+class Difference(ValueError):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+def columns(items, key, length, dtype=np.float32):
+    flat = np.empty(len(items) * length, dtype=dtype)
+    items.foreach_get(key, flat)
+    return flat.reshape((-1, length))
+
+
+def corner_normals(mesh):
+    if hasattr(mesh, "corner_normals"):
+        return columns(mesh.corner_normals, "vector", 3)
+    mesh.calc_normals_split()
+    return columns(mesh.loops, "normal", 3)
+
+
+def capture_mesh(mesh, matrix, meters=1.0, *, uv=True):
+    mesh.calc_loop_triangles()
+    frame = np.asarray(matrix, dtype=np.float64)
+    linear = frame[:3, :3]
+    vertices = columns(mesh.vertices, "co", 3)
+    loops = columns(mesh.loop_triangles, "loops", 3, np.int32)
+    if np.linalg.det(linear) < 0:
+        loops = loops[:, (0, 2, 1)]
+    indices = columns(mesh.loops, "vertex_index", 1, np.int32)[:, 0]
+    positions = (vertices @ linear.T + frame[:3, 3]) * meters
+    normals = corner_normals(mesh) @ np.linalg.inv(linear)
+    lengths = np.linalg.norm(normals, axis=1, keepdims=True)
+    normals /= np.maximum(lengths, 1e-15)
+    uvs = columns(mesh.uv_layers.active.data, "uv", 2)[loops] if uv and mesh.uv_layers else None
+    return positions[indices[loops]], normals[loops].astype(np.float32), uvs
+
+
+def capture(obj, graph, meters=1.0, *, uv=True):
+    evaluated = obj.evaluated_get(graph)
+    mesh = evaluated.to_mesh(preserve_all_data_layers=True, depsgraph=graph)
+    try:
+        return capture_mesh(mesh, evaluated.matrix_world, meters, uv=uv)
+    finally:
+        evaluated.to_mesh_clear()
+
+
+def ordered(before, after, eps):
+    """Match the same oriented faces under reordering or cyclic permutations."""
+    source = before[0]
+    actual = after[0]
+    if source.shape != actual.shape:
+        raise Difference("MAP_TRIANGLES", "Cambió el número de triángulos de la pieza.")
+    if not len(source):
+        raise Difference("MAP_TRIANGLES", "La pieza no tiene caras para comparar.")
+    if np.max(np.abs(source - actual)) <= eps:
+        return after
+    # Loop order is usually stable. When a writer groups primitives differently,
+    # match spatially and require a one-to-one assignment of triangle corners.
+    tree = KDTree(len(actual))
+    for i, center in enumerate(actual.mean(axis=1)):
+        tree.insert(center, i)
+    tree.balance()
+    taken = set()
+    order = np.empty((len(source), 3), dtype=np.int64)
+    indices = np.arange(3)
+    for i, center in enumerate(source.mean(axis=1)):
+        best, reverse = None, False
+        for _, j, _ in tree.find_range(center, eps * 2):
+            if j in taken:
+                continue
+            for first in range(3):
+                corners = (indices + first) % 3
+                if np.max(np.abs(source[i] - actual[j, corners])) > eps:
+                    if np.max(np.abs(source[i] - actual[j, (first - indices) % 3])) <= eps:
+                        reverse = True
+                    continue
+                score = np.max(np.abs(before[1][i] - after[1][j, corners]))
+                if before[2] is not None and after[2] is not None:
+                    score += np.max(np.abs(before[2][i] - after[2][j, corners]))
+                if best is None or score < best[0]:
+                    best = score, j, corners
+        if best is None:
+            if reverse:
+                raise Difference("MAP_WINDING", "Se invirtió la orientación de una cara. Revisa las escalas negativas.")
+            raise Difference("MAP_SHAPE", "Cambió una cara o la triangulación. Revisa los modificadores y los polígonos no planos.")
+        _, j, corners = best
+        taken.add(j)
+        order[i] = j * 3 + corners
+    return tuple(a.reshape(-1, a.shape[-1])[order] if a is not None else None for a in after)
+
+
+def compare(before, after):
+    positions, normals, uv = before
+    tolerance = max(0.000005, np.max(np.abs(positions)) * 0.0000005)
+    actual, returned, other_uv = ordered(before, after, tolerance)
+    if not all(np.all(np.isfinite(a)) for a in (positions, normals, actual, returned)):
+        raise Difference("MAP_SHAPE", "Hay coordenadas o normales no finitas.")
+    normal_delta = np.linalg.norm(normals - returned, axis=2)
+    max_angle = float(np.degrees(2 * np.arcsin(min(1.0, float(np.max(normal_delta)) / 2))))
+    if max_angle > 0.5:
+        raise Difference("MAP_NORMALS", f"Cambió el sombreado. Diferencia máxima en las normales de {max_angle:.2f}°.")
+    uv_error = None
+    if uv is not None:
+        if other_uv is None or not np.all(np.isfinite(other_uv)):
+            raise Difference("MAP_UV", "Se perdió el mapa UV o hay valores no válidos.")
+        uv_error = float(np.max(np.abs(uv - other_uv)))
+        if not uv_error <= 0.00002:
+            raise Difference("MAP_UV", f"Cambió la UV de una esquina en {uv_error:.6g}. Revisa el canal de textura.")
+    return {"corners": len(positions) * 3, "maxPositionErrorMeters": float(np.max(np.abs(positions - actual))),
+            "maxNormalAngle": max_angle, "maxUVError": uv_error}
+
+
+def transform(mesh, matrix, meters, name):
+    """Freeze the evaluated triangulation before applying non-uniform scale.
+
+    Blender recalculates smooth normals on transformed polygons and can choose
+    another diagonal for a skewed quad. Write the original corners explicitly,
+    including the inverse-transpose transformation of split normals.
+    """
+    linear = np.asarray(matrix, dtype=np.float64)[:3, :3]
+    mesh.calc_loop_triangles()
+    loops = columns(mesh.loop_triangles, "loops", 3, np.int32)
+    if np.linalg.det(linear) < 0:
+        loops = loops[:, (0, 2, 1)]
+    indices = columns(mesh.loops, "vertex_index", 1, np.int32)[:, 0]
+    positions = columns(mesh.vertices, "co", 3) @ linear.T * meters
+    result = bpy.data.meshes.new(name)
+    result.from_pydata(positions.tolist(), [], indices[loops].tolist())
+    # The preflight or the atlas guarantees a single material, even when the
+    # artist has unused slots ahead of the one that actually colors the faces.
+    slot = mesh.polygons[0].material_index
+    if slot < len(mesh.materials) and mesh.materials[slot]:
+        result.materials.append(mesh.materials[slot])
+    for layer in mesh.uv_layers:
+        created = result.uv_layers.new(name=layer.name, do_init=False)
+        created.data.foreach_set("uv", columns(layer.data, "uv", 2)[loops].flatten())
+    for attr in mesh.color_attributes:
+        colors = columns(attr.data, "color", 4)
+        if attr.domain == "CORNER":
+            colors = colors[loops]
+        created = result.color_attributes.new(name=attr.name, type=attr.data_type, domain=attr.domain)
+        created.data.foreach_set("color", colors.flatten())
+    if mesh.color_attributes:
+        result.color_attributes.active_color_index = mesh.color_attributes.active_color_index
+        result.color_attributes.render_color_index = mesh.color_attributes.render_color_index
+
+    normals = corner_normals(mesh) @ np.linalg.inv(linear)
+    normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-15)
+    result.polygons.foreach_set("use_smooth", np.ones(len(result.polygons), dtype=np.bool_))
+    if hasattr(result, "use_auto_smooth"):
+        result.use_auto_smooth = True
+    result.normals_split_custom_set(normals[loops].reshape((-1, 3)).tolist())
+    result.update()
+    return result

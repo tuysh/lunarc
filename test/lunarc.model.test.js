@@ -424,3 +424,23 @@ test("map catches procedural channels, extra UVs and several materials before wr
 			model === "pbr" ? ["color", "metalness", "normal", "roughness"] : ["alpha", "color"]);
 	}
 });
+
+test("map detects shape changes at constant counts and preserves smooth normals with mirrored or skewed scale", { skip }, (t) => {
+	const { dir, ok } = sandbox(t);
+	const fixture = (script, arg) => {
+		const run = spawnSync(blender, ["-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "4",
+			"--python", path.join(import.meta.dirname, script), "--", arg], { encoding: "utf8", ...options });
+		assert.equal(run.status, 0, run.stderr + run.stdout);
+	};
+	fixture("lunarc.geometry.py", path.resolve(import.meta.dirname, "../crates/lunarc/templates/model"));
+	fixture("lunarc.fidelity.py", dir);
+	for (const model of ["warp", "mirrored"]) {
+		const data = JSON.parse(ok(["model", "map", model + ".blend", "--json", "-o", model], options));
+		const geometry = data.reimport.geometry;
+		assert.equal(geometry.corners, data.triangles * 3);
+		assert.equal(geometry.uvCorners, geometry.corners);
+		assert.ok(geometry.maxPositionErrorMeters < 0.00001, model);
+		assert.ok(geometry.maxNormalAngle < 0.1, model);
+		assert.ok(geometry.maxUVError < 0.00001, model);
+	}
+});

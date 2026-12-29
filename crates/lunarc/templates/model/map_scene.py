@@ -6,6 +6,7 @@ from pathlib import Path
 import bpy
 
 import audit
+import map_geometry
 import map_material
 import map_place
 
@@ -92,7 +93,7 @@ def plan(grouped, report, factor, zones_only):
     return zones
 
 
-def bake(objects, specs, meters, materials, appearance):
+def bake(objects, specs, meters, materials, appearance, geometry):
     """Make unparented, axis-aligned copies of evaluated meshes in a temporary collection."""
     graph = bpy.context.evaluated_depsgraph_get()
     baked = []
@@ -104,29 +105,46 @@ def bake(objects, specs, meters, materials, appearance):
                 mesh.materials[i] = slot.material
         matrix = evaluated.matrix_world.copy()
         surface = materials[obj.name]
+        before = map_geometry.capture_mesh(mesh, matrix, meters, uv=not surface["reasons"])
         if surface["reasons"]:
             import map_bake
             surface["baked"] = map_bake.flatten(mesh, evaluated, part["id"], appearance["resolution"])
             appearance["baked"] += 1
+            atlas = map_geometry.capture_mesh(mesh, matrix, meters)
+            map_geometry.compare(before, atlas)
+            before = atlas
             graph = bpy.context.evaluated_depsgraph_get()
-        linear = matrix.to_3x3() * meters
-        mesh.transform(linear.to_4x4())
-        if linear.determinant() < 0:
-            mesh.flip_normals()
-        mesh.update()
+        geometry[part["id"]] = before
         name = f"{part['id']} {obj.name}"
-        mesh.name = name
-        copy = bpy.data.objects.new(name, mesh)
+        frozen = map_geometry.transform(mesh, matrix, meters, name)
+        bpy.data.meshes.remove(mesh)
+        copy = bpy.data.objects.new(name, frozen)
         copy.location = matrix.translation * meters
         baked.append(copy)
     return baked
 
 
-def verify(path, expected, load, report, limit):
+def verify(path, expected, load, report, limit, geometry):
     load(path)
     objects, visible = audit.select(None)
     returned = audit.inspect(objects, visible, limit)
     issues = audit.compare(expected, returned)
+    graph = bpy.context.evaluated_depsgraph_get()
+    stats = {"corners": 0, "uvCorners": 0, "maxPositionErrorMeters": 0, "maxNormalAngle": 0, "maxUVError": 0}
+    for obj in objects:
+        key = obj.name.partition(" ")[0]
+        if key not in geometry:
+            issues.append(audit.issue("MAP_ID", "Se perdió el identificador de una malla.", obj.name, error=True))
+            continue
+        try:
+            delta = map_geometry.compare(geometry[key], map_geometry.capture(obj, graph))
+            stats["corners"] += delta["corners"]
+            if delta["maxUVError"] is not None:
+                stats["uvCorners"] += delta["corners"]
+            for metric in ("maxPositionErrorMeters", "maxNormalAngle", "maxUVError"):
+                stats[metric] = max(stats[metric], delta[metric] or 0)
+        except map_geometry.Difference as error:
+            issues.append(audit.issue(error.code, str(error), obj.name, error=True))
     parts = {m["name"].partition(" ")[0]: m for m in returned["meshes"]}
     for original in expected["meshes"]:
         key = original["name"].partition(" ")[0]
@@ -137,7 +155,7 @@ def verify(path, expected, load, report, limit):
                                       original["name"], error=True))
     for issue in issues + returned["issues"]:
         report["issues"].append(dict(issue, stage=path.name))
-    return {k: returned[k] for k in ("meshCount", "triangles", "bounds")}
+    return dict({k: returned[k] for k in ("meshCount", "triangles", "bounds")}, geometry=stats)
 
 
 def generate(job, report, grouped, meters, export, load):
@@ -147,9 +165,10 @@ def generate(job, report, grouped, meters, export, load):
     all_objects = []
     batches = []
     materials = {mesh["name"]: mesh["appearance"] for mesh in report["meshes"]}
+    geometry = {}
     for zone, (_, objects, _) in zip(report["zones"], grouped):
         if objects:
-            copies = bake(objects, zone["meshes"], meters, materials, report["appearance"])
+            copies = bake(objects, zone["meshes"], meters, materials, report["appearance"], geometry)
             batches.append((zone, copies))
             all_objects.extend(copies)
     scene = bpy.context.scene
@@ -184,7 +203,7 @@ def generate(job, report, grouped, meters, export, load):
 
     # Opening a GLB replaces the active scene. From this point on, use only plain data.
     for target, path, expected in outputs:
-        target["reimport"] = verify(path, expected, load, report, limit)
+        target["reimport"] = verify(path, expected, load, report, limit, geometry)
     if len(batches) == 1 and not job.get("zonesOnly"):
         report["reimport"] = batches[0][0]["reimport"]
     if not audit.blocked(report, job.get("strict")):
