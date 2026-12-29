@@ -101,6 +101,8 @@ Para un mapa grande, `--zones-only` evita el GLB conjunto. El tiempo de Blender 
 
 Una subida de Open Cloud crea un recurso permanente cuando se acepta. La colocación en Workspace es un paso aparte. Si quieres usar MCP, revisa primero [la ventana y los permisos de Studio](studio.md#revisar-y-subir-un-modelo-desde-linux). Para pasar archivos desde Linux a otra computadora, copia la carpeta de entrega explícitamente. La conexión SSH para MCP no comparte archivos.
 
+Si el resultado en Studio difiere del original, [añade una captura local](fidelidad.md#comparar-una-captura-de-studio) a `Comparar.html` y alterna entre Blender y el GLB. El comando de encuadre es opcional y cambia la cámara del editor. `Comprobar.luau` sigue siendo una comprobación de solo lectura.
+
 Para comprobar las vistas de la exportación sin volver a renderizar, prueba `lunarc model verify Prueba --max-color-error 2 --max-detail-error 5` sobre una carpeta `Prueba` generada con `--compare`. Los [límites de diferencia](fidelidad.md#comprobar-límites-de-diferencia) se expresan en porcentaje y se aplican en cada vista.
 
 ## Comprobar una copia guardada

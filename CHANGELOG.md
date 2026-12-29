@@ -4,6 +4,12 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- [Comparación con Studio](docs/fidelidad.md#comparar-una-captura-de-studio) en `Comparar.html`. Admite una captura local PNG o JPEG por ángulo. Puedes alinearla, superponerla o verla junto a Blender y al GLB. Las capturas se descartan al cerrar la página y no alteran las mediciones de la entrega.
+- **Encuadrar en Studio** muestra un comando opcional para reproducir cada vista con la cámara ortográfica de Studio en modo edición. Imprime una orden de restauración antes de cambiar la cámara. La alineación manual funciona sin la beta.
+- La skill `lunarc-blender-map` incluye el diagnóstico con capturas en su referencia de Studio. `skills install --update` reconoce la versión anterior y conserva las modificaciones locales.
+
 ## [v0.18.0] - 2026-12-29
 
 Actualiza con `git pull --ff-only` y `./lunarc setup`. Renueva la guía con `lunarc skills install --only lunarc-blender-map --update`. Si tu escena usa colores por objeto o escalas heredadas, genera una nueva entrega con `--compare`.

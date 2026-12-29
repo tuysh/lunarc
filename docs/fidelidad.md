@@ -113,6 +113,28 @@ Elige el nombre exacto de la malla o su identificador en esa selección, por eje
 
 Una comprobación de geometría correcta y un porcentaje bajo tampoco garantizan la misma iluminación, compresión, transparencia o simplificación en Roblox. Solo una prueba en Studio, con el nivel de calidad y el dispositivo de destino, permite juzgar ese resultado.
 
+## Comparar una captura de Studio
+
+Usa `Comparar.html` de una entrega de confianza generada con `--compare` o `--compare-mesh` en Lunarc v0.19.0 o posterior. Puedes abrirla en Linux o en el equipo de Studio. El visor funciona sin red. No requiere MCP.
+
+1. Elige **Oblicua**, **Reverso** o **Planta**. En una copia de Studio, encuadra los mismos dos hitos. Para una pieza aislada, aparta de la vista los elementos que la tapan. Puedes hacerlo a mano o usar el [encuadre opcional](#repetir-el-encuadre-en-studio).
+2. Captura solo el área 3D sin paneles, menús ni contornos de selección. En el visor, pulsa **Añadir captura de Studio** y elige un PNG o JPEG de hasta 16 MiB, 16 777 216 píxeles y 8192 píxeles por lado.
+3. En **Superponer**, arrastra la captura o usa las flechas sobre la imagen. Mantén Mayús para moverla de diez en diez. Ajusta su tamaño hasta que coincidan dos referencias separadas. **Centrar** restaura el tamaño y la posición iniciales. Cambiar el zoom amplía las dos imágenes juntas.
+4. Alterna **Blender** y **GLB** como referencia. Usa **Deslizar** para detectar dobles bordes y **En paralelo** para comparar los materiales. Si Blender y el GLB coinciden y solo cambia Studio, revisa primero el importador, `SurfaceAppearance`, los permisos y la calidad gráfica.
+5. **Volver a las mediciones** conserva la captura en esa pestaña. Un punto verde indica qué vistas tienen imagen. Usa **Quitar** para descartarla. Recargar o cerrar la página descarta las tres capturas. El archivo HTML y `map.json` permanecen intactos.
+
+El visor permite una captura por ángulo. La comparación con Studio es visual. Las cifras y los límites de `model verify` siguen correspondiendo a los renders de Blender. No mezcles esas mediciones con las diferencias debidas a la proyección, iluminación o compresión del juego.
+
+### Repetir el encuadre en Studio
+
+Roblox ofrece la [cámara ortográfica](https://create.roblox.com/docs/workspace/camera) como función beta de Studio. Si está disponible, se encuentra en **File → Beta Features → Orthographic Camera**. El juego puede seguir usando perspectiva. Puedes usar la alineación manual sin activar la beta.
+
+En **Encuadrar en Studio**, revisa el comando de la vista elegida. Si decides usarlo, ejecútalo en la barra de comandos de **una copia en modo edición** con el mapa en su posición original. El botón de copiar solo coloca texto en el portapapeles. Si el navegador no permite la copia, selecciona el código y cópialo manualmente.
+
+El comando imprime en **Output** una orden para restaurar la cámara antes de cambiarla. Conserva la primera orden si pruebas varios ángulos y ejecútala en la misma ventana al acabar. Solo se ajustan la proyección, el encuadre y el foco de la cámara actual. El comando se detiene fuera de edición y cuando no detecta la función. No envía capturas ni publica recursos.
+
+En cada entrada de `visual`, `studioCamera` recoge la matriz `cframe`, el punto de enfoque `focus` y la amplitud `span` en studs. La conversión de ejes es `X, Z, −Y`. El comando aplica la amplitud al [lado corto de la ventana](https://create.roblox.com/docs/reference/engine/enums/OrthographicMode) para que quepa el encuadre cuadrado. En una ventana panorámica se verá más escenario a los lados. El botón se omite si el tamaño queda fuera del [intervalo admitido](https://devforum.roblox.com/t/studio-beta-build-2d-isometric-and-top-down-games-with-orthographic-camera/4966772).
+
 ## Consultar la skill por tema
 
 ```bash
