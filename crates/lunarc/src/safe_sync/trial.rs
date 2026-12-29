@@ -33,7 +33,7 @@ impl Batch {
 		Ok(Self { work, files })
 	}
 
-	pub(super) fn run(self, stop: &AtomicBool) -> Result<u8> {
+	fn run(self, stop: &AtomicBool) -> Result<u8> {
 		let root = self.work.path();
 		let limit = Some(Duration::from_secs(30));
 		writeln!(io::stderr(), "Pruebas de la revisión · {} archivos", self.files.len())?;

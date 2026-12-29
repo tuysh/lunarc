@@ -565,3 +565,33 @@ assert(require("../code/mis módulos/shared/config").projectName == "lab")
 		await dev.stop();
 	}
 });
+
+test("guarded startup discards an obsolete trial before writing a place or serving any code", {
+	...live, timeout: 40000,
+}, async (t) => {
+	const { file, ok, read, write } = sandbox(t);
+	const port = await availablePair();
+	ok(["new", "lab", "--yes", "--language", "luau", "--port", String(port)]);
+	write("lab/dist/main.rbxlx", "old place");
+	write("lab/tests/start.test.luau", slowTest(file("start.pid")));
+	write("lab/src/shared/draft.luau", 'return "OLD_DRAFT"');
+	const dev = session(file("lab"), ["dev", "--safe-sync", "--with-tests", "--sourcemap", "--build"]);
+	try {
+		await dev.wait(() => fs.existsSync(file("start.pid")));
+		assert.equal(read("lab/dist/main.rbxlx"), "old place");
+		assert(!fs.existsSync(file("lab/.lunarc/sourcemap.json")));
+		assert.doesNotMatch(dev.log(), /Rojo server listening/);
+		write("lab/src/shared/draft.luau", 'return "FIRST_PUBLISH"');
+		write("lab/tests/start.test.luau", "assert(true)");
+		await dev.wait(log => log.includes("Conecta el plugin"));
+		const state = await rojoReader(port);
+		assert.match(await state(), /FIRST_PUBLISH/);
+		assert.match(read("lab/dist/main.rbxlx"), /FIRST_PUBLISH/);
+		assert.doesNotMatch(read("lab/dist/main.rbxlx"), /OLD_DRAFT/);
+		assert.match(dev.log(), /revisión 1 validada/);
+		assertHelperStopped(read("start.pid").trim());
+	} finally {
+		await dev.stop();
+	}
+	(await reserve(port)).close();
+});

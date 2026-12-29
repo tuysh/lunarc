@@ -30,6 +30,8 @@ pub struct Options {
 	pub with_tests: bool,
 }
 
+type Review = (TempDir, Result<u8>);
+
 pub struct Guard<'a> {
 	config: &'a Config,
 	places: &'a [&'a Place],
@@ -204,18 +206,19 @@ impl<'a> Guard<'a> {
 	}
 
 	pub fn start(&mut self, ports: &[u16], build: bool, commands: &mut Vec<Command>) -> Result<u8> {
-		let candidate = tempfile::tempdir_in(self.root.path())?;
-		let code = self.validate(candidate.path())?;
-		if code != 0 {
-			return Ok(code);
-		}
-		if let Some(dir) = &self.tests {
-			let batch = trial::Batch::prepare(candidate.path(), self.config.project.source(), dir)?;
-			let status = batch.run(&INTERRUPTED)?;
-			if status != 0 {
-				return Ok(status);
+		let candidate = loop {
+			if INTERRUPTED.load(Ordering::Relaxed) {
+				return Ok(130);
 			}
-		}
+			if let Some((candidate, result)) = self.next()? {
+				let code = result?;
+				if code != 0 {
+					return Ok(code);
+				}
+				break candidate;
+			}
+			std::thread::sleep(Duration::from_millis(40));
+		};
 		if build {
 			let destinations: Vec<_> = self
 				.places
@@ -326,45 +329,50 @@ impl<'a> Guard<'a> {
 		}
 	}
 
-	pub fn update(&mut self) -> Result<()> {
+	// A newer save must supersede pending validation even at startup. Wait for
+	// the first complete revision before writing dist, opening SSH or starting Rojo.
+	fn next(&mut self) -> Result<Option<Review>> {
 		if self.pending()? {
 			self.trial = None;
-			return Ok(());
+			return Ok(None);
 		}
 		if let Some(trial) = self.trial.take() {
 			if !trial.finished() {
 				self.trial = Some(trial);
-				return Ok(());
+				return Ok(None);
 			}
-			let (candidate, result) = trial.finish();
-			return self.decide(candidate, result);
+			let review = trial.finish();
+			return Ok((!self.pending()?).then_some(review));
 		}
-		if self.changed.is_none_or(|at| at.elapsed() < Duration::from_millis(140)) {
-			return Ok(());
+		match self.changed {
+			Some(at) if at.elapsed() < Duration::from_millis(140) => return Ok(None),
+			None if self.revision > 0 => return Ok(None),
+			_ => self.changed = None,
 		}
-		self.changed = None;
 		let candidate = tempfile::tempdir_in(self.root.path())?;
 		let result = self.validate(candidate.path());
+		if self.pending()? || INTERRUPTED.load(Ordering::Relaxed) {
+			return Ok(None);
+		}
 		if let Some(dir) = &self.tests
 			&& matches!(result, Ok(0))
 		{
-			let batch = match trial::Batch::prepare(candidate.path(), self.config.project.source(), dir) {
-				Ok(batch) => batch,
-				Err(err) => return self.decide(candidate, Err(err)),
-			};
+			let batch = trial::Batch::prepare(candidate.path(), self.config.project.source(), dir);
 			if !self.pending()? && !INTERRUPTED.load(Ordering::Relaxed) {
-				self.trial = Some(batch.start(candidate)?);
+				match batch {
+					Ok(batch) => self.trial = Some(batch.start(candidate)?),
+					Err(err) => return Ok(Some((candidate, Err(err)))),
+				}
 			}
-			return Ok(());
+			return Ok(None);
 		}
-		self.decide(candidate, result)
+		Ok(Some((candidate, result)))
 	}
 
-	fn decide(&mut self, candidate: TempDir, result: Result<u8>) -> Result<()> {
-		// A later edit supersedes this candidate, including edits made during validation.
-		if self.pending()? || INTERRUPTED.load(Ordering::Relaxed) {
+	pub fn update(&mut self) -> Result<()> {
+		let Some((candidate, result)) = self.next()? else {
 			return Ok(());
-		}
+		};
 		match result {
 			Ok(0) => return self.publish(candidate),
 			Ok(_) => {}
