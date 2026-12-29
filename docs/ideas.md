@@ -28,7 +28,7 @@ Desde `v0.11.0`, la [revisión de vuelta desde Studio](lunarc.md#comparar-los-sc
 
 Desde `v0.12.0`, [la consulta de ventanas de Studio](studio.md#revisar-y-subir-un-modelo-desde-linux) permite identificar el lugar antes de revisar una subida. La prueba con dos ventanas exige elegir una. La [consulta de permisos](studio.md#si-studio-devuelve-una-lista-de-carpetas-vacía) permite investigar una lista vacía sin subir nada.
 
-El [taller de modelado](modelado.md) de `v0.13.0` y las [skills de desarrollo](skills.md) de `v0.14.0` se combinan desde `v0.15.0` en el [flujo de mapas](mapas.md). De `v0.16.0` a `v0.19.0` incorporamos pruebas para [localizar cambios de forma y textura](fidelidad.md) y [preguntar solo por una pieza](contexto.md#un-mapa-con-texturas).
+El [taller de modelado](modelado.md) de `v0.13.0` y las [skills de desarrollo](skills.md) de `v0.14.0` se combinan desde `v0.15.0` en el [flujo de mapas](mapas.md). De `v0.16.0` a `v0.19.0` incorporamos pruebas para [localizar cambios de forma y textura](fidelidad.md) y [preguntar solo por una pieza](contexto.md#un-mapa-con-texturas). En `v0.20.0` el [patrón de calibración](fidelidad.md#calibrar-el-importador) permite probar el importador con un cubo de un stud, un dibujo orientado y un relieve de referencia.
 
 ## Próximos experimentos
 

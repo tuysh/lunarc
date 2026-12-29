@@ -22,6 +22,33 @@ lunarc model verify Prueba
 4. Repite el proceso con el mapa y la escala elegidos. Para mapas grandes usa `--zones-only` y, si hace falta, `--timeout 900`. Añade `--strict` si quieres que también los avisos detengan la entrega.
 5. Sigue [la guía de importación](mapas.md#importar-en-studio) con la subida a Roblox desactivada. Guarda una copia del lugar y [comprueba el montaje desde Linux](mapas.md#comprobar-una-copia-guardada). Conserva las capturas de Studio y contrasta el mismo detalle en la copia guardada.
 
+## Calibrar el importador
+
+Antes de mover un mapa grande, comprueba qué conserva Studio con una escena de tamaño conocido. Desde v0.20.0 puedes crear este patrón de 13 mallas con imágenes empaquetadas. La primera prueba no necesita horneado. Usa una carpeta de trabajo nueva.
+
+```bash
+lunarc model new Patron.blend --template calibration
+lunarc model map Patron.blend -o Control --compare --strict
+lunarc model verify Control
+```
+
+![Patrón con cubo, postes, brújula, muestras de color, cúpula, tres relieves simulados y rejilla](assets/calibracion.png)
+
+Abre `Control/Comparar.html` y selecciona **Planta**. Sigue [los pasos del importador](mapas.md#importar-en-studio) en una copia de Studio con `Control/Mapa.glb`. Usa metros y conserva la posición de escena. Desactiva la subida y la fusión de mallas. Mira desde arriba con la regla abajo. La imagen de esta guía es un render de Blender. El brillo y el tono dependen de la iluminación.
+
+| Comprueba | Qué deberías ver | Si cambia en Studio |
+| --- | --- | --- |
+| Escala | Conjunto de 8 × 2 × 4 studs (X, Y, Z). Cubo de 1 × 1 × 1. Una marca larga por stud y cuatro intervalos por unidad. | Si todas las medidas tienen el mismo factor, comprueba las unidades antes de retocar las piezas. |
+| Posiciones | Centros de los postes en (−3, 1.25, −1) y (3, 1.25, −1) studs. Distan 6 studs. | Si mantienen la distancia y se desplazan juntos, comprueba el origen de inserción. |
+| Orientación y color | Punta roja hacia los postes (−Z). Flecha X hacia la rejilla (+X). Cuatro colores y cuatro grises de oscuro a claro. | Si solo gira el dibujo, revisa las UV. Para cambios de tono comprueba **Albedo**, tinte y espacio de color. |
+| Transparencia | Se ve la placa dorada a través de tres ranuras. | Revisa el alfa de `ColorMap` y el modo `Transparency` de la rejilla. |
+| Relieve | De izquierda a derecha, una cúpula de malla y tres simuladas. Solo la primera sobresale al mirar de perfil. La primera y la segunda responden a la luz desde el mismo lado. | Si la segunda parece hundida, revisa la [orientación de las normales](#si-el-relieve-se-ve-al-revés). |
+| Rugosidad y metal | La tercera muestra es mate y la cuarta metálica. | Con iluminación lateral y reflejos visibles, revisa las imágenes de grises separadas en `RoughnessMap` y `MetalnessMap`. |
+
+Guarda una copia del lugar como `Prueba.rbxlx` y ejecuta `lunarc model verify Control --input Prueba.rbxlx --check-textures`. Comprueba las referencias y el montaje. Para revisar los píxeles, [superpón una captura de Studio](#comparar-una-captura-de-studio) y alinea los dos postes. Una asignación presente puede contener una imagen equivocada.
+
+Si el patrón también falla, corrige primero el ajuste que comparten las importaciones y prueba otra vez. Si el patrón se ve bien, vuelve a tu mapa y [compara la pieza afectada](#ampliar-una-pieza). El resultado del patrón solo cubre estos materiales y medidas. Para practicar el horneado, crea otra variante con `--textured` y expórtala a otra carpeta con `--bake 512`. Solo la base necesita un atlas.
+
 ## Cuando falta una textura
 
 | Síntoma o aviso | Paso siguiente |

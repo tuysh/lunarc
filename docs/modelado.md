@@ -34,12 +34,13 @@ lunarc model new arte/fuentes/Caja.blend --template crate --palette dusk
 | `bridge` | `Bridge` | Tablones, pilares, travesaños, cuerdas y anillos de latón |
 | `crate` | `Crate` | Listones, herrajes, asas y una brújula en relieve |
 | `island` | Partida, Puente, Faro y Bahía | Dos islas con vegetación, un recorrido y marcadores de colisión y aparición |
+| `calibration` | Calibración | [Patrón de escala, UV, transparencia y relieve](fidelidad.md#calibrar-el-importador) con cuatro imágenes empaquetadas |
 
-Puedes combinar cualquiera de las cuatro plantillas con `harbor`, `alpine` o `dusk`. Cada pieza tiene un nombre, un material y un mapa UV. Abre el `.blend` en Blender para modificarlo. Los comandos de Lunarc usan archivos de salida nuevos en carpetas existentes. Si ya hay un resultado con el mismo nombre, elige otro, por ejemplo `Faro-v2.glb`.
+Puedes combinar cualquiera de las cinco plantillas con `harbor`, `alpine` o `dusk`. Cada pieza tiene un nombre, un material y un mapa UV. Abre el `.blend` en Blender para modificarlo. Los comandos de Lunarc usan archivos de salida nuevos en carpetas existentes. Si ya hay un resultado con el mismo nombre, elige otro, por ejemplo `Faro-v2.glb`.
 
 ### Probar vetas, pintura y relieve
 
-Añade `--textured` a `model new` para editar los nodos en Blender. El faro incorpora estuco, pintura y vetas en la puerta. El puente y las cajas usan acabados de madera. La plantilla `island` también incluye agua en relieve. Los materiales de las otras piezas se mantienen sencillos.
+Añade `--textured` a `model new` para editar los nodos en Blender. El faro incorpora estuco, pintura y vetas en la puerta. El puente y las cajas usan acabados de madera. La plantilla `island` también incluye agua en relieve. En `calibration`, el acabado se añade solo a la base. Las imágenes de referencia ya vienen incorporadas, incluso sin `--textured`. Los materiales de las otras piezas se mantienen sencillos.
 
 ```bash
 lunarc model new arte/fuentes/Cedro.blend --template crate --textured

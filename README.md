@@ -61,6 +61,8 @@ Puedes [comprobar tipos y pruebas antes de sincronizar](docs/lunarc.md#comprobar
 
 ## Modelar en Linux
 
+¿Cambian las texturas o la forma al importar? Genera un [patrón de calibración](docs/fidelidad.md#calibrar-el-importador) con `lunarc model new Patron.blend --template calibration` y `lunarc model map Patron.blend --compare -o Control`. Comprueba la escala, las UV y el relieve en una copia de Studio con `Control/Mapa.glb`.
+
 Con [Blender 4 o posterior](docs/modelado.md), prueba un faro, un puente o una caja. Puedes revisar las mallas y comprobar que el archivo exportado conserva la geometría. Para abrir el [visor 3D portátil](docs/modelado.md#visor-3d-portátil) basta con un navegador con WebGL 2.
 
 ```bash
