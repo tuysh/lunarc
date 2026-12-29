@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import fs from "node:fs";
@@ -72,6 +72,22 @@ test("Play instruments both XML and binary copies and verifies a complete handsh
 		assert.equal(run(["check", "Otra", "--file", "-"], 1, { input: happy }).state, "incomplete");
 		assert.ok(!JSON.parse(ok(["publish", "--env", "test", "--json"], { cwd })).uploadAttempted);
 		assert.equal(sha(original), before);
+	}
+});
+
+test("Git skips the disposable Play files without hiding user files or editing project rules", t => {
+	for (const binary of [false, true]) {
+		const { cwd, copy, prepare, read, write } = sample(t, binary);
+		const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8" });
+		git("init", "-q");
+		const before = read("Juego/.gitignore");
+		prepare();
+		fs.writeFileSync(copy + ".lock", "");
+		const visible = () => git("ls-files", "--others", "--exclude-standard", "-z", "--", folder);
+		assert.equal(visible(), "");
+		write("Juego/" + folder + "/notas.md", "Probar con mando");
+		assert.equal(visible(), folder + "/notas.md\0");
+		assert.equal(read("Juego/.gitignore"), before);
 	}
 });
 

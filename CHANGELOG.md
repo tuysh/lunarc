@@ -16,7 +16,7 @@ Actualiza el paquete siguiendo la [guía portátil](docs/portatil.md) o usa `git
 
 ### Cambiado
 
-- `lunarc publish` rechaza copias instrumentadas que contienen scripts con el atributo reservado `LunarcSmoke`. Vuelve a empaquetar el original antes de publicar.
+- `lunarc publish` rechaza copias instrumentadas que contienen scripts con el atributo reservado `LunarcSmoke`. Cada carpeta de prueba excluye de Git la copia y su informe sin modificar las reglas del proyecto. Vuelve a empaquetar el original antes de publicar.
 
 ## [v0.25.0] - 2026-12-29
 

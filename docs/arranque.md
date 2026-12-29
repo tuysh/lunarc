@@ -18,7 +18,7 @@ lunarc smoke prepare -o Arranque \
   --expect-client PlayerGui/Mision
 ```
 
-Elige una carpeta nueva en el proyecto. En un juego con varios lugares añade `--place MAPA`. La carpeta de prueba y el archivo de salida del lugar se interpretan desde la raíz del proyecto. Evita añadirlos a Git.
+Elige una carpeta nueva en el proyecto. En un juego con varios lugares añade `--place MAPA`. La carpeta de prueba y el archivo de salida del lugar se interpretan desde la raíz del proyecto. Dentro de la carpeta nueva, un `.gitignore` local excluye la copia, su bloqueo y `smoke.json`. Tus notas siguen visibles para Git. Evita añadir registros con datos privados.
 
 1. Abre **`Arranque/Play.rbxlx`** en una ventana de prueba. Si el lugar original es binario, abre `Play.rbxl`. Para abrir la copia al prepararla puedes añadir `--open --launcher vinegar`, `tuxblox` o la variante correspondiente de [Flatpak](studio.md#abrir-un-lugar-local).
 2. Deja Rojo desconectado de esta ventana. Empieza una sesión de [Play](https://create.roblox.com/docs/studio/testing-modes) con un jugador. El modo Run no inicia el cliente. Espera a que aparezca la interfaz.
@@ -42,7 +42,7 @@ lunarc smoke check Arranque --wait 75
 
 Indica **nombres de instancias** con las mayúsculas exactas, separados por `/`. Cada segmento debe identificar un único hijo directo. Puedes omitir una ruta o ambas. Sin rutas, el resultado mide el intercambio y los errores observados. Para comprobar el juego en sí, elige objetos que solo existan cuando tus propios scripts se hayan iniciado correctamente. La presencia de una interfaz por sí sola no confirma su legibilidad ni que responda al tacto. Con streaming, una pieza alejada puede faltar en el cliente aunque exista en el servidor.
 
-La copia contiene un Script en ServerScriptService y un LocalScript en StarterPlayerScripts. Lunarc conserva [ReplicatedFirst](https://create.roblox.com/docs/reference/engine/classes/ReplicatedFirst) para conservar el comportamiento de la pantalla de carga. Los observadores comprueban el entorno de Studio. El servidor crea un canal temporal, requiere un único jugador, recibe la señal del cliente, responde con un identificador de sesión y exige la respuesta correspondiente. Solo registra estados de la prueba, sin identificadores de jugadores ni mensajes de error.
+La copia contiene un Script en ServerScriptService y un LocalScript en StarterPlayerScripts. Lunarc deja intacto [ReplicatedFirst](https://create.roblox.com/docs/reference/engine/classes/ReplicatedFirst) para conservar el comportamiento de la pantalla de carga. Los observadores comprueban el entorno de Studio. El servidor crea un canal temporal, requiere un único jugador, recibe la señal del cliente, responde con un identificador de sesión y exige la respuesta correspondiente. Solo registra estados de la prueba, sin identificadores de jugadores ni mensajes de error.
 
 [LogService.MessageOut](https://create.roblox.com/docs/reference/engine/classes/LogService#MessageOut) permite detectar errores durante la observación. Puede perder mensajes, incluidos los anteriores a la conexión de cada script. Un error observado puede proceder de otro componente de Studio. Revisa [las trazas de Output](lunarc.md#seguir-output-en-directo) para localizar la causa. Sigue comprobando el movimiento, las colisiones, el aspecto visual y la replicación con varios jugadores en pruebas de juego específicas.
 

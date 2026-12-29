@@ -141,13 +141,19 @@ impl Prepare {
 			settings,
 			copy_sha256: sha256(&copy)?,
 		};
-		let mut dir = DirBuilder::new();
+		let dir = &mut DirBuilder::new();
 		#[cfg(unix)]
 		{
 			use std::os::unix::fs::DirBuilderExt as _;
 			dir.mode(0o700);
 		}
 		dir.create(&folder)?;
+		// Keep the disposable build out of Git without changing the project's rules.
+		let name = trial.settings.name();
+		writeln!(
+			create(&folder.join(".gitignore"))?,
+			"/.gitignore\n/smoke.json\n/{name}\n/{name}.lock"
+		)?;
 		create(&file)?.write_all(&copy)?;
 		serde_json::to_writer_pretty(create(&folder.join("smoke.json"))?, &trial)?;
 		if let Some(mut command) = launcher {
