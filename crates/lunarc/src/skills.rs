@@ -402,15 +402,39 @@ fn inspect(root: &Path, relative: &Path, name: &str, text: &str) -> Result<State
 			if contents == text.as_bytes() {
 				return Ok(State::Current);
 			}
-			if !relative.ends_with("SKILL.md") {
-				return Ok(State::Custom);
-			}
-			// Only trust hashes shipped in the binary, never a stamp from the checkout.
+			// Each bundled document has its own history. A reference from an
+			// unrelated file must not be mistaken for an upgradeable original.
+			let file = relative.file_name().and_then(|n| n.to_str()).unwrap_or_default();
 			let fingerprint = crate::sha256(&contents)?;
-			return Ok(match (name, fingerprint.as_str()) {
-				// Unedited copies of modeling v0.12.0 and blender-map v0.15.0.
-				("lunarc-modeling", "d6c7640b47b3416b828756706d83db86919b732b963a0c05b4861ec0a0c7c33a")
-				| ("lunarc-blender-map", "b4c1b8a51e90fd438ea1601a8d6d0d2e16c4455d41a788180f1f67224a70bac4") => State::Outdated,
+			return Ok(match (name, file, fingerprint.as_str()) {
+				// Original guides from v0.12.0, v0.15.0 and v0.16.0.
+				(
+					"lunarc-modeling",
+					"SKILL.md",
+					"d6c7640b47b3416b828756706d83db86919b732b963a0c05b4861ec0a0c7c33a"
+					| "2d630ea917e8cc111e64fa9b16e07b313e4e402d5a069077886fe5ad29e754b9",
+				)
+				| (
+					"lunarc-blender-map",
+					"SKILL.md",
+					"b4c1b8a51e90fd438ea1601a8d6d0d2e16c4455d41a788180f1f67224a70bac4"
+					| "b1dafea6b486e7120718f9fa52bdf9eb2abd92f79bc644e80b6b32abd2178668",
+				)
+				| (
+					"lunarc-blender-map",
+					"materiales.md",
+					"c9979cd2bf708df5aa47b4d4521c971e28ceb2cd387cdae1a0427c166b63089f",
+				)
+				| (
+					"lunarc-blender-map",
+					"formas.md",
+					"61539b6609a3120292283c9184298640d7db7c66a1858cfdcef8da56e01ca5da",
+				)
+				| (
+					"lunarc-blender-map",
+					"studio.md",
+					"76d08ac2edc8113dee3fa5c98570353e303ce39e3d8dfa29f9c5dab56c741f63",
+				) => State::Outdated,
 				_ => State::Custom,
 			});
 		}

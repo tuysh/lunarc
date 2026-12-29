@@ -207,6 +207,9 @@ test("the Blender map skill installs optional local references and protects cust
 	const guide = ok(show);
 	assert.match(guide, /--bake 1024/);
 	assert.match(guide, /--compare/);
+	assert.match(guide, /--check-textures/);
+	assert.match(ok([...show, "--reference", "formas"]), /--compare-mesh/);
+	assert.match(ok([...show, "--reference", "materiales"]), /Vista.html/);
 	assert.match(guide, /--focus/);
 	assert.notEqual(cli([...show, "--reference", "../otro"]).status, 0);
 	assert.notEqual(cli(["skills", "show", "lunarc-context", "--reference", "studio"]).status, 0);
