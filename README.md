@@ -57,6 +57,17 @@ Puedes [comprobar tipos y pruebas antes de sincronizar](docs/lunarc.md#comprobar
 
 **Carpetas de Studio.** Si MCP muestra `upload_directories: []`, [revisa el modelo y los permisos](docs/studio.md#revisar-y-subir-un-modelo-desde-linux) con `lunarc mcp upload Faro.fbx --check`. Puedes comprobarlo sin subir el archivo.
 
+## Modelar en Linux
+
+Con [Blender 4 o posterior](docs/modelado.md), prueba un faro, un puente o una caja. Puedes revisar las mallas y comprobar que el archivo exportado conserva la geometría. Para abrir el [visor 3D portátil](docs/modelado.md#visor-3d-portátil) basta con un navegador con WebGL 2.
+
+```bash
+lunarc model new Faro.blend
+lunarc model check Faro.blend
+lunarc model export Faro.blend -o Faro.glb
+lunarc model view Faro.glb -o Taller.html
+```
+
 ## Usar un proyecto existente
 
 Mantén `rbxtsc` disponible mientras validas tu juego en Studio. Desde el repositorio ejecuta lo siguiente.

@@ -17,6 +17,7 @@ description: Preparar modelos originales de Blender para Roblox Studio. Usar al 
 - Revisa `lunarc model check MODELO --json`. Identifica por nombre las mallas con problemas. Usa `--collection NOMBRE` si hay varias colecciones. Para un presupuesto menor usa `--max-triangles N` tanto en la revisión como en la exportación.
 - Crea una imagen con `lunarc model preview MODELO -o Vista.png --view iso` y comprueba la orientación con `front`, `side` o `top`. La imagen es una vista local del fotograma actual.
 - Para mallas estáticas usa `lunarc model export MODELO -o Modelo.glb --strict --json`. Lee `issues` y `reimport`. Si se detecta un esqueleto, animación o formas clave, conserva el original y usa el exportador adecuado de Blender.
+- Para revisar varias piezas sin Blender, genera `lunarc model view Modelo.glb Otro.glb -o Taller.html`. El visor usa colores base y contiene la geometría. Elige metros o studs y comprueba la escala final en Studio. Evita compartir el HTML sin autorización.
 - Usa `lunarc mcp upload Modelo.glb` para revisar tamaño y huella sin conexión. `--check` consulta las ventanas y los permisos. La lista `upload_directories` vacía por sí sola no indica denegación. Nunca uses `--apply` como diagnóstico.
 
 [Especificaciones de mallas](https://create.roblox.com/docs/art/modeling/specifications) · [Importador 3D](https://create.roblox.com/docs/art/modeling/3d-importer)

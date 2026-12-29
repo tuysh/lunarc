@@ -4,6 +4,17 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.13.0] - 2026-12-29
+
+Actualiza el repositorio con `git pull --ff-only` y repite `./lunarc setup`. Instala Blender solo si quieres crear, revisar, exportar o renderizar escenas. Para renovar la guía anterior usa `lunarc skills install --only lunarc-modeling --update` en el proyecto con el cliente que elegiste.
+
+### Añadido
+
+- `lunarc model doctor`, `new`, `check`, `preview` y `export` permiten crear y revisar modelos con Blender en Linux. Hay tres plantillas editables y tres paletas. Las vistas PNG se renderizan con Cycles en CPU.
+- El análisis de BLEND, GLB y FBX cuenta triángulos por malla, comprueba UV, materiales y texturas y admite presupuestos propios. La exportación de mallas estáticas vuelve a abrir el resultado para detectar pérdidas antes de guardar.
+- `lunarc model view` crea un visor HTML interactivo a partir de uno o varios GLB sin instalar Blender. Funciona sin conexión e incluye selección, aislamiento, aristas, dimensiones en metros y studs, controles táctiles y descarga PNG.
+- `lunarc skills install --update` reconoce la guía de modelado de v0.12.0 por su huella. Solo con esta opción se puede actualizar una copia intacta. Las guías personalizadas se conservan.
+
 ## [v0.12.0] - 2026-12-29
 
 Para actualizar, ejecuta `git pull --ff-only` y `./lunarc setup` con tus opciones habituales. Las skills son opcionales y puedes instalarlas en un juego existente. La publicación de un modelo requiere `--apply` y crea un recurso permanente si Studio acepta la solicitud.
@@ -175,7 +186,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.12.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.13.0...dev
+[v0.13.0]: https://github.com/tuysh/lunarc/compare/v0.12.0...v0.13.0
 [v0.12.0]: https://github.com/tuysh/lunarc/compare/v0.11.0...v0.12.0
 [v0.11.0]: https://github.com/tuysh/lunarc/compare/v0.10.0...v0.11.0
 [v0.10.0]: https://github.com/tuysh/lunarc/compare/v0.9.0...v0.10.0

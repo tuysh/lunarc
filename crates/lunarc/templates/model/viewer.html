@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-Ood2R3PZbm1hywUXMtHZ8iWCdBi5FMFjzu93UP1SOaM='; img-src blob:; base-uri 'none'; form-action 'none'">
+<title>Lunarc · Visor 3D</title>
+<style>
+:root{--ink:#172139;--muted:#63718b;--edge:#dce2ed;--accent:#5543cd;--soft:#efedff;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+	font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:#eef2f8;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}
+body,h1,h2,p,ul{margin:0}
+body{display:grid;grid-template-rows:64px auto minmax(0,1fr);height:100dvh;min-height:600px}
+button,select{appearance:none;font:inherit;color:inherit;border:0;background:transparent;cursor:pointer;text-align:left}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;min-height:36px;border-radius:8px;font-weight:600}
+button:hover{background:#f0f3fa}
+button[aria-pressed=true]{color:var(--accent);background:var(--soft)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,canvas:focus-visible{outline:3px solid #907eff;outline-offset:-3px}
+[hidden]{display:none!important}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header,.brand,.tools,.segmented,.camera,.tabs,.label,.item,.foot,.line,.summary,.counts,.details{display:flex;align-items:center}
+header,.tools,.line,.foot,.counts,.details{justify-content:space-between}
+header{background:#161e37;color:#fff;padding:0 26px}
+.brand{font-size:21px;font-weight:740;letter-spacing:-.6px;gap:10px}
+.brand svg{width:30px;height:30px;stroke:none}
+.brand small{font-size:14px;color:#c5cde5;font-weight:450;letter-spacing:0;padding-left:17px;margin-left:8px;border-left:1px solid #46506c}
+header button{background:#ffffff0d;border:1px solid #4a5574;font-size:13px}
+header button:hover{background:#343e5e}
+.tools{min-width:0;gap:16px;background:#fff;box-shadow:0 1px 0 #d4dceb;z-index:1;padding:0 24px}
+.tabs{gap:20px;overflow:auto;scrollbar-width:thin}
+.tabs button{height:60px;border-radius:0;flex:none;border-bottom:3px solid transparent;padding:3px 5px 0;color:var(--muted);max-width:250px}
+.tabs button span,.item span,.truncate{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.tabs button[aria-pressed=true]{border-color:var(--accent);background:transparent}
+.segmented,.camera{background:#f2f4f9;padding:4px;gap:2px;border-radius:11px;flex:none;font-size:13px}
+.segmented button{min-height:31px;color:#506081}
+.segmented button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #25305c21}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,25vw,370px);min-width:0;min-height:0}
+.stage{position:relative;min-height:0;min-width:0;overflow:hidden}
+#scene{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#scene.drag{cursor:grabbing}
+.title{position:absolute;top:26px;left:29px;pointer-events:none;max-width:68%}
+h1{font-size:clamp(27px,2.4vw,38px);font-weight:710;letter-spacing:-1px;line-height:1.2;color:#1c2743}
+.title p{margin-top:6px;color:#52627b;font-size:13px;font-weight:520}
+.camera{position:absolute;bottom:48px;left:50%;transform:translateX(-50%);background:#ffffffed;border:1px solid #d5deec;box-shadow:0 4px 18px #32446b12}
+.camera label{position:relative;display:flex;align-items:center}
+.camera label svg{position:absolute;right:7px;pointer-events:none;width:16px}
+.camera select{padding:5px 26px 5px 10px;min-height:34px;font-weight:600}
+.camera button{width:35px;padding:0}
+.rule{width:1px;height:22px;background:var(--edge);margin:0 4px}
+#zoom{font:12px var(--mono);min-width:40px;text-align:center}
+#axes{position:absolute;right:25px;top:20px;width:88px;height:88px;pointer-events:none}
+.hint{position:absolute;bottom:17px;left:0;right:0;text-align:center;pointer-events:none;color:#566582;font-size:12px}
+#fallback{margin:150px auto;padding:14px;background:white;color:var(--ink);width:min(85%,400px);border-radius:12px;position:relative}
+aside{display:flex;flex-direction:column;min-height:0;background:white;border-left:1px solid var(--edge);overflow:auto}
+.summary{display:grid;grid-template-columns:1fr 1.2fr;padding:21px 22px 18px;gap:18px 10px;border-bottom:1px solid var(--edge)}
+.summary span,.caption{font-size:12px;font-weight:520;color:var(--muted)}
+.summary strong{display:block;font-size:25px;letter-spacing:-.6px;line-height:1.2;margin-top:3px}
+.measure{grid-column:1/-1}
+#units{font-size:12px;font-weight:550;min-height:24px;padding:2px 7px;color:var(--accent);border:1px solid #d8d5f8;gap:4px;border-radius:6px}
+#units svg{width:13px;height:13px}
+.counts{margin-top:7px;font:12px var(--mono);gap:4px}
+.counts span{font-size:12px;color:var(--ink)}
+.counts b{margin-right:5px}
+.x{color:#b33954}.y{color:#107558}.z{color:#365dc9}
+.line{gap:12px;padding:16px 20px 10px}
+h2{font-size:15px;font-weight:670;letter-spacing:-.2px}
+.line span{font-size:12px;color:var(--muted)}
+#parts{list-style:none;padding:0 10px 8px;overflow-y:auto;min-height:104px;flex:1;scrollbar-width:thin}
+.item{width:100%;justify-content:flex-start;font-size:13px;color:#384763;gap:9px;padding:6px 10px;min-height:33px;font-weight:490}
+.item i{height:13px;width:13px;border-radius:4px;border:1px solid #14263c20;flex:none}
+.item span{flex:1}
+.item em{font:12px var(--mono);color:#596986}
+.item[aria-pressed=true] span{font-weight:650}
+.item.danger em{color:#b5304a;font-weight:bold}
+.item:hover{color:var(--accent)}
+.detail{border-top:1px solid var(--edge);background:#f9fafe;padding:16px 20px 18px}
+.detail strong{font-size:13px}
+.detail p{font-size:12px;color:var(--muted)}
+.details{font-size:12px;margin-top:9px;gap:8px}
+.details button{flex:none;height:30px;min-height:30px;font-size:12px;border:1px solid #cfd5e8;background:#fff}
+.details button:hover{background:#edeafb}
+.details button[aria-pressed=true]{background:var(--accent);color:white;border-color:transparent}
+.detail progress{display:block;width:100%;height:6px;appearance:none;border:0;background:#e0e5f0;border-radius:6px;margin:9px 0 5px}
+progress::-webkit-progress-bar{background:transparent}
+progress::-webkit-progress-value{background:#6659d6;border-radius:6px}
+progress::-moz-progress-bar{background:#6659d6;border-radius:6px}
+progress.danger::-webkit-progress-value{background:#c53b50}
+#warning{font-size:12px;padding:6px 20px;background:#fff5d9;color:#754706}
+@media(max-width:880px){
+	main{grid-template-columns:minmax(0,1fr) 286px}
+	header{padding-inline:16px}.tools{padding-inline:12px;gap:10px}
+	.tabs{gap:10px}.tabs button{font-size:13px}
+	.title{top:17px;left:18px}#axes{right:8px;top:7px;width:74px;height:74px}
+	.segmented button{padding:0 8px}
+	.hint{font-size:11px}
+}
+@media(max-width:720px){
+	body{height:auto;min-height:100dvh;display:block}
+	header{height:55px}.brand{font-size:19px;gap:7px}.brand svg{width:25px;height:25px}.brand small{font-size:13px;padding-left:10px;margin-left:3px}
+	header button{padding:0 10px;min-height:32px;font-size:12px}header button svg{width:15px}
+	.tools{flex-wrap:wrap;gap:0;padding:0;display:block;position:relative}
+	.tabs{padding:0 12px;gap:10px;max-width:100%}.tabs button{height:46px;min-height:44px;flex:1 0 auto}
+	.segmented{padding:4px 8px;justify-content:center;border-radius:0;border-top:1px solid var(--edge)}
+	.segmented button{flex:1;font-size:12px;min-height:31px}
+	main{display:block}.stage{height:clamp(350px,53dvh,550px)}
+	.title{top:13px;left:15px}.title h1{font-size:24px}.title p{margin-top:3px;font-size:12px}
+	.camera{bottom:14px}.camera select{font-size:13px}.camera button{min-height:31px}
+	.hint{display:none}#axes{width:65px;height:65px;right:7px;top:6px}
+	aside{border-top:1px solid var(--edge);border-left:none}
+	.summary{padding:15px 18px;grid-template-columns:1fr 1.5fr 2.6fr;gap:6px}
+	.summary strong{font-size:20px}.measure{grid-column:auto}
+	.counts{display:flex;flex-wrap:wrap;margin-top:6px;gap:3px;justify-content:start}
+	.counts span{font-size:11px;margin-right:4px}.counts b{margin-right:2px}
+	.line{padding:14px 18px 8px}#parts{max-height:280px;flex:auto}
+	.item{min-height:41px}.detail{position:sticky;bottom:0}
+}
+@media(max-width:500px){.summary{grid-template-columns:1fr 1fr;gap:9px}.measure{grid-column:1/-1}.counts{gap:14px}.counts span{font-size:12px}.brand small{display:none}.segmented button{gap:4px}}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="display:none">
+<defs>
+	<symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></symbol>
+	<symbol id="mesh" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M3 17l9-5V2m0 10 9 5"/></symbol>
+	<symbol id="layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
+</defs>
+</svg>
+<header>
+	<div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true">
+	<path d="M28 20A14 14 0 1 1 12 2a12 12 0 0 0 16 18Z" fill="#b3adff"/>
+	<path d="M23 1q1 8 8 9-7 1-8 8-1-7-8-8 7-1 8-9Z" fill="#75e1c2"/>
+	</svg>Lunarc<small>Visor 3D</small></div>
+	<button id="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Guardar PNG</button>
+</header>
+<nav class="tools" aria-label="Herramientas del visor">
+	<div class="tabs" id="models" role="group" aria-label="Modelos"></div>
+	<div class="segmented" id="mode" role="group" aria-label="Visualización">
+		<button data-mode="0" aria-pressed="true"><svg aria-hidden="true"><use href="#cube"/></svg>Sólido</button>
+		<button data-mode="1" aria-pressed="false"><svg aria-hidden="true"><use href="#mesh"/></svg>Aristas</button>
+		<button data-mode="2" aria-pressed="false"><svg aria-hidden="true"><use href="#layers"/></svg>Piezas</button>
+	</div>
+</nav>
+<main>
+	<section class="stage" aria-label="Vista interactiva del modelo">
+		<canvas tabindex="0" id="scene" aria-label="Arrastra o usa las flechas para girar. Usa más y menos para acercar y alejar, R para centrar y Escape para deseleccionar."></canvas>
+		<div class="title"><h1 id="name" class="truncate"></h1><p id="format"></p></div>
+		<canvas id="axes" width="176" height="176" aria-hidden="true"></canvas>
+		<p id="fallback" hidden></p>
+		<div class="camera" aria-label="Controles de cámara">
+			<label><select aria-label="Vista" id="angle">
+				<option value="iso">Vista ¾</option><option value="front">Frontal</option>
+				<option value="side">Lateral</option><option value="top">Superior</option>
+				<option value="custom" disabled>Vista libre</option>
+			</select><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></label>
+			<div class="rule"></div>
+			<button id="minus" aria-label="Alejar" title="Alejar (−)"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+			<output id="zoom">100%</output>
+			<button id="plus" aria-label="Acercar" title="Acercar (+)"><svg viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></svg></button>
+			<div class="rule"></div>
+			<button id="reset" aria-label="Centrar y restablecer la cámara" title="Restablecer (R)"><svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 1 1 1 8M4 4v5h5"/></svg></button>
+		</div>
+		<div class="hint">Arrastra para girar · Rueda para acercar · Clic para seleccionar</div>
+	</section>
+	<aside aria-label="Datos de las mallas">
+		<div class="summary">
+			<div><span>Mallas</span><strong id="meshes"></strong></div>
+			<div><span>Triángulos</span><strong id="triangles"></strong></div>
+			<div class="measure"><div class="foot"><span>Dimensiones</span>
+				<button id="units" title="Cambiar entre metros y studs. Referencia de Roblox, 1 stud = 28 cm." aria-pressed="false"><span id="unitText">Metros</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h14l-3-3m3 11H3l3 3"/></svg></button></div><div class="counts" id="size"></div></div>
+		</div>
+		<div class="line"><h2>Despiece</h2><span>Triángulos</span></div>
+		<ul id="parts" aria-label="Selecciona una malla"></ul>
+		<p id="warning" hidden>Se muestran los colores base, sin texturas.</p>
+		<section class="detail" aria-live="polite">
+			<strong id="focusName" class="truncate"></strong>
+			<progress id="meter" max="20000" aria-label="Triángulos de la malla frente al máximo"></progress>
+			<div class="details"><p id="budget"></p><button id="solo" aria-pressed="false">Aislar</button></div>
+		</section>
+	</aside>
+</main>
+<script type="application/json" id="data"><!--LUNARC_MODELS--></script>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const models = JSON.parse(byId("data").textContent);
+const canvas = byId("scene");
+const gl = canvas.getContext("webgl2",{alpha:false,antialias:true,preserveDrawingBuffer:true});
+const formatter = new Intl.NumberFormat("es-ES");
+const number = n => formatter.format(n);
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+const rgb = color => "rgb(" + color.slice(0,3).map(x => Math.round(255*Math.pow(x,1/2.2))).join(",") + ")";
+const palette = [
+	[.24,.21,.82],[.11,.59,.54],[.96,.42,.21],[.49,.28,.68],
+	[.16,.54,.88],[.96,.71,.28],[.9,.19,.29],[.23,.68,.29]
+];
+const state = {model:0,selected:-1,solo:false,mode:0,yaw:.56,tilt:.34,zoom:1,pan:[0,0]};
+const current = () => models[state.model];
+const part = () => current().parts[state.selected];
+const active = () => state.solo && part() ? part() : current();
+const pressed = (el,value) => el.setAttribute("aria-pressed",String(value));
+let renderer, redraw = 0;
+function update() {
+	if (!redraw) redraw=requestAnimationFrame(() => { redraw=0; draw(); });
+}
+function bounds(items) {
+	const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+	for (const item of items) for(const surface of item.surfaces) {
+		for(const p of surface.positions) for(let i=0;i<3;i++) {
+			min[i]=Math.min(min[i],p[i]);max[i]=Math.max(max[i],p[i]);
+		}
+	}
+	const size=max.map((v,i)=>v-min[i]);
+	return {min, max, size, center:min.map((v,i)=>v+size[i]/2), span:Math.max(...size,.000001)};
+}
+for (const model of models) {
+	model.box=bounds(model.parts);
+	for(const item of model.parts) {
+		item.box=bounds([item]);
+		item.count=item.surfaces.reduce((sum,s)=>sum+s.indices.length/3,0);
+	}
+}
+function camera() {
+	const {tilt,yaw,pan,zoom}=state, {span,size,center,min}=active().box;
+	const [s,c,p,q]=[Math.sin(yaw),Math.cos(yaw),Math.sin(tilt),Math.cos(tilt)];
+	const right=[c,0,-s],up=[-s*p,q,-c*p],eye=[s*q,p,c*q];
+	const w=canvas.width, h=canvas.height;
+	const mobile=window.innerWidth<=720, top=mobile?67:54, bottom=mobile?72:112;
+	const fit=(vector)=>vector.reduce((total,k,i)=>total+Math.abs(k)*size[i],0);
+	const extent=state.fit || (state.fit=[fit(right),fit(up)]);
+	const scale=Math.min(w*.83/Math.max(extent[0],.1*span),
+		h*Math.max(.5,1-(top+bottom)/canvas.clientHeight)/Math.max(extent[1],.1*span))*zoom;
+	const unit=10**Math.floor(Math.log10(span));
+	const cell=unit*(span/unit<2 ? .1 : span/unit<5 ? .25 : .5);
+	return {right,up,eye,center,span,width:w/scale,height:h/scale,shift:[pan[0],pan[1]+(bottom-top)/canvas.clientHeight],
+		base:min[1]-center[1],cell,foot:[Math.max(size[0]*.52,span*.08),Math.max(size[2]*.52,span*.08)]};
+}
+
+function makeRenderer() {
+	function program(vertex,fragment) {
+		const result=gl.createProgram();
+		for(const [kind,text] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
+			const shader=gl.createShader(kind);
+			gl.shaderSource(shader,"#version 300 es\nprecision highp float;\n"+text);
+			gl.compileShader(shader);
+			if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+			gl.attachShader(result,shader);
+			gl.deleteShader(shader);
+		}
+		gl.linkProgram(result);
+		if(!gl.getProgramParameter(result,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(result));
+		const locations = new Map();
+		return {
+			use(){gl.useProgram(result);},
+			set(name,...args) {
+				if(!locations.has(name)) locations.set(name,gl.getUniformLocation(result,name));
+				gl["uniform"+args.length+"f"](locations.get(name),...args);
+			}
+		};
+	}
+	const dimensions=`
+		uniform vec3 rightAxis, upAxis, eye;
+		uniform vec2 shift, span;
+	`;
+	const grid=program(`
+		out vec2 uv;
+		void main(){
+			uv=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
+			gl_Position=vec4(uv,0.,1.);
+		}`, dimensions+`
+		in vec2 uv;
+		out vec4 color;
+		uniform float base,cell;
+		uniform vec2 foot;
+		void main(){
+			vec3 sky=mix(vec3(.93,.95,.985),vec3(.85,.89,.95),smoothstep(-.94,1.,uv.y));
+			vec2 p=(uv-shift)*span*.5;
+			vec3 world=p.x*rightAxis+p.y*upAxis;
+			vec2 xz=world.xz+eye.xz*(base-world.y)/max(.008,eye.y);
+			vec2 v=xz/cell;
+			vec2 d=abs(fract(v-.5)-.5)/max(fwidth(v),vec2(.0001));
+			float lines=1.-smoothstep(.12,.99,min(d.x,d.y));
+			float fade=smoothstep(.01,.24,eye.y)*(1.-smoothstep(3.,15.,length(v)));
+			float shade=exp(-dot(xz/foot,xz/foot)*.92);
+			sky-=vec3(.11,.1,.08)*fade*lines;
+			sky-=vec3(.24,.24,.21)*shade*smoothstep(.025,.18,eye.y);
+			color=vec4(sky,1.);
+		}`);
+	const mesh=program(dimensions+`
+		layout(location=0) in vec3 position;
+		uniform vec3 center;
+		uniform float depth;
+		out vec3 world;
+		out vec3 bary;
+		void main(){
+			world=position-center;
+			vec2 xy=vec2(dot(world,rightAxis),dot(world,upAxis))*2./span+shift;
+			gl_Position=vec4(xy,-dot(world,eye)/depth,1.);
+			bary=vec3(gl_VertexID%3==0,gl_VertexID%3==1,gl_VertexID%3==2);
+		}`,`
+		in vec3 bary;
+		in vec3 world;
+		out vec4 fragment;
+		uniform vec3 paint,pick,eye;
+		uniform float wire,selected;
+		void main(){
+			if(pick.b>0.){ fragment=vec4(pick,1.); return; }
+			vec3 normal=normalize(cross(dFdx(world),dFdy(world)));
+			vec3 sun=normalize(vec3(-.7,1.35,1.12));
+			float diffuse=max(0.,dot(normal,sun))*.72+.38+.17*normal.y;
+			float rim=pow(1.-clamp(dot(normal,eye),0.,1.),3.)*.13;
+			float spec=pow(max(0.,dot(normal,normalize(sun+eye))),28.)*.075;
+			vec3 shade=paint*diffuse+vec3(.90,.92,1.)*(rim+spec);
+			vec3 color=pow(clamp(shade,0.,1.),vec3(1./2.2));
+			if(selected<0.) color=mix(color,vec3(.77,.82,.90),.73);
+			if(selected>0.) color=mix(color,vec3(.58,.47,1.),.13);
+			vec3 smoothEdge=smoothstep(vec3(0.),fwidth(bary)*1.25,bary);
+			float edge=1.-min(smoothEdge.x,min(smoothEdge.y,smoothEdge.z));
+			fragment=vec4(mix(color,vec3(.11,.13,.23),wire*edge*.82),1.);
+		}`);
+	const buffers=[];
+	function load() {
+		for(const item of buffers){gl.deleteBuffer(item.buffer);gl.deleteVertexArray(item.vao);}
+		buffers.length=0;
+		current().parts.forEach((item,index) => {
+			for (const surface of item.surfaces) {
+				const count=surface.indices.length;
+				const values=new Float32Array(count*3);
+				surface.indices.forEach((key,i)=>values.set(surface.positions[key],i*3));
+				const buffer=gl.createBuffer(), vao=gl.createVertexArray();
+				gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+				gl.bufferData(gl.ARRAY_BUFFER,values,gl.STATIC_DRAW);
+				gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+				buffers.push({index,buffer,vao,count,color:surface.color});
+			}
+		});
+		gl.bindVertexArray(null);
+	}
+	function render(cam,picking=false) {
+		gl.viewport(0,0,canvas.width,canvas.height);
+		gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+		function setup(shader) {
+			shader.use();
+			shader.set("eye",...cam.eye);shader.set("rightAxis",...cam.right);shader.set("upAxis",...cam.up);
+			shader.set("span",cam.width,cam.height);shader.set("shift",...cam.shift);
+		}
+		gl.disable(gl.DEPTH_TEST);
+		if(!picking) {
+			setup(grid);grid.set("cell",cam.cell);grid.set("foot",...cam.foot);grid.set("base",cam.base);
+			gl.drawArrays(gl.TRIANGLES,0,3);
+		}
+		gl.enable(gl.DEPTH_TEST);
+		setup(mesh);mesh.set("center",...cam.center);mesh.set("depth",cam.span*1.5);
+		mesh.set("wire",state.mode===1?1:0);
+		for(const item of buffers) {
+			const i=item.index;
+			if(state.solo && i!==state.selected) continue;
+			const color=state.mode===2?palette[i%palette.length]:item.color;
+			mesh.set("paint",...color.slice(0,3));
+			mesh.set("selected",state.selected<0||state.solo?0:i===state.selected?1:-1);
+			mesh.set("pick",(i%256)/255,Math.floor(i/256)/255,picking?1:0);
+			gl.bindVertexArray(item.vao);
+			gl.drawArrays(gl.TRIANGLES,0,item.count);
+		}
+		gl.bindVertexArray(null);
+	}
+	function hit(x,y) {
+		const pixel=new Uint8Array(4),cam=camera(),rect=canvas.getBoundingClientRect();
+		render(cam,true);
+		gl.readPixels(Math.floor((x-rect.left)*canvas.width/rect.width),
+			canvas.height-1-Math.floor((y-rect.top)*canvas.height/rect.height),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+		render(cam);
+		const id=pixel[0]+pixel[1]*256;
+		return pixel[2]===255 && id<current().parts.length ? id : -1;
+	}
+	return {render,load,hit};
+}
+
+function drawAxes(cam) {
+	const area=byId("axes"), ctx=area.getContext("2d");
+	ctx.clearRect(0,0,176,176);
+	ctx.font="bold 22px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";
+	const colors=["#c44462","#078564","#3a68d6"];
+	for (const i of [0,1,2].sort((a,b)=>cam.eye[a]-cam.eye[b])) {
+		const x=cam.right[i],y=-cam.up[i];
+		ctx.beginPath();ctx.moveTo(88,88);ctx.lineTo(88+50*x,88+50*y);
+		ctx.lineWidth=4;ctx.strokeStyle=ctx.fillStyle=colors[i];ctx.stroke();
+		if(Math.hypot(x,y)>.35) ctx.fillText("XYZ"[i],88+x*67,88+y*67);
+	}
+	ctx.fillStyle="#52617f";ctx.beginPath();ctx.arc(88,88,6,0,Math.PI*2);ctx.fill();
+}
+function draw() {
+	if(!renderer) return;
+	const scale=Math.min(2,window.devicePixelRatio||1);
+	const w=Math.max(1,Math.round(canvas.clientWidth*scale));
+	const h=Math.max(1,Math.round(canvas.clientHeight*scale));
+	if(canvas.width!==w || canvas.height!==h) {canvas.width=w;canvas.height=h;}
+	const cam=camera();
+	renderer.render(cam); drawAxes(cam);
+	byId("zoom").textContent=Math.round(state.zoom*100)+"%";
+}
+function reset(view="iso") {
+	const box=active().box;
+	const tall=box.size[1]>1.25*Math.max(box.size[0],box.size[2]);
+	[state.yaw,state.tilt]=({iso:[.58,tall ? .31 : .52],front:[0,0],side:[Math.PI/2,0],top:[0,Math.PI/2]})[view];
+	byId("angle").value=view;
+	state.zoom=1;state.pan=[0,0];state.fit=null;update();
+}
+function measure(box) {
+	const element=byId("size");element.replaceChildren();
+	for(const [i,axis] of ["X","Y","Z"].entries()) {
+		const span=document.createElement("span"),label=document.createElement("b");
+		label.className=axis.toLowerCase();label.textContent=axis;
+		span.append(label,(box.size[i]/(state.studs ? .28 : 1)).toLocaleString("es-ES",{maximumFractionDigits:3}));
+		element.appendChild(span);
+	}
+}
+function describe() {
+	const model=current();
+	const largest=model.parts.reduce((a,b)=>a.count>b.count?a:b);
+	const item=part() || largest;
+	byId("focusName").textContent=part()?item.name:"Mayor malla · "+item.name;
+	byId("meter").value=item.count;
+	byId("meter").classList.toggle("danger",item.count>20000);
+	byId("budget").textContent=number(item.count)+" / 20.000"+(item.count>20000?" · supera el límite":item.surfaces.some(s=>!s.uv)?" · sin UV":" · con UV");
+	const button=byId("solo");
+	pressed(button,state.solo);
+	button.textContent=state.solo?"Ver todo":"Aislar";
+	button.title=state.solo?"Mostrar todas las mallas":"Aislar "+item.name;
+	byId("meshes").textContent=state.solo?"1":number(model.parts.length);
+	byId("triangles").textContent=number(state.solo?part().count:model.triangles);
+	measure(active().box);
+	for (const [index,el] of Array.from(byId("parts").querySelectorAll("button")).entries()) {
+		pressed(el,index===state.selected);
+		const color=state.mode===2?palette[index%palette.length]:model.parts[index].surfaces[0].color;
+		el.firstChild.style.backgroundColor=rgb(color);
+	}
+}
+function select(index,viaCanvas=false) {
+	const changed=state.solo;
+	state.selected=index>=0 && index!==state.selected ? index:-1;
+	if(state.selected<0) state.solo=false;
+	if(changed) reset();
+	describe();update();
+	if(viaCanvas && state.selected>=0) {
+		const list=byId("parts"),item=list.children[state.selected];
+		list.scrollTop+=item.getBoundingClientRect().top-list.getBoundingClientRect().top-list.clientHeight/2+item.offsetHeight/2;
+	}
+}
+function load(index) {
+	state.model=index;state.selected=-1;state.solo=false;
+	const model=current();
+	byId("name").textContent=model.name;
+	byId("format").textContent="GLB · "+number(Math.ceil(model.bytes/1024))+" KiB";
+	document.title=model.name+" · Lunarc 3D";
+	byId("warning").hidden=!model.parts.some(p=>p.surfaces.some(s=>s.textured));
+	Array.from(byId("models").children).forEach((button,i)=>pressed(button,i===index));
+	const list=byId("parts");list.replaceChildren();
+	model.parts.forEach((item,i)=>{
+		const li=document.createElement("li"),button=document.createElement("button");
+		const swatch=document.createElement("i"),name=document.createElement("span"),value=document.createElement("em");
+		swatch.setAttribute("aria-hidden","true");
+		name.textContent=item.name;value.textContent=number(item.count);
+		button.title=item.name+" · "+number(item.count)+" triángulos";
+		button.className=item.count>20000?"item danger":"item";
+		button.append(swatch,name,value);
+		button.onclick=()=>select(i);
+		li.appendChild(button);list.appendChild(li);
+	});
+	list.scrollTop=0;
+	renderer?.load();
+	describe();reset();
+}
+models.forEach((model,index)=>{
+	const button=document.createElement("button"),name=document.createElement("span");
+	button.innerHTML='<svg aria-hidden="true"><use href="#cube"/></svg>';
+	name.textContent=model.name;button.appendChild(name);
+	button.title=model.name;
+	button.onclick=()=>load(index);
+	byId("models").appendChild(button);
+});
+for(const button of byId("mode").children) {
+	button.onclick=()=>{
+		state.mode=Number(button.dataset.mode);
+		for(const target of byId("mode").children) pressed(target,target===button);
+		describe();update();
+	};
+}
+byId("solo").onclick=()=>{
+	if(!part()) state.selected=current().parts.reduce((best,p,i,all)=>p.count>all[best].count?i:best,0);
+	state.solo=!state.solo;
+	if(!state.solo) state.selected=-1;
+	describe();reset();
+};
+byId("units").onclick=()=>{
+	state.studs=!state.studs;
+	pressed(byId("units"),state.studs);
+	byId("unitText").textContent=state.studs?"Studs":"Metros";
+	measure(active().box);
+};
+byId("save").onclick=()=>{
+	draw();
+	canvas.toBlob(blob=>{
+		if(!blob) return;
+		const link=document.createElement("a");
+		link.href=URL.createObjectURL(blob);link.download=current().name+".png";link.click();
+		setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+	},"image/png");
+};
+function rotate(dx,dy) {
+	state.yaw-=dx;state.tilt=clamp(state.tilt+dy,-Math.PI/2,Math.PI/2);
+	byId("angle").value="custom";update();
+}
+function zoom(factor) {
+	state.zoom=clamp(state.zoom*factor,.15,10);update();
+}
+byId("angle").onchange=event=>reset(event.target.value);
+byId("reset").onclick=()=>reset();
+byId("minus").onclick=()=>zoom(1/1.2);
+byId("plus").onclick=()=>zoom(1.2);
+canvas.addEventListener("wheel",event=>{
+	event.preventDefault();zoom(Math.exp(-clamp(event.deltaY,-150,150)*.002));
+},{passive:false});
+const touches=new Map();
+let click=false,drag=0;
+function distance(){
+	const [a,b]=touches.values();return Math.hypot(a.x-b.x,a.y-b.y);
+}
+canvas.addEventListener("pointerdown",event=>{
+	if(event.button!==0 && event.button!==1) return;
+	canvas.setPointerCapture(event.pointerId);canvas.classList.add("drag");
+	touches.set(event.pointerId,{x:event.clientX,y:event.clientY});
+	click=touches.size===1;drag=0;
+});
+canvas.addEventListener("pointermove",event=>{
+	const old=touches.get(event.pointerId);
+	if(!old) return;
+	const x=event.clientX,y=event.clientY,dx=x-old.x,dy=y-old.y;
+	drag+=Math.hypot(dx,dy); if(drag>4) click=false;
+	const before=touches.size===2 ? distance() : 0;
+	touches.set(event.pointerId,{x,y});
+	if(touches.size===2) {
+		if(before>0) zoom(distance()/before);
+	} else if(event.shiftKey || event.buttons===4) {
+		state.pan[0]+=dx/canvas.clientWidth*2;state.pan[1]-=dy/canvas.clientHeight*2;update();
+	} else if(touches.size===1) rotate(dx*.009,dy*.009);
+});
+function end(event) {
+	if(click && event.type==="pointerup" && touches.size===1 && renderer) select(renderer.hit(event.clientX,event.clientY),true);
+	click=false;touches.delete(event.pointerId);
+	if(!touches.size) canvas.classList.remove("drag");
+}
+for(const type of ["pointerup","pointercancel","lostpointercapture"]) canvas.addEventListener(type,end);
+canvas.addEventListener("keydown",event=>{
+	if(event.altKey||event.ctrlKey||event.metaKey) return;
+	const shortcuts={
+		ArrowLeft:()=>rotate(.13,0),ArrowRight:()=>rotate(-.13,0),ArrowUp:()=>rotate(0,.13),ArrowDown:()=>rotate(0,-.13),
+		"+":()=>zoom(1.15),"=":()=>zoom(1.15),"-":()=>zoom(1/1.15),Escape:()=>select(-1),r:()=>reset(),R:()=>reset(),
+	};
+	if(Object.hasOwn(shortcuts,event.key)){event.preventDefault();shortcuts[event.key]();}
+});
+function failed(){
+	byId("fallback").hidden=false;
+	byId("fallback").textContent="Este navegador no pudo iniciar WebGL 2. Aún puedes consultar las medidas y los recuentos de cada malla.";
+	byId("save").disabled=true;
+	for (const button of document.querySelectorAll(".camera button,.camera select,#mode button")) button.disabled=true;
+}
+function start() {
+	if(!gl){failed();return;}
+	try{renderer=makeRenderer();}
+	catch(error){ console.error(error);failed(); }
+}
+canvas.addEventListener("webglcontextlost",event=>{event.preventDefault();renderer=null;failed();});
+canvas.addEventListener("webglcontextrestored",()=>{
+	byId("fallback").hidden=true;
+	for(const button of document.querySelectorAll("button,select")) button.disabled=false;
+	start();renderer?.load();update();
+});
+start();load(0);
+new ResizeObserver(update).observe(canvas);
+</script>
+</body>
+</html>

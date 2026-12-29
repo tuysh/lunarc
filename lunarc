@@ -28,6 +28,7 @@ Uso desde Linux
   lunarc model check MODELO               Revisa mallas de Blender, FBX o GLB
   lunarc model export MODELO -o SALIDA    Exporta mallas a GLB o FBX y verifica el archivo
   lunarc model preview MODELO -o FOTO.png Renderiza una vista previa en la CPU
+  lunarc model view GLB ... -o VISOR.html Genera un visor 3D local sin Blender
   lunarc studio plugin [--dir CARPETA]    Localiza el plugin de Rojo. Usa --install para copiarlo
   lunarc studio open [PROYECTO] [--place MAPA]  Abre un lugar. Admite --launcher y --dry-run
   lunarc mcp setup [PROYECTO]             Configura Vinegar, TuxBlox o Studio por SSH

@@ -10,16 +10,17 @@ def around(angle, radius, z):
 
 
 def lighthouse(shop):
-    stone = shop.part("01 Plinth", "iron", 0.035, (0, 0, 0))
+    stone = shop.part("01 Basamento", "iron", 0.035, (0, 0, 0))
     stone.tier(0, 0.28, 2.27, 2.22).tier(0.28, 0.34, 2.04, 1.96)
     stone.tier(0.58, 0.28, 1.56, 1.50)
-    base = shop.part("02 Stonework", "stone", 0.022)
+    base = shop.part("02 Escalinata", "stone", 0.022)
     base.tier(0.28, 0.08, 2.12).tier(0.58, 0.12, 2.05).tier(0.82, 0.13, 1.57)
     for i in range(3):
         height = 0.24 * (i + 1)
         base.box((0, -2.46 + i * 0.32, height / 2), (1.42, 0.38, height))
-    chalk = shop.part("03 Tower", "chalk", 0.012, (0, 0, 0))
-    stripe = shop.part("04 Bands", "accent", 0.012)
+    base.box((0, -1.59, 0.875), (1.23, 0.41, 0.33))
+    chalk = shop.part("03 Torre", "chalk", 0.012, (0, 0, 0))
+    stripe = shop.part("04 Franjas", "accent", 0.012)
     # The horizontal bands share an exact taper and finish below the balcony.
     def radius(z):
         return 1.52 - 0.099 * z
@@ -29,48 +30,48 @@ def lighthouse(shop):
         part = stripe if i % 2 else chalk
         part.tier(z, end - z, radius(z), radius(end))
     chalk.tier(6.38, 0.31, 0.90, 1.14)
-    teal = shop.part("05 Enamel trim", "trim", 0.018)
+    teal = shop.part("05 Molduras", "trim", 0.018)
     teal.tier(0.94, 0.09, 1.48).tier(6.17, 0.12, 1.03).tier(6.66, 0.18, 1.35)
-    brass = shop.part("06 Brass fittings", "gold", 0.008)
+    brass = shop.part("06 Herrajes de latón", "gold", 0.008)
     brass.tier(6.81, 0.065, 1.36).tier(0.99, 0.045, 1.49)
     # An arch and recessed wooden door, with a brass handle on the right.
-    teal.box((0, -1.29, 1.41), (0.96, 0.27, 1.40))
+    teal.box((0, -1.29, 1.56), (0.96, 0.27, 1.08))
     teal.beam((0, -1.13, 2.05), (0, -1.43, 2.05), 0.48, 16)
-    door = shop.part("07 Hatch", "plank", 0.014, (-0.39, -1.43, 0.7))
+    door = shop.part("07 Puerta", "plank", 0.014, (-0.39, -1.43, 1.04))
     for i in range(-2, 3):
         x = i * 0.149
-        h = 1.31 + (0.37 ** 2 - x ** 2) ** 0.5
-        door.box((x, -1.444, 0.71 + h / 2), (0.144, 0.065, h))
-    for z in (0.96, 1.84):
+        h = 1.01 + (0.37 ** 2 - x ** 2) ** 0.5
+        door.box((x, -1.444, 1.04 + h / 2), (0.144, 0.065, h))
+    for z in (1.21, 1.94):
         teal.box((-0.22, -1.49, z), (0.33, 0.05, 0.08))
-    brass.beam((0.22, -1.48, 1.41), (0.22, -1.58, 1.41), 0.071)
-    glass = shop.part("08 Portlights", "glass", 0.009)
+    brass.beam((0.22, -1.48, 1.56), (0.22, -1.58, 1.56), 0.071)
+    glass = shop.part("08 Ojos de buey", "glass", 0.009)
     for angle, z in [(pi / 2, 1.9), (0, 4.16), (pi / 2, 4.16),
                      (pi, 4.16), (-pi / 2, 4.16), (0, 5.92)]:
         r = radius(z) * cos(pi / 12)
         size = 0.186 if z > 5 else 0.302
         for part, depth, width in [(teal, 0.07, 1.05), (brass, 0.11, 0.88), (glass, 0.14, 0.68)]:
             part.beam(around(angle, r - 0.065, z), around(angle, r + depth, z), size * width, 16)
-    rail = shop.part("09 Gallery rail", "ink")
+    rail = shop.part("09 Barandilla", "ink")
     for i in range(12):
         a, b = i * tau / 12 + pi / 12, (i + 1) * tau / 12 + pi / 12
         rail.beam(around(a, 1.27, 6.87), around(a, 1.27, 7.42), 0.032)
         rail.beam(around(a, 1.27, 7.13), around(b, 1.27, 7.13), 0.016)
         brass.beam(around(a, 1.27, 7.42), around(b, 1.27, 7.42), 0.037)
     teal.tier(6.87, 0.29, 0.82, 0.78).tier(7.13, 0.07, 0.84)
-    lamp = shop.part("10 Lantern", "light", 0.008)
+    lamp = shop.part("10 Linterna", "light", 0.008)
     lamp.tier(7.2, 0.99, 0.683, sides=8)
     for i in range(8):
         a = pi / 8 + i * pi / 4
         rail.beam(around(a, 0.688, 7.17), around(a, 0.688, 8.20), 0.052)
     brass.tier(7.21, 0.06, 0.745, sides=8).tier(8.09, 0.07, 0.75, sides=8)
     teal.tier(8.16, 0.13, 1.01, 1.025)
-    roof = shop.part("11 Copper roof", "roof", 0.014)
+    roof = shop.part("11 Tejado de cobre", "roof", 0.014)
     roof.tier(8.28, 0.16, 1.08, 0.76).tier(8.44, 0.43, 0.76, 0.28)
     roof.tier(8.87, 0.14, 0.28, 0.19)
     brass.tier(8.99, 0.095, 0.24).tier(9.08, 0.87, 0.044, 0.031)
     brass.tier(9.95, 0.12, 0.063, 0.02)
-    flag = shop.part("12 Signal flag", "accent", 0, (0, 0, 9.68))
+    flag = shop.part("12 Banderín", "accent", 0, (0, 0, 9.68))
     flag.add([(x, y + side, z) for side in (-0.014, 0.014)
               for x, y, z in [(0, 0, 9.42), (1.26, 0, 9.64), (0, 0, 9.86)]],
              [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)])
@@ -78,16 +79,16 @@ def lighthouse(shop):
 
 
 def bridge(shop):
-    timber = shop.part("01 Crossbeams", "bark", 0.016, (0, 0, 0))
-    oak = shop.part("02 Light planks", "oak", 0.014)
-    plank = shop.part("03 Dark planks", "plank", 0.018)
-    posts = shop.part("04 Pillars", "trim", 0.015)
-    caps = shop.part("05 Caps", "roof", 0.013)
-    gold = shop.part("06 Brass rings", "gold", 0.008)
-    cords = shop.part("07 Rope", "rope")
-    flags = shop.part("08 Pennants", "accent")
-    fittings = shop.part("09 Pegs", "iron")
-    stone = shop.part("10 Footings", "stone", 0.025)
+    timber = shop.part("01 Travesaños", "bark", 0.016, (0, 0, 0))
+    oak = shop.part("02 Tablas claras", "oak", 0.014)
+    plank = shop.part("03 Tablas oscuras", "plank", 0.018)
+    posts = shop.part("04 Postes", "trim", 0.015)
+    caps = shop.part("05 Remates", "roof", 0.013)
+    gold = shop.part("06 Anillos de latón", "gold", 0.008)
+    cords = shop.part("07 Cuerdas", "rope")
+    flags = shop.part("08 Banderines", "accent")
+    fittings = shop.part("09 Clavijas", "iron")
+    stone = shop.part("10 Pilares de piedra", "stone", 0.025)
 
     def deck(x):
         return 0.31 + 0.54 * (1 - (x / 3.2) ** 2)
@@ -140,15 +141,15 @@ def bridge(shop):
 
 
 def crate(shop):
-    box = shop.part("01 Body", "plank", 0.025, (0, 0, 0))
-    wood = shop.part("02 Slats", "oak", 0.01)
-    frame = shop.part("03 Frame", "trim", 0.016)
-    edge = shop.part("04 Bindings", "roof", 0.005)
-    brass = shop.part("05 Studs", "gold", 0.006)
-    iron = shop.part("06 Latch", "iron", 0.01)
-    emblem = shop.part("07 Compass", "pearl", 0.003)
-    accent = shop.part("08 North", "accent", 0.006)
-    rope = shop.part("09 Grips", "rope")
+    box = shop.part("01 Cuerpo", "plank", 0.025, (0, 0, 0))
+    wood = shop.part("02 Listones", "oak", 0.01)
+    frame = shop.part("03 Marco", "trim", 0.016)
+    edge = shop.part("04 Refuerzos", "roof", 0.005)
+    brass = shop.part("05 Remaches", "gold", 0.006)
+    iron = shop.part("06 Cierre", "iron", 0.01)
+    emblem = shop.part("07 Brújula", "pearl", 0.003)
+    accent = shop.part("08 Norte", "accent", 0.006)
+    rope = shop.part("09 Asas", "rope")
     box.box((0, 0, 0.72), (1.82, 1.42, 1.38))
     for x in (-0.75, -0.25, 0.25, 0.75):
         wood.box((x, 0, 1.422), (0.477, 1.42, 0.064))

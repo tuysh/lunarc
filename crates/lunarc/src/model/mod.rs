@@ -1,6 +1,7 @@
 //! Optional local modeling. The project, MCP gateway and network are not involved.
 
 mod blender;
+mod view;
 
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -28,6 +29,8 @@ enum Action {
 	Export(Export),
 	/// Renderiza una vista PNG con Cycles y CPU sin modificar el original.
 	Preview(Preview),
+	/// Genera un visor 3D sin conexión para uno o varios GLB, sin Blender.
+	View(view::View),
 }
 
 #[derive(Debug, usage_rs::Args)]
@@ -122,6 +125,7 @@ impl Model {
 			Action::Check(check) => check.run(None),
 			Action::Export(export) => export.check.run(Some(&export.output)),
 			Action::Preview(preview) => preview.run(),
+			Action::View(view) => view.run(),
 		}
 	}
 }

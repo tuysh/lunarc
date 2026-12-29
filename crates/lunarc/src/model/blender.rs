@@ -23,7 +23,7 @@ const SCRIPTS: &[(&str, &str)] = &[
 
 const MISSING: &str = "Instala Blender 4.0 o posterior para usar lunarc model. Si no está en PATH, indica la ruta del ejecutable con LUNARC_BLENDER.";
 
-fn extension(path: &Path, allowed: &[&str]) -> Result<String> {
+pub(super) fn extension(path: &Path, allowed: &[&str]) -> Result<String> {
 	let ext = path
 		.extension()
 		.and_then(|v| v.to_str())
@@ -52,11 +52,12 @@ fn source_file(path: &Path) -> Result<PathBuf> {
 	Ok(path.canonicalize()?)
 }
 
-fn destination(action: &str, file: &Path) -> Result<(PathBuf, String)> {
+pub(super) fn destination(action: &str, file: &Path) -> Result<(PathBuf, String)> {
 	let formats: &[&str] = match action {
 		"new" => &["blend"],
 		"export" => &["glb", "fbx"],
 		"preview" => &["png"],
+		"view" => &["html"],
 		_ => return Err("Este comando no admite salida.".into()),
 	};
 	let suffix = extension(file, formats)?;
