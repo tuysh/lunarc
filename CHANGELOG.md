@@ -4,9 +4,13 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.20.0] - 2026-12-29
+
+Actualiza con `git pull --ff-only` y `./lunarc setup`. En la carpeta de tu juego puedes renovar la guía con `lunarc skills install --only lunarc-blender-map --update`. Para probar el importador, genera el patrón en una carpeta nueva y ejecuta `lunarc model map Patron.blend -o Control --compare --strict`.
+
 ### Añadido
 
-- `lunarc model new Patron.blend --template calibration` crea una escena para comprobar escala, ejes, texturas, transparencia y relieve antes de importar un mapa. La base admite un acabado procedural opcional con `--textured`.
+- `lunarc model new Patron.blend --template calibration` crea un [patrón de calibración](docs/fidelidad.md#calibrar-el-importador) para comprobar escala, ejes, texturas, transparencia y relieve antes de importar un mapa. La base admite un acabado procedural opcional con `--textured`.
 - Las guías opcionales `lunarc-modeling` y `lunarc-blender-map` explican cómo usar el patrón para localizar defectos. Busca `lunarc skills search calibración` o consulta solo la referencia de Studio.
 
 ## [v0.19.0] - 2026-12-29
@@ -278,7 +282,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.19.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.20.0...dev
+[v0.20.0]: https://github.com/tuysh/lunarc/compare/v0.19.0...v0.20.0
 [v0.19.0]: https://github.com/tuysh/lunarc/compare/v0.18.0...v0.19.0
 [v0.18.0]: https://github.com/tuysh/lunarc/compare/v0.17.0...v0.18.0
 [v0.17.0]: https://github.com/tuysh/lunarc/compare/v0.16.0...v0.17.0
