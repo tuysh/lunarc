@@ -66,7 +66,7 @@ Usa `lunarc doctor` para encontrar dependencias ausentes, mapas mal configurados
 
 ## Ideas para probar
 
-El [laboratorio de ideas](docs/ideas.md) reúne experimentos y pruebas de aceptación, desde una primera misión jugable hasta la reproducción de errores de red en Lune.
+El [laboratorio de ideas](docs/ideas.md) reúne experimentos y pruebas de aceptación. Si creaste la misión de saltos, prueba [`lunarc test --filter replay --seed 921`](docs/lunarc.md#reproducir-una-ronda-con-retrasos). Podrás reproducir una medalla duplicada en una ronda con mensajes que llegan tarde.
 
 ## Proyecto original
 

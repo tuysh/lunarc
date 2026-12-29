@@ -9,6 +9,17 @@
 
 El servidor crea las islas y comprueba los contactos en orden. El cliente solo muestra el progreso de su jugador. Las pruebas verifican las reglas y las distancias. Comprueba en Play qué saltos son cómodos con tu avatar y tu dispositivo.
 
+## La medalla repetida
+
+Esta segunda misión se juega en la terminal. Sol y Río intentan llegar a la meta. Río se desconecta y un mensaje de su primera sesión llega tarde. El reloj virtual de la prueba envía varias copias de otros mensajes. Las medallas son contadores de prueba locales.
+
+1. Ejecuta `lunarc test --filter replay --seed 921`. Al final debe haber dos medallas y un mensaje descartado.
+2. En `tests/replay.test.luau`, cambia `if current == 2 and previous ~= 2 then` por `if current == 2 then`. Vuelve a ejecutar el comando. Busca el jugador, el evento y la copia que duplicó la medalla.
+3. Recupera la condición original. Prueba 20 secuencias con `lunarc test --filter replay --seed 921 --repeat 20 --fail-fast`.
+4. Revisa `tests/traces/ronda.json`. Cambia las copias de la llegada de Sol a 5 y repite las pruebas. El resultado debe seguir siendo una medalla por jugador.
+
+El ejemplo usa la misma función de progreso que las islas. Simula entregas en Lune. La física, el comportamiento de la red y el momento en que Roblox genera los contactos se comprueban en Studio. Conserva los datos ficticios al compartir las grabaciones.
+
 ## Un error que puedes detectar antes de Play
 
 Ejecuta `lunarc verify`. Las tres reglas de `lunarc.toml` revisan el script del servidor, el del jugador y el módulo compartido en el lugar empaquetado. Para ver el aviso de una ruta equivocada, cambia solo `"config"` por `"configX"` en la última regla y repite la verificación. Devuelve el nombre a `"config"` y comprueba que pasa. Para revisar una copia de Studio, ejecuta `lunarc contract --input copia.rbxlx`.

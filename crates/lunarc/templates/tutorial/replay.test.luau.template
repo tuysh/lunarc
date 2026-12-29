@@ -1,0 +1,40 @@
+-- Laboratorio local. Las medallas son contadores de prueba y no se guardan en Roblox.
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+local seed = tonumber(require("@lune/process").env.LUNARC_SEED) or 1
+local timeline = require("./support/timeline")
+local config = require("../__MODULES__/shared/config")
+
+local trace = serde.decode("json", fs.readFile("tests/traces/ronda.json"))
+local events = timeline(trace, seed)
+local progress, medals = {}, {}
+local dropped = 0
+
+for _, event in ipairs(events) do
+	local player = event.player
+	local where = string.format("%s · evento %d · copia %d · %d ms · semilla %d",
+		player, event.index, event.copy, event.atMs, seed)
+	if event.op == "connect" then
+		progress[player] = 0
+	elseif event.op == "disconnect" then
+		progress[player] = nil
+	elseif event.op == "drop" then
+		dropped += 1
+	else
+		local previous = progress[player]
+		local stage = event.data.stage
+		assert(stage == 0 or stage == 1 or stage == 2, "Isla desconocida · " .. where)
+		local current = config.advance(previous, stage)
+		progress[player] = current
+		-- Quita la segunda condición para reproducir una recompensa repetida.
+		if current == 2 and previous ~= 2 then
+			medals[player] = (medals[player] or 0) + 1
+			assert(medals[player] == 1, "Medalla duplicada · " .. where)
+			assert(player ~= "Río" or event.atMs >= 400, "Meta antes del puente · " .. where)
+		end
+	end
+end
+
+assert(dropped == 1, "Se esperaba descartar el mensaje de la sesión anterior")
+assert(medals.Sol == 1 and medals["Río"] == 1, "Ambos jugadores deben conseguir una medalla")
+print(string.format("Ronda · 2 medallas · 1 mensaje descartado · %d ms virtuales", events[#events].atMs))

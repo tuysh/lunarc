@@ -117,6 +117,8 @@ Detén Play y cambia `gap` en `src/shared/config.luau` de 4 a 6. Ejecuta `lunarc
 
 Para el mismo ejercicio en TypeScript, usa `lunarc new saltos-ts --template tutorial --language typescript --install --yes`. Modifica `src/shared/config.ts` y, si tienes `dev` activo, espera a la recompilación y ejecuta `lunarc test --no-compile`.
 
+Para la segunda misión, [reproduce una ronda con retrasos](#reproducir-una-ronda-con-retrasos). Tendrás que localizar el mensaje que duplicó una medalla antes de que Río llegara a la meta.
+
 ## Programar en Luau
 
 Con las herramientas de `lunarc setup` instaladas, puedes crear, revisar y empaquetar un juego de Luau sin acceso a la red ni dependencias de Node.js.
@@ -277,6 +279,31 @@ math.randomseed(tonumber(process.env.LUNARC_SEED) or 1)
 Para repetir un caso también deben coincidir los datos, la versión de Lune y el orden de las llamadas aleatorias. Si interviene el tiempo, pasa a tu módulo un reloj de prueba.
 
 **Ejecuta pruebas solo en proyectos de confianza.** Un script de Lune puede acceder a los archivos y a la red del equipo. `--list` permite revisar la selección sin ejecutar el proyecto. Reserva las verificaciones del personaje, la física y la replicación para Play en Studio.
+
+### Reproducir una ronda con retrasos
+
+La plantilla `tutorial` incluye una segunda misión local. Se puede jugar a detectar el error sin una cuenta de Roblox. Los dos jugadores son ficticios y las medallas solo existen en el proceso de prueba.
+
+```bash
+lunarc new saltos --language luau --template tutorial --yes
+cd saltos
+lunarc test --filter replay --seed 921
+lunarc test --filter replay --seed 921 --repeat 20 --fail-fast
+```
+
+El reloj virtual de `tests/support/timeline.luau` ordena las entregas sin esperar tiempo real. Lee los eventos de `tests/traces/ronda.json` y simula conexiones, retrasos y mensajes duplicados. Una copia que llega después de una desconexión se descarta incluso si el jugador ha vuelto a conectarse. La prueba llama a la función de progreso del juego y comprueba que Sol y Río reciben una medalla cada uno.
+
+Prueba a quitar `and previous ~= 2` en `tests/replay.test.luau` y repite la primera semilla. Con los datos originales debes detectar la medalla duplicada de Sol en la copia 2 del evento 8 a los 106 ms. Restaura la condición y repite las 20 semillas. Para practicar en TypeScript, usa la misma plantilla con `--language typescript --install`.
+
+Para probar otras reglas, copia el módulo del reloj a tu carpeta de pruebas y adapta la función que recibe los mensajes. Los datos del ejemplo tienen `version` 1 y una lista `events` de 1 a 2000 entradas en orden de tiempo. En cada evento indica `atMs`, `player` y `op` (`connect`, `send` o `disconnect`). Para un envío usa `data` con tu mensaje. Puedes ajustar tres parámetros.
+
+| Campo | Efecto |
+| --- | --- |
+| `copies` en el envío | De 1 a 8 entregas independientes, contando la original |
+| `delayMs` en el envío | Retraso fijo de 0 a 60 000 ms |
+| `jitterMs` en la ronda | Cada copia suma un retraso entre cero y este máximo, de hasta 60 000 ms, según la semilla |
+
+El módulo devuelve una lista con el tiempo virtual, el índice del evento original y el número de copia. Los mensajes se marcan como `receive` o `drop`. Si coinciden los tiempos, se conserva el orden del archivo y después el de copia. La simulación trata los mensajes como datos. No captura tráfico, no contacta con Roblox y deja las pruebas fuera de los lugares empaquetados por la plantilla.
 
 ## Verificar antes de compartir
 

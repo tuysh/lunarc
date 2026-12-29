@@ -1,0 +1,17 @@
+{
+	"version": 1,
+	"jitterMs": 25,
+	"events": [
+		{ "atMs": 0, "op": "connect", "player": "Sol" },
+		{ "atMs": 0, "op": "connect", "player": "Río" },
+		{ "atMs": 10, "op": "send", "player": "Sol", "copies": 2, "data": { "stage": 1 } },
+		{ "atMs": 10, "op": "send", "player": "Río", "data": { "stage": 2 } },
+		{ "atMs": 50, "op": "send", "player": "Río", "delayMs": 130, "data": { "stage": 1 } },
+		{ "atMs": 60, "op": "disconnect", "player": "Río" },
+		{ "atMs": 90, "op": "connect", "player": "Río" },
+		{ "atMs": 100, "op": "send", "player": "Sol", "copies": 3, "data": { "stage": 2 } },
+		{ "atMs": 220, "op": "send", "player": "Río", "data": { "stage": 2 } },
+		{ "atMs": 300, "op": "send", "player": "Río", "copies": 2, "data": { "stage": 1 } },
+		{ "atMs": 400, "op": "send", "player": "Río", "copies": 2, "data": { "stage": 2 } }
+	]
+}

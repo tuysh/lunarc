@@ -313,6 +313,21 @@ fn sources(
 			"tests/route.test.luau",
 			&include_str!("../templates/tutorial/route.test.luau.template").replace("__MODULES__", modules),
 		)?;
+		write(
+			folder,
+			"tests/replay.test.luau",
+			&include_str!("../templates/tutorial/replay.test.luau.template").replace("__MODULES__", modules),
+		)?;
+		write(
+			folder,
+			"tests/support/timeline.luau",
+			include_str!("../templates/tutorial/timeline.luau.template"),
+		)?;
+		write(
+			folder,
+			"tests/traces/ronda.json",
+			include_str!("../templates/tutorial/ronda.json.template"),
+		)?;
 	} else {
 		match language {
 			Language::Typescript => write(

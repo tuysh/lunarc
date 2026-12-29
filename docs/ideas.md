@@ -20,8 +20,8 @@ El [informe visual sin conexión](lunarc.md#informe-visual-sin-conexión) permit
 
 Desde `v0.8.0`, con el [ensayo local](lunarc.md#ensayar-sin-una-cuenta) puedes reproducir un error al guardar y un corte del túnel en dos mapas temporales. El informe indica la etapa que falló. Para preparar un segundo equipo, también puedes [reutilizar las descargas verificadas](lunarc.md#verificar-las-descargas-o-instalar-sin-conexión).
 
+La [segunda misión del tutorial](lunarc.md#reproducir-una-ronda-con-retrasos) combina dos propuestas, la reproducción de una ronda a partir de datos y el ensayo de redes inestables. Puedes repetir la misma entrega con un reloj virtual y cambiar los retrasos, duplicados y desconexiones del archivo de prueba.
+
 ## Entender un juego sin abrir Studio
 
 - **Atribución de tamaño.** Detectar dependencias duplicadas entre mapas y atribuir un aumento de bytes al módulo correcto. Medir el rendimiento y la memoria en Play por separado.
-- **Volver a jugar una partida a partir de datos.** Combinar [las semillas de las pruebas](lunarc.md#reproducir-una-secuencia-de-prueba) con un reloj virtual y eventos grabados. Introducir una recompensa duplicada y verificar que la misma secuencia reproduce el fallo en Lune.
-- **Ensayo de redes inestables.** Inyectar retrasos, duplicados y desconexiones en una interfaz de transporte de prueba. Confirmar que una compra simulada se registra una sola vez. Contrastar después los resultados con el comportamiento de Roblox.

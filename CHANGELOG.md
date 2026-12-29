@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- La plantilla `tutorial` incluye una ronda reproducible en Luau y TypeScript. El reloj virtual de las pruebas simula retrasos, desconexiones y mensajes repetidos. Con `lunarc test --filter replay --seed 921` puedes investigar una medalla duplicada sin abrir Studio.
+
 ## [v0.8.0] - 2026-12-29
 
 Para actualizar, ejecuta `git pull --ff-only` y repite `./lunarc setup` con las opciones de tu instalación. Antes de abrir Studio, prueba `./lunarc rehearse`. También funciona en la instalación ligera.

@@ -1,0 +1,84 @@
+-- Reloj virtual para pruebas. Puedes reutilizarlo con cualquier mensaje en "data".
+-- La cola no espera, abre conexiones ni interpreta el contenido del mensaje.
+local function integer(value, min, max, field)
+	assert(type(value) == "number" and value % 1 == 0 and value >= min and value <= max, "Revisa " .. field)
+	return value
+end
+
+local function optional(value, fallback)
+	return if value == nil then fallback else value
+end
+
+-- Cada entrega tiene sus propios datos, incluso si el receptor los modifica.
+local function copyData(data)
+	if type(data) ~= "table" then return data end
+	local result = {}
+	for key, value in pairs(data) do
+		result[key] = copyData(value)
+	end
+	return result
+end
+
+return function(trace, seed)
+	assert(trace.version == 1, "La versión de la ronda debe ser 1")
+	local events = trace.events
+	assert(type(events) == "table" and #events > 0 and #events <= 2000, "Se esperan de 1 a 2000 eventos")
+	local jitter = integer(optional(trace.jitterMs, 0), 0, 60000, "jitterMs")
+	local state = integer(seed, 0, 4294967295, "seed")
+	local function latency()
+		-- Generador local de 32 bits. No altera math.random del juego.
+		state = (1664525 * state + 1013904223) % 4294967296
+		return math.floor(state / 4294967296 * (jitter + 1))
+	end
+
+	local queue, sessions = {}, {}
+	local last = 0
+	for index, event in ipairs(events) do
+		local label = "evento " .. index
+		local time = integer(event.atMs, last, 2147483647, label .. ".atMs")
+		last = time
+		local player, op = event.player, event.op
+		assert(type(player) == "string" and #player > 0, "Revisa player en " .. label)
+		if op ~= "send" then
+			assert(event.delayMs == nil and event.copies == nil, "Solo puedes retrasar o repetir mensajes · " .. label)
+		end
+		local count, delay = 1, 0
+		if op == "connect" then
+			assert(not sessions[player], "Conexión repetida en " .. label)
+			sessions[player] = index
+		elseif op == "disconnect" then
+			assert(sessions[player], "Falta la conexión en " .. label)
+			sessions[player] = nil
+		elseif op == "send" then
+			assert(sessions[player] and event.data ~= nil, "Falta la conexión o el mensaje en " .. label)
+			count = integer(optional(event.copies, 1), 1, 8, label .. ".copies")
+			delay = integer(optional(event.delayMs, 0), 0, 60000, label .. ".delayMs")
+		else
+			error("Operación desconocida en " .. label)
+		end
+
+		for copy = 1, count do
+			table.insert(queue, {
+				atMs = time + delay + (if op == "send" then latency() else 0),
+				index = index, copy = copy, player = player, session = sessions[player],
+				op = op, data = copyData(event.data),
+			})
+		end
+	end
+
+	-- Ante un empate, se conserva el orden del archivo y después el de copia.
+	table.sort(queue, function(a, b)
+		if a.atMs ~= b.atMs then return a.atMs < b.atMs end
+		if a.index ~= b.index then return a.index < b.index end
+		return a.copy < b.copy
+	end)
+	local active = {}
+	for _, event in ipairs(queue) do
+		if event.op == "send" then
+			event.op = if active[event.player] == event.session then "receive" else "drop"
+		else
+			active[event.player] = event.session
+		end
+	end
+	return queue
+end
