@@ -4,6 +4,13 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- [Colocación en una ventana de Studio](docs/escenas.md#trabajar-en-una-ventana-de-studio) con `--studio-id` en `scene list`, `scene place` y `scene mcp`. La conexión experimental usa el perfil MCP de Vinegar, TuxBlox o SSH del proyecto.
+- `scene place --near` y el campo `near` de `lunarc_place` buscan un hueco empezando por la posición más cercana de la cuadrícula. Una petición como «cerca de la fuente y mirando hacia ella» continúa aunque el primer punto no dé una dirección válida.
+- Vista previa sin código de escritura, control de cambios de geometría y aplicación mediante el historial de Studio. Si no se puede verificar la operación, Lunarc pide revisar la escena antes de repetir.
+- El agente de escenas requiere `--allow-edit` para editar la ventana. La skill opcional `lunarc-scene` explica los permisos y cómo verificar el cambio.
+
 ## [v0.30.0] - 2026-12-29
 
 Actualiza el [paquete de Luau](docs/portatil.md) o ejecuta `git pull --ff-only` y `./lunarc setup` en el repositorio. Prueba la [plaza de ejemplo](docs/escenas.md) sin abrir Studio. Para leer la nueva guía usa `lunarc skills show lunarc-scene`.

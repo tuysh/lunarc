@@ -150,6 +150,10 @@ Antes de abrir el túnel, Lunarc consulta `/api/rojo` en la interfaz local y cot
 
 Si solo puedes abrir SSH **desde Windows hacia Linux**, usa el [reenvío local de Rojo desde PowerShell](lunarc.md#conectar-studio-desde-windows).
 
+## Mover objetos desde Linux
+
+Ejecuta `lunarc mcp studios` y después `lunarc scene list --studio-id ID` para explorar una ventana en edición. [Prueba la plaza desde la terminal o un agente](escenas.md#trabajar-en-una-ventana-de-studio). La integración directa es experimental. El agente necesita `--allow-edit` para cambiar el lugar desde el servidor de escenas. Si Studio deniega el historial de cambios, usa una copia local en formato XML.
+
 ## Revisar y subir un modelo desde Linux
 
 Desde el proyecto, separa la inspección local, la consulta de permisos y la subida. El archivo se interpreta desde el directorio de la terminal. Puedes indicar el proyecto después del archivo. Las consultas usan el mismo transporte configurado para Vinegar, TuxBlox o SSH.

@@ -42,7 +42,7 @@ Abre `ConBanco.rbxlx` en Studio. Comprueba desde arriba y desde el punto de vist
 
 ## Dar acceso a un agente de IA
 
-El servidor `lunarc-scene` se configura por separado del [MCP local del proyecto](agentes.md). No requiere un manifiesto. Los ejemplos imprimen la configuración para que puedas integrar únicamente la entrada elegida. Admiten `codex`, `zed`, `claude`, `cursor`, `vscode` y `json`.
+El servidor `lunarc-scene` se configura por separado del [MCP local del proyecto](agentes.md). Para trabajar con archivos locales no requiere un manifiesto. Los ejemplos imprimen la configuración para que puedas integrar únicamente la entrada elegida. Admiten `codex`, `zed`, `claude`, `cursor`, `vscode` y `json`.
 
 ```bash
 # Solo explorar y calcular propuestas
@@ -59,13 +59,61 @@ Mantén en privado las rutas de la configuración. En Zed integra `lunarc-scene`
 | --- | --- | --- |
 | `lunarc_scene` | `{}`, `{"find":"Banco"}` o `{"under":"Banco"}` | Rutas, clases, centro y tamaño de los objetos. |
 | `lunarc_place` | `{"object":"Banco","on":"Plaza","beside":"Camino","side":"right","gap":1,"face":"Fuente","copy":"Banco Este","findFree":true}` | Propuesta, posiciones, número de intentos y bloqueos. |
-| `lunarc_scene_apply` | `{"confirmation":"HUELLA"}` | Solo con `--copies`. Guarda la última propuesta válida en `Escena-….rbxlx` y sigue trabajando sobre esa revisión. |
+| `lunarc_scene_apply` | `{"confirmation":"HUELLA"}` | Con `--copies`, guarda `Escena-….rbxlx` y continúa sobre esa revisión. Con [`--allow-edit`](#trabajar-en-una-ventana-de-studio), modifica la ventana elegida. |
 
 `--copies` da permiso real de escritura en la carpeta indicada. La huella vincula la propuesta con el estado revisado. **El agente también ve la huella.** Si quieres aprobar cada cambio personalmente, conserva el modo de solo lectura y aplica desde la terminal. Los nombres y las rutas del lugar pueden llegar al chat. El servidor no admite comandos, fuentes Luau ni rutas de disco enviadas por el cliente.
 
 Cada aplicación consume la propuesta de esa sesión. Si hay un error o una desconexión, comprueba los archivos y vuelve a explorar antes de repetir. Al reiniciar se abre el lugar indicado en `--input`. Para continuar una sesión anterior cambia esa opción a la revisión que quieras conservar.
 
 La skill opcional se puede leer con `lunarc skills show lunarc-scene`. En un proyecto con `lunarc.toml`, revisa su instalación con `lunarc skills install --only lunarc-scene --dry-run`. Omite `--dry-run` para instalarla. El grupo `design` también la incluye.
+
+## Trabajar en una ventana de Studio
+
+La conexión directa es experimental. Necesitas el [perfil MCP de Studio](studio.md#elegir-la-conexión) del proyecto y una ventana en **modo edición**. Detén Play aunque esté en pausa. Usa una copia de prueba y conserva una versión anterior. Si estás en Team Create, los demás participantes pueden ver los cambios. Desactiva la sincronización que pueda sobrescribir los objetos mientras pruebas.
+
+Abre `Plaza.rbxlx` en Studio. En la carpeta que contiene `lunarc.toml`, pide las ventanas disponibles y sustituye `ID` por el identificador íntegro de la correcta. Se exige el identificador aunque solo haya una ventana.
+
+```bash
+lunarc mcp test --require-tool execute_luau
+lunarc mcp studios
+ventana=ID
+lunarc scene list --studio-id "$ventana"
+accion=(scene place Banco --studio-id "$ventana" --on Plaza
+        --beside Camino --side right --gap 1 --face Fuente --find-free)
+lunarc "${accion[@]}" --preview Movimiento.svg --json
+```
+
+Este ejemplo **mueve el banco original**. Para duplicarlo añade `--copy "Otro banco"` al definir `accion`. Revisa el plano y comprueba la ventana. Si recibes `confirmation` y quieres ejecutar el cambio, repite la misma orden sin `--preview` y con la huella devuelta.
+
+```bash
+lunarc "${accion[@]}" --apply --confirm HUELLA --json
+lunarc scene list --studio-id "$ventana" --find Banco
+```
+
+Comprueba `applied` y `history` con el valor `committed`. Revisa el resultado en 3D. Para revertir usa **Deshacer** en esa ventana. Lunarc no guarda ni publica el lugar. El guardado automático y la colaboración siguen las reglas de Studio.
+
+### Permisos del agente
+
+Elige una de estas configuraciones. Puedes añadir `--project RUTA` y `--timeout 45` a los comandos de escena. El tiempo predeterminado por sesión es de 30 segundos.
+
+```bash
+# Ver objetos y preparar propuestas
+lunarc scene mcp --studio-id "$ventana" --config zed
+
+# Autorizar cambios en esa ventana
+lunarc scene mcp --studio-id "$ventana" --allow-edit --config codex
+```
+
+El servidor ofrece las mismas relaciones de la tabla anterior. Con `--allow-edit` el agente recibe la huella y puede aplicar la última propuesta sin otra aprobación. Cada petición de aplicación consume la propuesta. Para revisar personalmente cada cambio, omite ese permiso. Si el cliente también tiene el MCP general de Roblox o acceso al terminal, sus permisos son independientes. Puedes usar el servidor de escenas sin exponer `execute_luau` directamente al agente.
+
+### Qué pasa si algo falla
+
+1. Lunarc consulta `list_roblox_studios` y `get_studio_state`. Envía a `execute_luau` el cálculo incluido en Lunarc y los parámetros como datos. La consulta usa `Edit` y vuelve a comprobar el estado desde el motor. El código de la vista previa carece de la operación de escritura.
+2. La confirmación depende del proyecto, la ventana, el objeto, las opciones y una huella de la geometría. Se recalcula antes del envío y dentro de Studio. Cambiar un tamaño, mover una pieza o sustituir el modelo invalida la operación. La huella cubre la geometría examinada y los objetos implicados. No cubre cada propiedad de la experiencia.
+3. Si faltan permisos para identificar objetos, solo se permite previsualizar. Si Studio rechaza el inicio de [ChangeHistoryService](https://create.roblox.com/docs/reference/engine/classes/ChangeHistoryService), la colocación se detiene antes del movimiento. El acceso depende de la versión y los permisos del [MCP oficial](https://create.roblox.com/docs/studio/mcp). Puedes continuar con `--input` sobre un `.rbxlx`.
+4. Si falla la comprobación tras mover, se intenta restaurar el modelo o retirar la copia y cancelar el registro. Un corte de conexión o un historial incierto exige revisar la ventana y el historial antes de repetir. Lunarc nunca reintenta la escritura por su cuenta.
+
+Las pruebas automáticas ejecutan el Luau con Lune sobre una plaza real en formato XML y simulan las interfaces de Studio, el historial y el transporte. Queda por comprobar el acceso en una sesión real de Studio.
 
 ## Elegir el objeto y la relación
 
@@ -77,10 +125,13 @@ Las rutas parten de `Workspace`, sin el prefijo. Usa la ruta exacta devuelta por
 | Duplicar | `--copy "Otro banco"` crea un hermano nuevo. Los nombres repetidos se rechazan. |
 | Apoyar sobre una pieza rectangular | `--on Base` centra la huella y alinea el eje vertical del pivote con la normal de la cara superior. Se admite una base inclinada. |
 | Apoyar en una marca | `--on Base --at Marca` proyecta la referencia sobre la superficie. |
+| Buscar cerca de un objeto | `--on Plaza --near Fuente --face Fuente` prueba las posiciones libres por distancia a la fuente. Equivale a `--at Fuente --find-free`. |
 | Colocar al lado | `--on Base --beside Camino --side right --gap 1` mide un stud entre bordes. Los lados locales son `right` (+X), `left` (−X), `front` (−Z) y `back` (+Z). |
 | Orientar | `--face Fuente` dirige el frente −Z del pivote. Usa `--turn 90` o `--turn 180` si la geometría mira por otro eje. Sin apoyo el objeto gira alrededor de su pivote. |
-| Buscar sitio | `--find-free` prueba hasta 128 alternativas a lo largo del borde o 288 sobre la base. `--step` controla la separación en studs. La búsqueda es finita. |
+| Buscar sitio | `--find-free` prueba hasta 128 alternativas a lo largo del borde o 288 sobre la base. `--step` controla la separación en studs. La búsqueda es finita. Sin lado fijo se prueban las celdas de una cuadrícula de 17 × 17 desde la más cercana. |
 | Encajar | `--snap Farol/Base --to Farola/Arriba` alinea ambos `Attachment`, que deben estar bajo piezas. `--opposed` gira el conector 180° sobre Y antes del encaje. |
+
+Para pedir «cerca de la fuente y mirando hacia ella» usa `{"object":"Banco","on":"Plaza","near":"Fuente","face":"Fuente"}` con `lunarc_place`. Si el centro no da una dirección válida, Lunarc continúa con las otras posiciones. La distancia se mide hasta el centro proyectado de la referencia. Para controlar la separación entre bordes usa `beside`, `side` y `gap`.
 
 Para probar el encaje en la plaza ejecuta lo siguiente.
 
@@ -90,7 +141,7 @@ lunarc scene place Farol --input Plaza.rbxlx --snap Farol/Base --to Farola/Arrib
 
 ## Qué comprueba
 
-- La herramienta lee copias `.rbxl` y `.rbxlx` de hasta 128 MiB. Para escribir una revisión necesitas `.rbxlx`. El original y los archivos existentes se conservan. Solo se ejecuta el código incluido en Lunarc.
+- En local la herramienta lee copias `.rbxl` y `.rbxlx` de hasta 128 MiB. Para escribir una revisión necesitas `.rbxlx`. El original y los archivos existentes se conservan. Solo se ejecuta el código incluido en Lunarc.
 - Un modelo puede tener `PrimaryPart`, un pivote desplazado o un centro implícito. El cálculo transforma sus piezas juntas. La nueva copia XML se abre otra vez para comprobar posiciones, tamaños y referencias de la pieza principal. Se rechazan enlaces simbólicos, objetos bloqueados y uniones detectadas con objetos externos. Para duplicar se requiere una jerarquía archivable sin scripts.
 - La comprobación compara cajas orientadas por pieza, con una tolerancia de 0,001 studs. El contacto exacto es válido. Una pieza visible cuenta incluso con `CanCollide` desactivado. Las invisibles sin colisión se omiten como obstáculos. La huella completa debe caber en el apoyo.
 - El terreno, la forma exacta de mallas, las uniones sólidas, los grupos de colisión, las animaciones y la accesibilidad de una ruta necesitan una prueba en Studio. El plano es una proyección sobre X/Z y puede recortar el entorno.

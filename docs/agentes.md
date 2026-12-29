@@ -49,7 +49,7 @@ Desde el juego, ejecuta `lunarc agent --config zed`. En Zed usa `zed: open setti
 
 ### Colocar modelos con un servidor independiente
 
-Usa [`lunarc scene mcp`](escenas.md#dar-acceso-a-un-agente-de-ia) para pedir una propuesta sobre una copia del lugar. `lunarc_scene` explora las rutas y `lunarc_place` calcula la colocación. El servidor tiene su propia configuración y permisos. Con `--copies CARPETA` habilitas `lunarc_scene_apply` para guardar revisiones dentro de esa carpeta. El MCP de proyecto descrito en esta página sigue siendo de solo lectura.
+Usa [`lunarc scene mcp`](escenas.md#dar-acceso-a-un-agente-de-ia) para pedir una propuesta sobre una copia del lugar. `lunarc_scene` explora las rutas y `lunarc_place` calcula la colocación. El servidor tiene su propia configuración y permisos. Con `--copies CARPETA` habilitas `lunarc_scene_apply` para guardar revisiones dentro de esa carpeta. Para [explorar una ventana de Studio](escenas.md#trabajar-en-una-ventana-de-studio) usa `--studio-id ID` en vez de `--input LUGAR`. El acceso es de lectura salvo que incluyas `--allow-edit`, que permite al agente modificar esa ventana. El MCP de proyecto descrito en esta página sigue siendo de solo lectura.
 
 ## Qué puede pedir el agente
 

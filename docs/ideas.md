@@ -48,6 +48,8 @@ Con `v0.29.0` el [diagnóstico del editor](editores.md#diagnosticar-el-editor) d
 
 En `v0.30.0` la [colocación por relaciones](escenas.md) evita que el agente calcule coordenadas. La prueba de la plaza desplaza una copia del banco para evitar una farola y comprueba que se conserva el pivote. Otras pruebas cubren un arco, una rampa, dos barras giradas y un encaje entre dos Attachment.
 
+En `v0.31.0` el agente puede [preparar un cambio en Studio](escenas.md#trabajar-en-una-ventana-de-studio) y aplicarlo si se le ha dado permiso. La simulación cubre ventanas distintas, ediciones concurrentes, rollback y desconexiones. Falta validar los permisos de la API y Deshacer en Studio.
+
 ## Cómo elegimos las próximas herramientas
 
 Priorizamos acciones del ciclo diario que puedan repetirse desde una terminal, un editor o un agente. Cada operación de escritura en Roblox necesita una vista previa local y una confirmación vinculada a lo revisado. Para leer datos basta con un comando acotado y una salida que permita decidir el siguiente paso.
