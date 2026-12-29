@@ -57,4 +57,5 @@ image.pixels.foreach_get(pixels)
 rgb = pixels.reshape(-1, 4)[:, :3]
 red = rgb[rgb[:, 0] > 0.75]  # Ignore unused pixels outside the UV islands.
 assert len(red) > 0.15 * len(rgb), len(red)
-assert np.max(np.abs(red - (0.8, 0.025, 0.05))) < 0.015, np.mean(red, axis=0)
+# This byte-backed PNG stores the scene-linear tint (0.8, 0.025, 0.05) in sRGB.
+assert np.max(np.abs(red * 255 - (231, 44, 63))) <= 1, np.mean(red, axis=0)
