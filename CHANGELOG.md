@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.26.0] - 2026-12-29
+
+Actualiza el paquete siguiendo la [guía portátil](docs/portatil.md) o usa `git pull --ff-only` y `./lunarc setup` desde el repositorio. Para renovar la guía de pruebas, ejecuta `lunarc skills install --only lunarc-playtest --update` en el juego.
+
 ### Añadido
 
 - [Prueba de arranque en Studio](docs/arranque.md) con `lunarc smoke prepare -o CARPETA` y `lunarc smoke check CARPETA`. La copia incorpora dos observadores que comprueban el intercambio entre un cliente y el servidor. Las opciones `--expect-server` y `--expect-client` permiten exigir rutas creadas por el juego.
@@ -354,7 +358,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.25.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.26.0...dev
+[v0.26.0]: https://github.com/tuysh/lunarc/compare/v0.25.0...v0.26.0
 [v0.25.0]: https://github.com/tuysh/lunarc/compare/v0.24.0...v0.25.0
 [v0.24.0]: https://github.com/tuysh/lunarc/compare/v0.23.0...v0.24.0
 [v0.23.0]: https://github.com/tuysh/lunarc/compare/v0.22.0...v0.23.0
