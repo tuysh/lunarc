@@ -140,8 +140,12 @@ fn read_file(file: &Path, place: &Place, snapshot: Option<(&Path, &Path)>) -> Re
 	parse(&output.stdout, place, snapshot)
 }
 
+pub fn snapshot(file: &Path, place: &Place, source: &Path, original: &Path) -> Result<Node> {
+	read_file(file, place, Some((source, original)))
+}
+
 pub fn write_snapshot(file: &Path, place: &Place, source: &Path, original: &Path) -> Result<()> {
-	let node = read_file(file, place, Some((source, original)))?;
+	let node = snapshot(file, place, source, original)?;
 	emit(&node, true)
 }
 

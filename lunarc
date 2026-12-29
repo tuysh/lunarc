@@ -33,6 +33,7 @@ Uso desde Linux
   lunarc dev [PROYECTO] [LUGAR [PUERTO]]  Compila al guardar y sincroniza con Rojo
     --build --open --sourcemap --auto-port --tunnel [--host EQUIPO]   Consulta lunarc dev --help
     --safe-sync                            En Luau, sirve la última revisión validada
+    --with-types                           Comprueba tipos de Roblox en cada mapa antes de sincronizar
     --with-tests                           Exige también pruebas correctas en un proyecto de confianza
   lunarc build PROYECTO [LUGAR ...]       Compila una vez y empaqueta los lugares indicados
   lunarc compile PROYECTO                 Genera solo Luau

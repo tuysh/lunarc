@@ -605,3 +605,87 @@ test("guarded startup discards an obsolete trial before writing a place or servi
 	}
 	(await reserve(port)).close();
 });
+
+test("type protection reports actual source paths and validates every selected DataModel before tests", {
+	...live, timeout: 80000,
+}, async (t) => {
+	const { file, ok, read, write, cli } = sandbox(t);
+	const port = await availablePair();
+	ok(["new", "islas", "--language", "luau", "--template", "multiplace", "--port", String(port), "--yes"]);
+	const cwd = file("islas");
+	const missing = cli(["dev", "--with-types"], { cwd, timeout: 2000 });
+	assert.equal(missing.status, 2);
+	assert.match(missing.stderr, /--safe-sync/);
+	const game = "islas/src/game/client/main.client.luau";
+	const original = read(game);
+	const broken = original + "local _bad: number = config.projectName\n";
+	write(game, broken);
+	const options = ["dev", "--safe-sync", "--with-types", "--build"];
+	const failure = cli(options, { cwd, timeout: 20000 });
+	assert.equal(failure.status, 1, failure.stderr);
+	assert.match(failure.stderr, /Luau LSP · lobby/);
+	assert.match(failure.stderr, /Luau LSP · game/);
+	assert(failure.stderr.includes(file(game)), failure.stderr);
+	assert.match(failure.stderr, /TypeError:.*number.*string/);
+	assert.doesNotMatch(failure.stderr, /lunarc-sync-/);
+	assert(!fs.existsSync(file("islas/dist")));
+	write(game, original);
+	const dev = session(cwd, [...options, "--with-tests"]);
+	try {
+		await dev.wait(log => log.includes("Conecta el plugin"));
+		const trees = await Promise.all([port, port + 1].map(rojoReader));
+		write(game, broken);
+		write("islas/src/shared/echo.luau", 'return "VALID_AFTER_FIX"');
+		await dev.wait(log => log.includes("Rojo conserva la revisión 1"));
+		assert.match(dev.log(), /TypeError/);
+		assert.equal(dev.log().match(/Pruebas de la revisión/g).length, 1);
+		for (const state of trees) assert.doesNotMatch(await state(), /VALID_AFTER_FIX/);
+		write(game, original);
+		for (const state of trees) await dev.wait(async () => (await state()).includes("VALID_AFTER_FIX"));
+		assert.equal(dev.log().match(/Pruebas de la revisión/g).length, 2);
+	} finally {
+		await dev.stop();
+	}
+	for (const p of [port, port + 1]) (await reserve(p)).close();
+});
+
+test("type protection follows .luaurc changes in nested projects and never runs tests implicitly", {
+	...live, timeout: 60000,
+}, async (t) => {
+	const { file, ok, read, write } = sandbox(t);
+	const port = await availablePair();
+	ok(["new", "isla", "--yes", "--language", "luau", "--port", String(port)]);
+	fs.mkdirSync(file("isla/código"));
+	fs.renameSync(file("isla/src"), file("isla/código/mi isla"));
+	write("isla/lunarc.toml", read("isla/lunarc.toml").replace('source = "src"', 'source = "código/mi isla"'));
+	const fileName = "isla/código/mi isla/shared/score.luau";
+	write(fileName, 'local score: number = "test"\nreturn score\n');
+	write("isla/código/.luaurc", '{"languageMode":"nocheck"}');
+	write("isla/tests/disabled.test.luau", 'error("unexpected test")');
+	const dev = session(file("isla"), ["dev", "--safe-sync", "--with-types", "--sourcemap"]);
+	try {
+		await dev.wait(log => log.includes("Conecta el plugin"));
+		const tree = await rojoReader(port);
+		assert.match(await tree(), /local score: number = "test"/);
+		const map = read("isla/.lunarc/sourcemap.json");
+		assert.match(map, /código\/mi isla\/shared\/score.luau/);
+		assert.doesNotMatch(map, /lunarc-sync-|workspace\/código/);
+		fs.unlinkSync(file("isla/código/.luaurc"));
+		write("isla/.luaurc", '{"languageMode":"strict"}');
+		await dev.wait(log => log.includes("Rojo conserva la revisión 1"));
+		assert(dev.log().includes(file(fileName)), dev.log());
+		assert.match(dev.log(), /TypeError/);
+		assert.equal(map, read("isla/.lunarc/sourcemap.json"));
+		write(fileName, "local score: number = 32\nreturn score\n");
+		await dev.wait(async () => (await tree()).includes("local score: number = 32"));
+		write("external", '{"languageMode":"nocheck"}');
+		fs.symlinkSync(file("external"), file("isla/código/.luaurc"));
+		await dev.wait(log => log.includes("configuración de Luau sin enlaces"));
+		fs.unlinkSync(file("isla/código/.luaurc"));
+		await dev.wait(log => log.includes("revisión 3 validada"));
+		assert.doesNotMatch(dev.log(), /Pruebas de la revisión|unexpected test|lunarc-sync-/);
+	} finally {
+		await dev.stop();
+	}
+	(await reserve(port)).close();
+});

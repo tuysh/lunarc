@@ -2,6 +2,7 @@
 //! is replaced atomically only after all maps of the new revision pass.
 
 mod trial;
+mod types;
 
 use std::env;
 use std::fs;
@@ -23,6 +24,9 @@ pub struct Options {
 	/// En Luau con rutas en el TOML, entrega a Rojo solo revisiones que pasan sintaxis, empaquetado y contratos.
 	#[usage(long)]
 	pub safe_sync: bool,
+	/// Con --safe-sync, comprueba los tipos de Roblox en cada mapa antes de sincronizar.
+	#[usage(long, requires = "--safe-sync")]
+	pub with_types: bool,
 	/// Con --safe-sync, ejecuta tests/ antes de sincronizar. Usa solo proyectos de confianza.
 	#[usage(long, requires = "--safe-sync")]
 	pub with_tests: bool,
@@ -35,6 +39,7 @@ pub struct Guard<'a> {
 	places: &'a [&'a Place],
 	source: PathBuf,
 	tests: Option<PathBuf>,
+	types: Option<types::Settings>,
 	trial: Option<trial::Pending>,
 	sourcemap: bool,
 	edits: Listener,
@@ -88,14 +93,23 @@ fn copy_tree(source: &Path, target: &Path, mounted: bool) -> Result<()> {
 	Ok(())
 }
 
-fn watch(source: &Path, tests: Option<&Path>) -> Result<Listener> {
+fn watch(source: &Path, tests: Option<&Path>, types: Option<&types::Settings>) -> Result<Listener> {
 	let roots: Vec<_> = std::iter::once(source).chain(tests).map(Path::to_owned).collect();
-	Listener::open(&roots, Vec::new(), Links::Skip)
+	let files = types.map(types::Settings::watch).transpose()?.unwrap_or_default();
+	Listener::open(&roots, files, Links::Skip)
 }
 
 fn checked(command: Command, place: &Place) -> Result<u8> {
-	let result = runner::execute(command, None, true)?;
+	let workspace = command.get_current_dir().map(Path::to_path_buf);
+	let mut result = runner::execute(command, None, true)?;
 	if result.code != 0 && result.code != 130 {
+		// Luau LSP reports absolute paths in the disposable workspace.
+		// Make those paths useful to terminal hyperlinks and editor matchers.
+		if let Some(dir) = workspace {
+			result.output = result
+				.output
+				.replace(&*dir.to_string_lossy(), &env::current_dir()?.to_string_lossy());
+		}
 		writeln!(io::stderr(), "Revisión de {} · {}", place.alias, result.output.trim())?;
 	}
 	Ok(result.code)
@@ -112,7 +126,7 @@ fn place_file(dir: &Path, index: usize, place: &Place) -> Result<PathBuf> {
 }
 
 impl<'a> Guard<'a> {
-	pub fn new(config: &'a Config, places: &'a [&'a Place], sourcemap: bool, with_tests: bool) -> Result<Self> {
+	pub fn new(config: &'a Config, places: &'a [&'a Place], sourcemap: bool, options: &Options) -> Result<Self> {
 		if config.project.language != Language::Luau || places.iter().any(|p| !matches!(p.layout, Layout::Paths(_))) {
 			return Err("Usa --safe-sync con Luau y rutas [rojo.MAPA.paths] en lunarc.toml.".into());
 		}
@@ -132,7 +146,7 @@ impl<'a> Guard<'a> {
 		if root.path().canonicalize()?.starts_with(&source) {
 			return Err("Usa TMPDIR fuera de las fuentes para --safe-sync.".into());
 		}
-		let tests = with_tests.then(|| cwd.join("tests"));
+		let tests = options.with_tests.then(|| cwd.join("tests"));
 		if let Some(dir) = &tests {
 			if !dir.is_dir() || dir.is_symlink() || source.starts_with(dir) {
 				return Err("--with-tests requiere una carpeta tests/ sin enlaces y separada de las fuentes.".into());
@@ -141,10 +155,14 @@ impl<'a> Guard<'a> {
 				return Err("Usa TMPDIR fuera de tests/ para --with-tests.".into());
 			}
 		}
-		let edits = watch(&source, tests.as_deref())?;
+		let types = options
+			.with_types
+			.then(|| types::Settings::new(config.project.source()));
+		let edits = watch(&source, tests.as_deref(), types.as_ref())?;
 		Ok(Self {
 			sourcemap,
 			tests,
+			types,
 			trial: None,
 			config,
 			places,
@@ -202,12 +220,20 @@ impl<'a> Guard<'a> {
 	}
 
 	fn validate(&self, dir: &Path) -> Result<u8> {
-		let source = dir.join("src");
+		let workspace = dir.join("workspace");
+		let original = self.config.project.source();
+		let source = workspace.join(original);
+		fs::create_dir_all(source.parent().ok_or("Falta la carpeta de fuentes.")?)?;
 		copy_tree(&self.source, &source, true)?;
 		let code = luau::snapshot(&source, self.config.project.source())?;
 		if code != 0 {
 			return Ok(code);
 		}
+		let analyzer = self
+			.types
+			.as_ref()
+			.map(|settings| settings.prepare(&workspace, original))
+			.transpose()?;
 		let inspector = contract::script("inspect.luau")?;
 		for (index, place) in self.places.iter().enumerate() {
 			let file = project(dir, index);
@@ -217,6 +243,13 @@ impl<'a> Guard<'a> {
 			let code = checked(rojo_command(&file, RojoTask::Build(&output)), place)?;
 			if code != 0 {
 				return Ok(code);
+			}
+			if let Some(types) = &analyzer {
+				let tree = crate::sourcemap::snapshot(&file, place, &source, original)?;
+				let code = types.check(&place.alias, &tree, |command| checked(command, place))?;
+				if code != 0 {
+					return Ok(code);
+				}
 			}
 			let mut inspect = Command::new("lune");
 			inspect.arg("run").arg(&inspector).arg(&output).arg("--summary");
@@ -243,7 +276,7 @@ impl<'a> Guard<'a> {
 			crate::sourcemap::write_snapshot(
 				&project(candidate.path(), 0),
 				place,
-				&candidate.path().join("src"),
+				&candidate.path().join("workspace").join(self.config.project.source()),
 				self.config.project.source(),
 			)?;
 		}
@@ -268,7 +301,7 @@ impl<'a> Guard<'a> {
 			return Ok(false);
 		}
 		if self.edits.reload() {
-			self.edits = watch(&self.source, self.tests.as_deref())?;
+			self.edits = watch(&self.source, self.tests.as_deref(), self.types.as_ref())?;
 		}
 		self.changed = Some(Instant::now());
 		Ok(true)

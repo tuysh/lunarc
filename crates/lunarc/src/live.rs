@@ -130,7 +130,7 @@ impl Session {
 		let build = matches!(mode, Mode::Build | Mode::Open(_));
 		let mut guard = protection
 			.safe_sync
-			.then(|| crate::safe_sync::Guard::new(&config, &places, self.sourcemap, protection.with_tests))
+			.then(|| crate::safe_sync::Guard::new(&config, &places, self.sourcemap, protection))
 			.transpose()?;
 		if let Some(guard) = &mut guard {
 			let status = guard.start(&ports, build, &mut commands)?;

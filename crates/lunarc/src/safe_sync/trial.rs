@@ -26,7 +26,7 @@ impl Batch {
 			.tempdir_in(parent.canonicalize()?)?;
 		let target = work.path().join(source);
 		fs::create_dir_all(target.parent().ok_or("Falta la ruta de fuentes.")?)?;
-		super::copy_tree(&snapshot.join("src").canonicalize()?, &target, true)?;
+		super::copy_tree(&snapshot.join("workspace").join(source).canonicalize()?, &target, true)?;
 		let data = work.path().join("tests");
 		super::copy_tree(tests, &data, false)?;
 		let files = runner::files_in(&data, None)?;

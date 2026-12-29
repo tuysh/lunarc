@@ -35,54 +35,87 @@ pub fn analyze(
 	if config.project.language != Language::Luau {
 		return Err("analyze requiere fuentes de Luau. Para TypeScript usa lunarc check.".into());
 	}
-	let definitions = env::var_os("LUNARC_LUAU_TYPES")
-		.map(PathBuf::from)
-		.filter(|p| p.is_file())
-		.ok_or("Faltan las definiciones de Roblox. Ejecuta lunarc setup o configura LUNARC_LUAU_TYPES.")?;
-	let places = sourcemap::places(config, alias)?;
-	let sources: BTreeSet<_> = luau::scripts(config.project.source())?
-		.into_iter()
-		.map(|p| p.strip_prefix(".").map_or_else(|_| p.clone(), Path::to_path_buf))
-		.collect();
+	let workspace = Workspace::new(&env::current_dir()?, config.project.source())?;
 	let mut failed = false;
-	for place in places {
+	for place in sourcemap::places(config, alias)? {
 		let tree = sourcemap::read(config, place)?;
+		match workspace.check(&place.alias, &tree, |command| execute(&place.alias, command))? {
+			0 => {}
+			130 => return Ok(130),
+			_ => failed = true,
+		}
+	}
+	Ok(u8::from(failed))
+}
+
+// Keep the same relative paths and type definitions for a local project and
+// for a private copy checked by dev. Only the child process changes directory.
+pub struct Workspace {
+	root: PathBuf,
+	definitions: PathBuf,
+	sources: BTreeSet<PathBuf>,
+}
+
+impl Workspace {
+	pub fn new(dir: &Path, source: &Path) -> Result<Self> {
+		let root = dir.canonicalize()?;
+		let definitions = env::var_os("LUNARC_LUAU_TYPES")
+			.map(PathBuf::from)
+			.filter(|p| p.is_file())
+			.ok_or("Faltan las definiciones de Roblox. Ejecuta lunarc setup o configura LUNARC_LUAU_TYPES.")?
+			.canonicalize()?;
+		let files = luau::scripts(&root.join(source))?;
+		let sources = files
+			.iter()
+			.map(|p| p.strip_prefix(&root).map(Path::to_path_buf))
+			.collect::<std::result::Result<_, _>>()?;
+		Ok(Self {
+			root,
+			definitions,
+			sources,
+		})
+	}
+
+	pub fn check(
+		&self,
+		alias: &str,
+		tree: &sourcemap::Node,
+		mut execute: impl FnMut(Command) -> Result<u8>,
+	) -> Result<u8> {
+		let mut failed = false;
 		let mut files = BTreeSet::new();
 		tree.visit(&mut |node, _| {
 			for path in &node.file_paths {
-				if sources.contains(path) {
+				if self.sources.contains(path) {
 					files.insert(Path::new(".").join(path));
 				}
 			}
 		});
 		if files.is_empty() {
-			return Err(format!(
-				"{} no monta scripts de project.source. Revisa las rutas de Rojo.",
-				place.alias
-			)
-			.into());
+			return Err(format!("{alias} no monta scripts de project.source. Revisa las rutas de Rojo.").into());
 		}
-		writeln!(io::stderr(), "Luau LSP · {} · {} archivos", place.alias, files.len())?;
+		writeln!(io::stderr(), "Luau LSP · {alias} · {} archivos", files.len())?;
 		let mut map = tempfile::Builder::new()
 			.prefix(".lunarc-analyze-")
 			.suffix(".json")
-			.tempfile_in(".")?;
-		serde_json::to_writer(&mut map, &tree)?;
+			.tempfile_in(&self.root)?;
+		serde_json::to_writer(&mut map, tree)?;
 		let files: Vec<_> = files.into_iter().collect();
 		for batch in files.chunks(256) {
 			let mut command = Command::new("luau-lsp");
 			command
+				.current_dir(&self.root)
 				.args(["analyze", "--platform", "roblox", "--sourcemap"])
 				.arg(map.path())
 				.arg("--definitions")
-				.arg(format!("@roblox={}", definitions.display()))
+				.arg(format!("@roblox={}", self.definitions.display()))
 				.args(batch);
-			match execute(&place.alias, command)? {
+			match execute(command)? {
 				0 => {}
 				130 => return Ok(130),
 				_ => failed = true,
 			}
 		}
+		Ok(u8::from(failed))
 	}
-	Ok(u8::from(failed))
 }
