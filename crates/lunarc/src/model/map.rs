@@ -1,0 +1,300 @@
+//! Stage a static Blender map as one portable directory with a script-free Roblox blockout.
+
+use std::fmt::Write as _;
+use std::fs;
+use std::io::{Read as _, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
+
+use serde_json::{Value, json};
+use sha2::{Digest as _, Sha256};
+
+use super::{Limits, Settings, blender, view};
+use crate::{INTERRUPTED, Result};
+
+const GUIDE: &str = include_str!("../../templates/model/import_map.md");
+const VERIFY: &str = include_str!("../../templates/model/verify_map.luau");
+const INVALID: &str = "La entrega del mapa está incompleta. Se conserva el destino.";
+
+#[derive(Debug, usage_rs::Args)]
+pub(super) struct Map {
+	/// Escena estática .blend de confianza. Se conserva el original.
+	#[usage(arg, value_name = "MAPA", value_hint = usage_rs::ValueHint::FilePath)]
+	source: PathBuf,
+	/// Colección raíz. Sus colecciones hijas definen las zonas.
+	#[usage(long, value_name = "NOMBRE")]
+	collection: Option<String>,
+	#[usage(flatten)]
+	limits: Limits,
+	#[usage(flatten)]
+	settings: Settings,
+	/// Carpeta nueva con los GLB, la maqueta y las instrucciones de importación.
+	#[usage(long, short = 'o', value_name = "CARPETA", value_hint = usage_rs::ValueHint::DirPath)]
+	output: Option<PathBuf>,
+	/// Studs por unidad de Blender. Por defecto se usa la escala de la escena y 0,28 m por stud.
+	#[usage(long, value_name = "FACTOR")]
+	studs_per_unit: Option<f64>,
+	/// Exporta las zonas separadas sin crear el GLB combinado.
+	#[usage(long)]
+	zones_only: bool,
+	/// Revisa nombres, coordenadas y dimensiones sin escribir archivos de entrega.
+	#[usage(long)]
+	dry_run: bool,
+}
+
+impl Map {
+	pub(super) fn run(&self) -> Result<u8> {
+		blender::extension(&self.source, &["blend"])?;
+		if self.output.is_none() && !self.dry_run {
+			return Err("Indica una carpeta nueva con -o CARPETA o usa --dry-run.".into());
+		}
+		if self
+			.studs_per_unit
+			.is_some_and(|n| !n.is_finite() || n <= 0.0 || n > 1_000_000.0)
+		{
+			return Err("Indica un factor positivo de hasta 1000000 studs por unidad.".into());
+		}
+		self.limits.validate()?;
+		let job = json!({
+			"action": "map", "collection": self.collection, "studsPerUnit": self.studs_per_unit,
+			"strict": self.limits.strict, "maxTriangles": self.limits.max_triangles,
+			"zonesOnly": self.zones_only, "dryRun": self.dry_run,
+		});
+		let output = if self.dry_run { None } else { self.output.as_deref() };
+		self.settings.run(job, Some(&self.source), output)
+	}
+}
+
+fn vector(value: &Value) -> Result<[f64; 3]> {
+	let mut numbers = [0.0; 3];
+	for (i, number) in numbers.iter_mut().enumerate() {
+		*number = value[i].as_f64().filter(|n| n.is_finite()).ok_or(INVALID)?;
+	}
+	Ok(numbers)
+}
+
+fn dimensions(report: &Value) -> Result<String> {
+	let [x, y, z] = vector(&report["studs"]["size"])?;
+	Ok(format!("{x:.3} × {y:.3} × {z:.3} studs (X, Y, Z)"))
+}
+
+fn zones(report: &Value) -> Result<&[Value]> {
+	Ok(report["zones"]
+		.as_array()
+		.filter(|zones| !zones.is_empty())
+		.ok_or(INVALID)?)
+}
+
+pub(super) fn summary(report: &Value, out: &mut impl Write) -> Result<()> {
+	let groups = zones(report)?;
+	writeln!(
+		out,
+		"Studio · {} · {} · {} · {}",
+		dimensions(report)?,
+		crate::cli::count(groups.len() as u64, "zona", "zonas"),
+		crate::cli::count(report["collisions"].as_u64().ok_or(INVALID)?, "colisión", "colisiones"),
+		crate::cli::count(
+			report["spawns"].as_u64().ok_or(INVALID)?,
+			"punto de aparición",
+			"puntos de aparición"
+		)
+	)?;
+	for zone in groups {
+		let name = zone["name"].as_str().ok_or(INVALID)?;
+		let file = zone["file"].as_str().unwrap_or("marcadores");
+		writeln!(
+			out,
+			"  {file} · {} · {}",
+			name.replace(char::is_control, " "),
+			crate::cli::count(zone["triangles"].as_u64().ok_or(INVALID)?, "triángulo", "triángulos")
+		)?;
+	}
+	if report["dryRun"] == true {
+		writeln!(
+			out,
+			"Vista previa. No se exportaron archivos ni se comprobó la reimportación."
+		)?;
+	} else if report["ok"] == true {
+		writeln!(
+			out,
+			"Lee IMPORTAR.md. Abre Maqueta.rbxlx para ensayar el recorrido. Sin conexión a Studio."
+		)?;
+		if report["viewer"] == false {
+			writeln!(
+				out,
+				"No se pudo incluir el visor portátil. Revisa cada zona por separado con model view."
+			)?;
+		}
+	}
+	Ok(())
+}
+
+fn guide(report: &Value) -> Result<String> {
+	let mut files = String::new();
+	if report["file"] == "Mapa.glb" {
+		files.push_str("- `Mapa.glb` incluye todas las mallas en su posición.\n");
+	}
+	if zones(report)?
+		.iter()
+		.any(|zone| zone["file"].as_str().is_some_and(|f| f.starts_with("zonas/")))
+	{
+		files.push_str(
+			"- `zonas/` contiene un archivo por zona con mallas. Para el mapa completo selecciona todos sus GLB.\n",
+		);
+	}
+	if report["viewer"] == true {
+		files.push_str(
+			"\nAbre `Vista.html` en un navegador con WebGL 2 para revisar los colores base y la escala sin conexión.\n",
+		);
+	}
+	let markers = if report["collisions"] != 0 {
+		"Las cajas de la maqueta son visuales. Las piezas azules de `Colisiones` definen las superficies sólidas. Para usar estos mismos volúmenes en el lugar final, copia `Colisiones` desde la maqueta conservando sus coordenadas o inserta `Colisiones.rbxmx` una sola vez. Verifica su posición tras insertarlo. Revisa antes qué superficies cubren y evita duplicar la colisión de las mallas decorativas."
+	} else if report["spawns"] != 0 {
+		"La maqueta usa cajas sólidas aproximadas y los puntos de aparición de `Colisiones.rbxmx`. Comprueba el suelo bajo cada punto. Para definir superficies precisas, añade vacíos de tipo cubo con el prefijo `COL_` en Blender."
+	} else {
+		"La maqueta usa cajas sólidas aproximadas. Añade un punto de aparición antes de probarla. Para definir colisiones y puntos de aparición, añade vacíos de tipo cubo con los prefijos `COL_` y `SPAWN_` en Blender."
+	};
+	Ok(GUIDE
+		.replace("<!-- LUNARC_FILES -->", files.trim_end())
+		.replace("<!-- LUNARC_MARKERS -->", markers)
+		.replace(
+			"<!-- LUNARC_SIZE -->",
+			&format!("Dimensiones esperadas del mapa completo · {}", dimensions(report)?),
+		))
+}
+
+/// Only indices generated here and finite numbers enter the Command Bar script.
+/// Object names, paths and strings from the artist's file stay outside its source.
+fn verifier(report: &Value) -> Result<String> {
+	let mut lines = String::new();
+	for (i, zone) in zones(report)?.iter().enumerate() {
+		for (j, mesh) in zone["meshes"].as_array().ok_or(INVALID)?.iter().enumerate() {
+			let key = format!("Z{:03}_{:04}", i + 1, j + 1);
+			if mesh["id"] != key {
+				return Err(INVALID.into());
+			}
+			let [x, y, z] = vector(&mesh["center"])?;
+			let [width, height, depth] = vector(&mesh["size"])?;
+			writeln!(
+				lines,
+				"\t{key} = {{ Vector3.new({x:.6}, {y:.6}, {z:.6}), Vector3.new({width:.6}, {height:.6}, {depth:.6}) }},"
+			)?;
+		}
+	}
+	Ok(VERIFY.replace("-- LUNARC_BOUNDS", lines.trim_end()))
+}
+
+fn record(path: &Path, name: &str, files: &mut Vec<Value>) -> Result<u64> {
+	let mut hash = Sha256::new();
+	let mut input = fs::File::open(path)?;
+	let mut bytes = 0;
+	let mut buffer = [0; 16_384];
+	loop {
+		let n = input.read(&mut buffer)?;
+		if n == 0 {
+			break;
+		}
+		hash.update(&buffer[..n]);
+		bytes += n as u64;
+	}
+	let mut sha = String::with_capacity(64);
+	for b in hash.finalize() {
+		write!(sha, "{b:02x}")?;
+	}
+	files.push(json!({"path":name, "bytes":bytes, "sha256":sha}));
+	Ok(bytes)
+}
+
+fn include(source: &Path, stage: &Path, name: &str, files: &mut Vec<Value>) -> Result<u64> {
+	let file = source.join(name);
+	let metadata = fs::symlink_metadata(&file)?;
+	if !metadata.is_file() || metadata.len() == 0 {
+		return Err(INVALID.into());
+	}
+	let path = stage.join(name);
+	fs::copy(file, &path)?;
+	record(&path, name, files)
+}
+
+fn artifacts(source: &Path, stage: &Path, report: &mut Value) -> Result<u64> {
+	if !fs::symlink_metadata(source)?.is_dir() {
+		return Err(INVALID.into());
+	}
+	let mut files = Vec::new();
+	let mut bytes = include(source, stage, "Maqueta.rbxlx", &mut files)?;
+	if report["collisions"] != 0 || report["spawns"] != 0 {
+		bytes += include(source, stage, "Colisiones.rbxmx", &mut files)?;
+	}
+	let mut models = Vec::new();
+	if report["file"] == "Mapa.glb" {
+		bytes += include(source, stage, "Mapa.glb", &mut files)?;
+		models.push(stage.join("Mapa.glb"));
+	}
+	let mut separate = false;
+	for (index, zone) in zones(report)?.iter().enumerate() {
+		if zone["file"].is_null() || zone["file"] == "Mapa.glb" {
+			continue;
+		}
+		let name = format!("zonas/Z{:03}.glb", index + 1);
+		if zone["file"] != name {
+			return Err(INVALID.into());
+		}
+		if !separate {
+			if !fs::symlink_metadata(source.join("zonas"))?.is_dir() {
+				return Err(INVALID.into());
+			}
+			fs::create_dir(stage.join("zonas"))?;
+			separate = true;
+		}
+		bytes += include(source, stage, &name, &mut files)?;
+		if report["zonesOnly"] == true {
+			models.push(stage.join(&name));
+		}
+	}
+	if models.is_empty() {
+		return Err(INVALID.into());
+	}
+	let viewer = stage.join("Vista.html");
+	let included = view::for_map(models, viewer.clone(), zones(report)?).is_ok();
+	if included {
+		bytes += record(&viewer, "Vista.html", &mut files)?;
+	}
+	report["viewer"] = json!(included);
+	for (name, content) in [("IMPORTAR.md", guide(report)?), ("Comprobar.luau", verifier(report)?)] {
+		let path = stage.join(name);
+		fs::write(&path, content)?;
+		bytes += record(&path, name, &mut files)?;
+	}
+	report["artifacts"] = json!(files);
+	report["lunarcVersion"] = json!(env!("CARGO_PKG_VERSION"));
+	let mut manifest = report.clone();
+	manifest.as_object_mut().ok_or(INVALID)?.remove("source");
+	let text = serde_json::to_vec_pretty(&manifest)?;
+	fs::write(stage.join("map.json"), &text)?;
+	Ok(bytes + text.len() as u64)
+}
+
+pub(super) fn publish(source: &Path, output: &Path, report: &mut Value) -> Result<u64> {
+	let stage = tempfile::Builder::new()
+		.prefix(".lunarc-map-")
+		.tempdir_in(output.parent().ok_or(INVALID)?)?;
+	let bytes = artifacts(source, stage.path(), report)?;
+	if INTERRUPTED.load(Ordering::Relaxed) {
+		return Err("Operación cancelada.".into());
+	}
+	// Publish the entire directory in a single no-replace operation on Linux.
+	#[cfg(target_os = "linux")]
+	{
+		use rustix::fs::{CWD, RenameFlags, renameat_with};
+		renameat_with(CWD, stage.path(), CWD, output, RenameFlags::NOREPLACE)?;
+	}
+	#[cfg(not(target_os = "linux"))]
+	{
+		if output.is_symlink() || output.try_exists()? {
+			return Err(INVALID.into());
+		}
+		fs::rename(stage.path(), output)?;
+	}
+	let _ = stage.keep();
+	Ok(bytes)
+}

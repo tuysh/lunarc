@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
+import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -149,4 +151,147 @@ test("model check evaluates modifiers, excludes hidden objects and refuses lossy
 	const exported = JSON.parse(ok(model("export", "-o", "prop.glb", "--collection", "Ready", "--strict"), options));
 	assert.equal(exported.reimport.triangles, 48);
 	assert.ok(fs.existsSync(file("prop.glb")));
+});
+
+test("map rejects invalid factors, non-Blender input and occupied destinations without launching Blender", (t) => {
+	const { file, ok, cli, write, read } = sandbox(t);
+	const env = { LUNARC_BLENDER: file("not installed") };
+	const args = ["model", "map"];
+	assert.match(ok(["help", ...args], { env }), /--studs-per-unit/);
+	write("map.blend", "source");
+	write("map.glb", "other");
+	write("present/notes", "local changes");
+	fs.symlinkSync(file("present"), file("alias"));
+	fs.symlinkSync(file("absent"), file("link"));
+	for (const flags of [
+		["map.blend"], ["map.glb", "-o", "bad"], ["map.blend", "-o", "present"], ["map.blend", "-o", "alias/sub"],
+		["map.blend", "-o", "link"], ["map.blend", "--dry-run", "--max-triangles", "20001"],
+		...["0", "NaN", "inf", "1000001", "-1"].map((n) => ["map.blend", "--dry-run", "--studs-per-unit", n]),
+	]) {
+		const result = cli([...args, ...flags], { env });
+		assert.notEqual(result.status, 0, flags.join(" "));
+		assert.doesNotMatch(result.stderr, /LUNARC_BLENDER/);
+	}
+	assert.equal(read("present/notes"), "local changes");
+	assert.ok(!fs.existsSync(file("absent")));
+});
+
+test("map exports the example island in world space and checks the real place and selection script in Lune", { skip }, (t) => {
+	const { ok, read, file, cli, dir } = sandbox(t);
+	const input = "mi costa.blend";
+	ok(["model", "new", input, "--template", "island", "--palette", "harbor"], options);
+	const hash = (path) => createHash("sha256").update(fs.readFileSync(path)).digest("hex");
+	const original = hash(file(input));
+	const args = ["model", "map", input, "-o", "prueba", "--json", "--strict"];
+	const preview = JSON.parse(ok([...args, "--dry-run"], options));
+	assert.equal(preview.dryRun, true);
+	assert.equal(preview.zones.length, 4);
+	assert.equal(preview.axes.join(","), "X,Z,-Y");
+	assert.ok(Math.abs(preview.studs.size[0] - 26 / 0.28) < 0.001);
+	assert.equal(preview.spawns, 1);
+	assert.ok(preview.collisions > 15);
+	assert.equal(preview.reimport, undefined);
+	assert.ok(!fs.existsSync(file("prueba")));
+	const exported = JSON.parse(ok(args, options));
+	assert.equal(exported.reimport.triangles, preview.triangles);
+	assert.equal(exported.viewer, true);
+	assert.equal(exported.zones.reduce((n, z) => n + z.triangles, 0), preview.triangles);
+	assert.equal(exported.zones.reduce((n, z) => n + z.meshCount, 0), preview.meshCount);
+	for (const zone of exported.zones) {
+		assert.equal(zone.reimport.meshCount, zone.meshCount);
+		assert.equal(zone.reimport.triangles, zone.triangles);
+		assert.equal(read("prueba", zone.file).slice(0, 4), "glTF");
+	}
+	const json = read("prueba/map.json");
+	const manifest = JSON.parse(json);
+	assert.ok(!json.includes(dir));
+	assert.ok(!("source" in manifest) && !("output" in manifest));
+	assert.equal(manifest.artifacts.length, 10);
+	let totalBytes = Buffer.byteLength(json);
+	for (const artifact of manifest.artifacts) {
+		const saved = file("prueba", artifact.path);
+		assert.equal(fs.statSync(saved).size, artifact.bytes);
+		assert.equal(hash(saved), artifact.sha256);
+		totalBytes += artifact.bytes;
+	}
+	assert.equal(totalBytes, exported.bytes);
+	assert.match(read("prueba/IMPORTAR.md"), /Insert Using Scene Position/);
+	assert.ok(!read("prueba/Vista.html").includes(dir));
+	assert.match(ok(["context", "--from", "prueba/map.json"]), /map · mallas=/);
+	const place = JSON.parse(ok(["inspect", "prueba/Maqueta.rbxlx", "--summary", "--json"], options));
+	assert.equal(place.summary.scripts, 0);
+	const lune = path.resolve(import.meta.dirname, "../target/lunarc/bin/lune");
+	const run = spawnSync(fs.existsSync(lune) ? lune : "lune",
+		["run", path.join(import.meta.dirname, "lunarc.map.luau"), file("prueba")], { encoding: "utf8", ...options });
+	assert.equal(run.status, 0, run.stderr + run.stdout);
+	assert.match(run.stdout, /read-only Studio checks/);
+	assert.equal(cli(args, options).status, 1);
+	assert.equal(read("prueba/map.json"), json);
+	assert.equal(hash(file(input)), original);
+	assert.ok(!fs.readdirSync(dir).some((p) => p.startsWith(".lunarc-map-")));
+});
+
+test("map respects scene units, nested collections, world rotations and explicit marker dimensions", { skip }, (t) => {
+	const { file, read, ok, cli, dir } = sandbox(t);
+	const make = spawnSync(blender, ["-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "4",
+		"--python", path.join(import.meta.dirname, "lunarc.map.py"), "--", dir], { encoding: "utf8", ...options });
+	assert.equal(make.status, 0, make.stderr + make.stdout);
+	const args = ["model", "map"];
+	const flags = ["--collection", "Mundo", "--json", "-o", "zonas", "--zones-only"];
+	const report = JSON.parse(ok([...args, "world.blend", ...flags], options));
+	assert.ok(Math.abs(report.studsPerUnit - 0.01 / 0.28) < 0.00001);
+	assert.equal(report.file, null);
+	assert.equal(report.meshCount, 2);
+	assert.ok(!fs.existsSync(file("zonas/Mapa.glb")));
+	assert.deepEqual(report.zones.map((z) => z.name), ["Plaza", "Portón"]);
+	assert.ok(report.zones.every((z) => z.reimport.meshCount === 1));
+	assert.doesNotMatch(read("zonas/Comprobar.luau"), /Muro|<\/script>/);
+	assert.doesNotMatch(read("zonas/Vista.html"), /Muro <\/script>/);
+	const one = JSON.parse(ok([...args, "world.blend", "--collection", "Portón", "--studs-per-unit", "1",
+		"--json", "-o", "single"], options));
+	assert.equal(one.zones.length, 1);
+	assert.equal(one.zones[0].file, "Mapa.glb");
+	assert.ok(!fs.existsSync(file("single/zonas")));
+	const part = one.zones[0].meshes[0];
+	const col = one.zones[0].markers[0];
+	const near = (xyz, expected) => xyz.forEach((value, i) => assert.ok(Math.abs(value - expected[i]) < 0.0001, xyz));
+	near(part.center, [20, 60, -50]);
+	near(part.size, [4, 2, 6]);
+	near(col.center, part.center);
+	near(col.size, [6, 2, 4]);
+	near(one.reimport.bounds.size, [4 * 0.28, 6 * 0.28, 2 * 0.28]);
+	for (const [input, error] of [["duplicate", /dos zonas/], ["bad-marker", /Cube/], ["moving", /RIGGED/]]) {
+		const result = cli([...args, input + ".blend", "--json", "--collection", "Mundo", "-o", "bad"], options);
+		assert.equal(result.status, 1, result.stderr);
+		assert.match(result.stdout, error);
+		assert.ok(!JSON.parse(result.stdout).ok);
+		assert.ok(!fs.existsSync(file("bad")));
+	}
+});
+
+test("map publishes a complete folder atomically, preserving even a newly created empty directory", { skip: process.platform !== "linux" }, (t) => {
+	const { file, cli, write, dir } = sandbox(t);
+	write("input.blend", "trusted fixture");
+	write("stub", `#!/usr/bin/env node
+const fs = require("node:fs");
+if (process.argv[2] === "--version") {
+	console.log("Blender 4.3.2");
+	process.exit(0);
+}
+const job = JSON.parse(fs.readFileSync(process.argv.at(-1)));
+fs.mkdirSync(job.output);
+fs.writeFileSync(job.output + "/Maqueta.rbxlx", "<roblox version='4'/>");
+fs.writeFileSync(job.output + "/Mapa.glb", "mock geometry");
+fs.mkdirSync(process.env.DEST);
+fs.writeFileSync(process.env.RECORD, String(fs.statSync(process.env.DEST).ino));
+fs.writeFileSync("report.json", JSON.stringify({ok:true, blender:{version:"4.3"}, file:"Mapa.glb",
+	studs:{size:[1,1,1]}, collisions:0, spawns:0, zones:[{file:"Mapa.glb", name:"zone", meshes:[]}] }));
+`, 0o755);
+	const env = { LUNARC_BLENDER: file("stub"), DEST: file("new"), RECORD: file("record") };
+	const run = cli(["model", "map", "input.blend", "-o", env.DEST, "--json"], { env });
+	assert.equal(run.status, 1, run.stderr);
+	assert.equal(JSON.parse(run.stdout).ok, false);
+	assert.equal(fs.statSync(env.DEST).ino, Number(fs.readFileSync(env.RECORD, "utf8")));
+	assert.deepEqual(fs.readdirSync(env.DEST), []);
+	assert.ok(!fs.readdirSync(dir).some((name) => name.startsWith(".lunarc-map-")));
 });

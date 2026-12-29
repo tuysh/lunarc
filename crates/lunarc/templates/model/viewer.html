@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-Ood2R3PZbm1hywUXMtHZ8iWCdBi5FMFjzu93UP1SOaM='; img-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-mMyuCHHoet5SsKh2D/lBR5KwCV4V2BmWaj8sT5/99EU='; img-src blob:; base-uri 'none'; form-action 'none'">
 <title>Lunarc · Visor 3D</title>
 <style>
 :root{--ink:#172139;--muted:#63718b;--edge:#dce2ed;--accent:#5543cd;--soft:#efedff;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
@@ -59,7 +59,7 @@ aside{display:flex;flex-direction:column;min-height:0;background:white;border-le
 .measure{grid-column:1/-1}
 #units{font-size:12px;font-weight:550;min-height:24px;padding:2px 7px;color:var(--accent);border:1px solid #d8d5f8;gap:4px;border-radius:6px}
 #units svg{width:13px;height:13px}
-.counts{margin-top:7px;font:12px var(--mono);gap:4px}
+.counts{flex-wrap:wrap;margin-top:7px;font:12px var(--mono);gap:4px}
 .counts span{font-size:12px;color:var(--ink)}
 .counts b{margin-right:5px}
 .x{color:#b33954}.y{color:#107558}.z{color:#365dc9}
@@ -168,6 +168,7 @@ progress.danger::-webkit-progress-value{background:#c53b50}
 			<div><span>Triángulos</span><strong id="triangles"></strong></div>
 			<div class="measure"><div class="foot"><span>Dimensiones</span>
 				<button id="units" title="Cambiar entre metros y studs. Referencia de Roblox, 1 stud = 28 cm." aria-pressed="false"><span id="unitText">Metros</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h14l-3-3m3 11H3l3 3"/></svg></button></div><div class="counts" id="size"></div></div>
+			<div class="measure" id="mapPosition" hidden><span id="centerLabel">Centro del mapa</span><div class="counts" id="center"></div></div>
 		</div>
 		<div class="line"><h2>Despiece</h2><span>Triángulos</span></div>
 		<ul id="parts" aria-label="Selecciona una malla"></ul>
@@ -184,6 +185,20 @@ progress.danger::-webkit-progress-value{background:#c53b50}
 "use strict";
 const byId = id => document.getElementById(id);
 const models = JSON.parse(byId("data").textContent);
+const isMap = Array.isArray(models[0].zones);
+if(isMap) {
+	byId("mapPosition").hidden=false;
+	const map = models[0];
+	if(map.zones.length>1) {
+		// Share geometry with the full map. Selecting a zone never recenters the source coordinates.
+		const groups=new Map(map.zones.map(zone=>[zone.id,[]]));
+		for(const item of map.parts) groups.get(item.name.split("_",1)[0])?.push(item);
+		for(const zone of map.zones) {
+			const parts=groups.get(zone.id);
+			if(parts?.length) models.push({...zone,parts,triangles:0});
+		}
+	}
+}
 const canvas = byId("scene");
 const gl = canvas.getContext("webgl2",{alpha:false,antialias:true,preserveDrawingBuffer:true});
 const formatter = new Intl.NumberFormat("es-ES");
@@ -194,7 +209,7 @@ const palette = [
 	[.24,.21,.82],[.11,.59,.54],[.96,.42,.21],[.49,.28,.68],
 	[.16,.54,.88],[.96,.71,.28],[.9,.19,.29],[.23,.68,.29]
 ];
-const state = {model:0,selected:-1,solo:false,mode:0,yaw:.56,tilt:.34,zoom:1,pan:[0,0]};
+const state = {studs:isMap,model:0,selected:-1,solo:false,mode:0,yaw:.56,tilt:.34,zoom:1,pan:[0,0]};
 const current = () => models[state.model];
 const part = () => current().parts[state.selected];
 const active = () => state.solo && part() ? part() : current();
@@ -219,6 +234,7 @@ for (const model of models) {
 		item.box=bounds([item]);
 		item.count=item.surfaces.reduce((sum,s)=>sum+s.indices.length/3,0);
 	}
+	if(!model.triangles) model.triangles=model.parts.reduce((sum,item)=>sum+item.count,0);
 }
 function camera() {
 	const {tilt,yaw,pan,zoom}=state, {span,size,center,min}=active().box;
@@ -406,13 +422,23 @@ function reset(view="iso") {
 	byId("angle").value=view;
 	state.zoom=1;state.pan=[0,0];state.fit=null;update();
 }
-function measure(box) {
-	const element=byId("size");element.replaceChildren();
+function coordinates(element,values) {
+	element.replaceChildren();
 	for(const [i,axis] of ["X","Y","Z"].entries()) {
 		const span=document.createElement("span"),label=document.createElement("b");
 		label.className=axis.toLowerCase();label.textContent=axis;
-		span.append(label,(box.size[i]/(state.studs ? .28 : 1)).toLocaleString("es-ES",{maximumFractionDigits:3}));
+		const value=values[i]/(state.studs ? .28 : 1);
+		span.append(label,(Math.abs(value)<.0005?0:value).toLocaleString("es-ES",{maximumFractionDigits:3}));
 		element.appendChild(span);
+	}
+}
+function measure(box) {
+	pressed(byId("units"),state.studs);
+	byId("unitText").textContent=state.studs?"Studs":"Metros";
+	coordinates(byId("size"),box.size);
+	if(isMap) {
+		byId("centerLabel").textContent=part()?"Centro de la malla":current().name==="Mapa"?"Centro del mapa":"Centro de la zona";
+		coordinates(byId("center"),(part()?.box || box).center);
 	}
 }
 function describe() {
@@ -460,7 +486,8 @@ function load(index) {
 		const li=document.createElement("li"),button=document.createElement("button");
 		const swatch=document.createElement("i"),name=document.createElement("span"),value=document.createElement("em");
 		swatch.setAttribute("aria-hidden","true");
-		name.textContent=item.name;value.textContent=number(item.count);
+		name.textContent=isMap?item.name.replace(/^Z\d+_\d+ /,""):item.name;
+		value.textContent=number(item.count);
 		button.title=item.name+" · "+number(item.count)+" triángulos";
 		button.className=item.count>20000?"item danger":"item";
 		button.append(swatch,name,value);
@@ -494,8 +521,6 @@ byId("solo").onclick=()=>{
 };
 byId("units").onclick=()=>{
 	state.studs=!state.studs;
-	pressed(byId("units"),state.studs);
-	byId("unitText").textContent=state.studs?"Studs":"Metros";
 	measure(active().box);
 };
 byId("save").onclick=()=>{

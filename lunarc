@@ -28,7 +28,8 @@ Uso desde Linux
   lunarc skills list|show|status|install  Consulta o añade skills con --pack o --only
   lunarc skills search "TEMA"             Busca guías locales de desarrollo y diseño
   lunarc model doctor                     Comprueba Blender, Cycles y los exportadores
-  lunarc model new MODELO.blend           Crea un faro, un puente o una caja editables
+  lunarc model new MODELO.blend           Crea un faro, puente, caja o mapa de islas
+  lunarc model map MAPA.blend -o CARPETA  Prepara zonas GLB y una maqueta para Studio
   lunarc model check MODELO               Revisa mallas de Blender, FBX o GLB
   lunarc model export MODELO -o SALIDA    Exporta mallas a GLB o FBX y verifica el archivo
   lunarc model preview MODELO -o FOTO.png Renderiza una vista previa en la CPU

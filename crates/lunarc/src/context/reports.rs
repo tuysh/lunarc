@@ -249,6 +249,22 @@ fn model(data: &Value, ok: bool) -> Result<Digest> {
 	if digest.total != issues.len() {
 		return Err(INVALID.into());
 	}
+	if action == "map" {
+		let zones = data["zones"].as_array().ok_or(INVALID)?;
+		let collisions = number(&data["collisions"])?;
+		let spawns = number(&data["spawns"])?;
+		let stage = if flag(&data["dryRun"])? {
+			"vista previa"
+		} else if ok {
+			"exportado"
+		} else {
+			"sin exportar"
+		};
+		digest.push(format!(
+			"{stage} · zonas={} colisiones={collisions} apariciones={spawns}",
+			zones.len()
+		));
+	}
 	if let Some(parts) = data["meshes"].as_array()
 		&& let Some(part) = parts.iter().max_by_key(|p| p["triangles"].as_u64())
 	{

@@ -34,6 +34,8 @@ struct Model {
 	parts: Vec<geometry::Part>,
 	bytes: usize,
 	triangles: usize,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	zones: Option<Vec<Value>>,
 }
 
 fn read(path: &Path, limits: &mut geometry::Limits, remaining: &mut usize) -> Result<Model> {
@@ -59,11 +61,22 @@ fn read(path: &Path, limits: &mut geometry::Limits, remaining: &mut usize) -> Re
 		parts,
 		triangles,
 		bytes: bytes.len(),
+		zones: None,
 	})
 }
 
+pub(super) fn for_map(models: Vec<PathBuf>, output: PathBuf, zones: &[Value]) -> Result<()> {
+	View {
+		models,
+		output,
+		json: false,
+	}
+	.create(Some(zones))?;
+	Ok(())
+}
+
 impl View {
-	fn create(&self) -> Result<Value> {
+	fn create(&self, zones: Option<&[Value]>) -> Result<Value> {
 		if self.models.is_empty() {
 			return Err("Indica al menos un GLB. Por ejemplo, lunarc model view Faro.glb -o Taller.html.".into());
 		}
@@ -73,7 +86,18 @@ impl View {
 		let mut catalog = Vec::new();
 		let mut summary = Vec::new();
 		for path in &self.models {
-			let model = read(path, &mut limits, &mut budget)?;
+			let mut model = read(path, &mut limits, &mut budget)?;
+			if let Some(zones) = zones {
+				let mut catalog = Vec::new();
+				if model.name == "Mapa" {
+					for zone in zones.iter().filter(|z| z["file"].is_string()) {
+						catalog.push(json!({"id": zone["id"], "name": zone["name"], "bytes":zone["bytesGLB"]}));
+					}
+				} else if let Some(zone) = zones.iter().find(|z| z["id"] == model.name) {
+					model.name = zone["name"].as_str().unwrap_or(&model.name).to_string();
+				}
+				model.zones = Some(catalog);
+			}
 			summary.push(json!({"name":model.name,"triangles":model.triangles,"meshCount":model.parts.len()}));
 			catalog.push(model);
 		}
@@ -102,7 +126,7 @@ impl View {
 	}
 
 	pub fn run(&self) -> Result<u8> {
-		match self.create() {
+		match self.create(None) {
 			Ok(report) if self.json => writeln!(io::stdout(), "{report}")?,
 			Ok(_) => writeln!(
 				io::stdout(),

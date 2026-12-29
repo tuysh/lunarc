@@ -12,7 +12,7 @@ test("help works without a project or compiler for every launcher command", (t) 
 	const commands = ["setup", "completion", "list", "check", "compile", "watch", "build", "bench",
 		"compare", "inspect", "dev", "serve", "new", "init", "test", "verify", "contract", "doctor", "rehearse", "syncback",
 		"trace", "why", "analyze", "sourcemap", "editor", "context", "skills", "skills search", "skills install",
-		"model", "model check", "model view", "tunnel", "mcp", "studio", "studio open",
+		"model", "model check", "model map", "model view", "tunnel", "mcp", "studio", "studio open",
 		"studio plugin", "mcp setup", "mcp status", "mcp run", "mcp config", "mcp repair", "mcp test"];
 	for (const line of commands) {
 		const words = line.split(" ");

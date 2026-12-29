@@ -18,6 +18,8 @@ const SCRIPTS: &[(&str, &str)] = &[
 	("audit.py", include_str!("../../templates/model/audit.py")),
 	("examples.py", include_str!("../../templates/model/examples.py")),
 	("parts.py", include_str!("../../templates/model/parts.py")),
+	("map_scene.py", include_str!("../../templates/model/map_scene.py")),
+	("map_place.py", include_str!("../../templates/model/map_place.py")),
 	("island.py", include_str!("../../templates/model/island.py")),
 	("studio_light.py", include_str!("../../templates/model/studio_light.py")),
 ];
@@ -59,9 +61,14 @@ pub(super) fn destination(action: &str, file: &Path) -> Result<(PathBuf, String)
 		"export" => &["glb", "fbx"],
 		"preview" => &["png"],
 		"view" => &["html"],
+		"map" => return Ok((new_path(file)?, "map".into())),
 		_ => return Err("Este comando no admite salida.".into()),
 	};
 	let suffix = extension(file, formats)?;
+	Ok((new_path(file)?, suffix))
+}
+
+fn new_path(file: &Path) -> Result<PathBuf> {
 	if file.is_symlink() || file.try_exists()? {
 		return Err(format!("Se conserva {}. Elige un nombre nuevo.", file.display()).into());
 	}
@@ -77,7 +84,7 @@ pub(super) fn destination(action: &str, file: &Path) -> Result<(PathBuf, String)
 		)
 		.into());
 	}
-	Ok((parent.canonicalize()?.join(name), suffix))
+	Ok(parent.canonicalize()?.join(name))
 }
 
 fn executable() -> Result<PathBuf> {
@@ -183,7 +190,12 @@ pub fn process(mut job: Value, source: Option<&Path>, output: Option<&Path>, tim
 		&& result["ok"] == true
 	{
 		let artifact = dir.join(format!("result.{suffix}"));
-		result["bytes"] = json!(publish(&artifact, &file)?);
+		let bytes = if suffix == "map" {
+			super::map::publish(&artifact, &file, &mut result)?
+		} else {
+			publish(&artifact, &file)?
+		};
+		result["bytes"] = json!(bytes);
 		result["output"] = json!(file);
 	}
 	Ok(result)

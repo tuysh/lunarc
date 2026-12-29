@@ -1,6 +1,7 @@
 //! Optional local modeling. The project, MCP gateway and network are not involved.
 
 mod blender;
+mod map;
 mod view;
 
 use std::io::{self, Write};
@@ -27,6 +28,8 @@ enum Action {
 	Check(Check),
 	/// Exporta mallas estáticas a GLB o FBX y vuelve a abrir el resultado.
 	Export(Export),
+	/// Prepara un mapa de Blender por zonas, con maqueta, colisiones y guía de Studio.
+	Map(map::Map),
 	/// Renderiza una vista PNG con Cycles y CPU sin modificar el original.
 	Preview(Preview),
 	/// Genera un visor 3D sin conexión para uno o varios GLB, sin Blender.
@@ -74,6 +77,12 @@ struct Input {
 struct Check {
 	#[usage(flatten)]
 	input: Input,
+	#[usage(flatten)]
+	limits: Limits,
+}
+
+#[derive(Debug, usage_rs::Args)]
+struct Limits {
 	/// Límite por malla después de aplicar modificadores, entre 1 y 20000.
 	#[usage(long, default = "20000")]
 	max_triangles: u32,
@@ -124,21 +133,29 @@ impl Model {
 			),
 			Action::Check(check) => check.run(None),
 			Action::Export(export) => export.check.run(Some(&export.output)),
+			Action::Map(map) => map.run(),
 			Action::Preview(preview) => preview.run(),
 			Action::View(view) => view.run(),
 		}
 	}
 }
 
-impl Check {
-	fn run(&self, output: Option<&Path>) -> Result<u8> {
+impl Limits {
+	fn validate(&self) -> Result<()> {
 		if !(1..=20_000).contains(&self.max_triangles) {
 			return Err("--max-triangles admite de 1 a 20000 triángulos por malla.".into());
 		}
+		Ok(())
+	}
+}
+
+impl Check {
+	fn run(&self, output: Option<&Path>) -> Result<u8> {
+		self.limits.validate()?;
 		let job = json!({
 			"action": if output.is_some() { "export" } else { "check" },
 			"collection": self.input.collection,
-			"strict": self.strict, "maxTriangles":self.max_triangles,
+			"strict": self.limits.strict, "maxTriangles":self.limits.max_triangles,
 		});
 		self.input.settings.run(job, Some(&self.input.source), output)
 	}
@@ -211,6 +228,9 @@ fn summary(report: &Value) -> Result<()> {
 		size[1].as_f64().unwrap_or_default(),
 		size[2].as_f64().unwrap_or_default()
 	)?;
+	if report["action"] == "map" {
+		map::summary(report, &mut out)?;
+	}
 	if report["action"] == "check"
 		&& let Some(items) = report["meshes"].as_array()
 	{
