@@ -51,4 +51,15 @@ Sin `--only` se incluyen las tres. Cada carpeta contiene un `SKILL.md` legible. 
 
 `status` devuelve `0` si todas las copias seleccionadas coinciden, o `1` si alguna falta (`missing`), es distinta (`custom`) o hay un enlace o ruta incompatible (`blocked`). `install` comprueba el conjunto antes de escribir y respeta tanto las diferencias como los enlaces. Las guías idénticas permanecen intactas (`current`). Si hay conflictos puedes instalar una distinta con `--only`.
 
-Las guías se pueden versionar con el juego. Para actualizarlas, revisa tus cambios y compara la propuesta, por ejemplo en Bash con `diff -u .agents/skills/lunarc-studio/SKILL.md <(lunarc skills show lunarc-studio)`. Para dejar de usar una guía, mueve su carpeta individual fuera del directorio de skills. Las herramientas que Roblox Studio ofrece mediante `skill` se consultan por separado en el servidor [MCP de Studio](studio.md).
+### Actualizar una guía
+
+Si una guía coincide exactamente con la huella de una versión anterior de Lunarc, `status` devuelve `1` y marca la guía como `outdated`. Puedes actualizar esa copia intacta con consentimiento explícito.
+
+```bash
+lunarc skills install --only lunarc-modeling --update --dry-run
+lunarc skills install --only lunarc-modeling --update
+```
+
+La opción `--update` también crea las guías seleccionadas que falten. Las copias personalizadas se conservan. Puedes comparar una guía en Bash con `diff -u .agents/skills/lunarc-studio/SKILL.md <(lunarc skills show lunarc-studio)`.
+
+Las guías se pueden versionar con el juego. Para dejar de usar una, mueve su carpeta individual fuera del directorio de skills. Las herramientas que Roblox Studio ofrece mediante `skill` se consultan por separado en el servidor [MCP de Studio](studio.md).

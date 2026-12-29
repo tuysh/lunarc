@@ -95,6 +95,9 @@ struct Install {
 	/// Revisa los archivos previstos sin escribir nada.
 	#[usage(long)]
 	dry_run: bool,
+	/// Reemplaza solo copias intactas de versiones anteriores conocidas.
+	#[usage(long)]
+	update: bool,
 }
 
 impl Skills {
@@ -107,18 +110,21 @@ impl Skills {
 				}
 			}
 			Action::Show(show) => write!(io::stdout(), "{}", find(&show.name)?.text)?,
-			Action::Status(selection) => return selection.run(false, false),
-			Action::Install(install) => return install.selection.run(true, install.dry_run),
+			Action::Status(selection) => return selection.run(None),
+			Action::Install(install) => return install.selection.run(Some(&install)),
 		}
 		Ok(0)
 	}
 }
 
 impl Selection {
-	fn run(&self, install: bool, preview: bool) -> Result<u8> {
+	fn run(&self, options: Option<&Install>) -> Result<u8> {
+		let install = options.is_some();
+		let preview = options.is_some_and(|option| option.dry_run);
+		let update = options.is_some_and(|option| option.update);
 		let root = self.project.root()?;
 		let mut plan = Plan::inspect(&root, &self.client, self.only.as_deref())?;
-		let blocked = plan.blocked().is_some();
+		let blocked = plan.blocked(update).is_some();
 		if install && !preview && !blocked {
 			plan.write()?;
 		}
@@ -188,7 +194,7 @@ impl Options {
 			None => "codex",
 		};
 		let plan = Plan::inspect(root, client, None)?;
-		if let Some(path) = plan.blocked() {
+		if let Some(path) = plan.blocked(false) {
 			return Err(format!(
 				"Se conserva {}. Revisa lunarc skills show o continúa con --no-skills.",
 				path.display()
@@ -204,6 +210,8 @@ impl Options {
 enum State {
 	Missing,
 	Current,
+	Outdated,
+	Updated,
 	Custom,
 	Blocked,
 	Installed,
@@ -239,7 +247,7 @@ impl Plan {
 				continue;
 			}
 			let path = Path::new(folder).join("skills").join(skill.name).join("SKILL.md");
-			let state = inspect(root, &path, skill.text)?;
+			let state = inspect(root, &path, skill)?;
 			entries.push(Entry {
 				name: skill.name,
 				path,
@@ -253,28 +261,39 @@ impl Plan {
 		})
 	}
 
-	fn blocked(&self) -> Option<&Path> {
+	fn blocked(&self, update: bool) -> Option<&Path> {
 		self.entries
 			.iter()
-			.find(|entry| matches!(entry.state, State::Blocked | State::Custom))
+			.find(|entry| {
+				matches!(entry.state, State::Blocked | State::Custom) || (!update && entry.state == State::Outdated)
+			})
 			.map(|e| e.path.as_path())
 	}
 
 	fn write(&mut self) -> Result<()> {
 		for entry in &mut self.entries {
-			if entry.state != State::Missing {
+			if !matches!(entry.state, State::Missing | State::Outdated) {
 				continue;
 			}
 			let file = self.root.join(&entry.path);
-			if inspect(&self.root, &entry.path, entry.text)? != State::Missing {
+			let skill = find(entry.name)?;
+			if inspect(&self.root, &entry.path, skill)? != entry.state {
 				return Err(format!("Cambió {} durante la instalación.", file.display()).into());
 			}
 			let parent = file.parent().ok_or("Falta la carpeta de la skill.")?;
 			fs::create_dir_all(parent)?;
 			let mut tmp = NamedTempFile::new_in(parent)?;
 			tmp.write_all(entry.text.as_bytes())?;
-			tmp.persist_noclobber(file)?;
-			entry.state = State::Installed;
+			if entry.state == State::Outdated {
+				if inspect(&self.root, &entry.path, skill)? != State::Outdated {
+					return Err(format!("Cambió {} durante la actualización.", file.display()).into());
+				}
+				tmp.persist(file)?;
+				entry.state = State::Updated;
+			} else {
+				tmp.persist_noclobber(file)?;
+				entry.state = State::Installed;
+			}
 		}
 		Ok(())
 	}
@@ -285,6 +304,8 @@ impl Plan {
 				State::Missing if preview => "Se crearía",
 				State::Missing => "Falta",
 				State::Current => "Sin cambios",
+				State::Outdated => "Versión anterior, usa install --update",
+				State::Updated => "Actualizada",
 				State::Custom => "Contenido distinto, se conserva",
 				State::Blocked => "Enlace o ruta incompatible",
 				State::Installed => "Instalada",
@@ -305,7 +326,7 @@ impl Plan {
 }
 
 /// Inspect each component beneath the selected project without reading through links.
-fn inspect(root: &Path, relative: &Path, text: &str) -> Result<State> {
+fn inspect(root: &Path, relative: &Path, skill: &Skill) -> Result<State> {
 	let mut path = root.to_owned();
 	let mut parts = relative.iter().peekable();
 	while let Some(part) = parts.next() {
@@ -316,13 +337,21 @@ fn inspect(root: &Path, relative: &Path, text: &str) -> Result<State> {
 			Err(error) => return Err(error.into()),
 		};
 		if parts.peek().is_none() && meta.is_file() {
-			return Ok(
-				if meta.len() == text.len() as u64 && fs::read(path)? == text.as_bytes() {
-					State::Current
-				} else {
-					State::Custom
-				},
-			);
+			if meta.len() > 64 * 1024 {
+				return Ok(State::Custom);
+			}
+			let contents = fs::read(path)?;
+			if contents == skill.text.as_bytes() {
+				return Ok(State::Current);
+			}
+			// Only trust hashes shipped in the binary, never a stamp from the checkout.
+			let fingerprint = crate::sha256(&contents)?;
+			return Ok(match (skill.name, fingerprint.as_str()) {
+				("lunarc-modeling", "d6c7640b47b3416b828756706d83db86919b732b963a0c05b4861ec0a0c7c33a") => {
+					State::Outdated
+				} // v0.12.0
+				_ => State::Custom,
+			});
 		}
 		if !meta.is_dir() {
 			return Ok(State::Blocked);

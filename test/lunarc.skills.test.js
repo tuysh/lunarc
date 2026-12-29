@@ -73,6 +73,8 @@ test("project skills follow the selected client, work without MCP and never over
 	assert.equal(blocked.status, 1);
 	assert.deepEqual(JSON.parse(blocked.stdout).skills.map((item) => item.state), ["missing", "custom", "current"]);
 	assert.ok(!fs.existsSync(file(guide)));
+	assert.equal(cli(["skills", "install", "isla", "--update"]).status, 1);
+	assert.ok(!fs.existsSync(file(guide)));
 	ok(["skills", "install", "isla", "--only", "lunarc-dev"]);
 	assert.equal(read(guide), ok(["skills", "show", "lunarc-dev"]));
 	assert.equal(read(custom), "Mis instrucciones");
