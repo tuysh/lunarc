@@ -4,6 +4,31 @@ import bpy
 from mathutils import Vector
 
 
+def clean_render(path):
+    """Drop private text, EXIF and timestamps from our own freshly rendered PNG.
+
+    Blender can record the absolute path of the open file even without visible
+    stamps. Copy other chunks verbatim, including color profiles and IDAT.
+    """
+    raw = path.read_bytes()
+    if not raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("Blender no generó un PNG.")
+    clean = bytearray(raw[:8])
+    offset = 8
+    while offset + 12 <= len(raw):
+        end = offset + 12 + int.from_bytes(raw[offset:offset + 4], "big")
+        if end > len(raw):
+            break
+        kind = raw[offset + 4:offset + 8]
+        if kind not in (b"tEXt", b"zTXt", b"iTXt", b"eXIf", b"tIME"):
+            clean.extend(raw[offset:end])
+        if kind == b"IEND":
+            path.write_bytes(clean)
+            return
+        offset = end
+    raise ValueError("El PNG de Blender está incompleto.")
+
+
 def place_copy(target, source, origin):
     """Preserve the full evaluated transform, including shear inherited from a parent."""
     # A new object's matrix_world is decomposed into rotation, scale and
@@ -134,9 +159,11 @@ def render(objects, output, view, resolution, transparent, samples, *, meters=1.
     scene.render.filepath = str(output)
     scene.render.use_compositing = False
     scene.render.use_sequencer = False
+    scene.render.use_stamp_filename = False
     try:
         bpy.context.window.scene = scene
         bpy.ops.render.render(write_still=True, scene=scene.name)
+        clean_render(output)
     finally:
         bpy.context.window.scene = active
         # Remove only the temporary copies. Never purge the user's data blocks.

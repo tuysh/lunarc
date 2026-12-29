@@ -87,6 +87,8 @@ Con `--compare` se renderizan seis imágenes en Cycles a 640 × 640 píxeles, co
 
 En `map.json`, `visual` contiene la diferencia media absoluta por vista. Para el color se multiplica RGB por la opacidad antes de comparar. La opacidad se mide también por separado. Solo cuentan píxeles visibles en al menos una de las dos imágenes. Los valores van de 0 a 1. El visor los expresa en porcentaje. Una vista vacía no tiene una medida válida. Puede haber diferencias por muestreo incluso si los materiales coinciden.
 
+**Antes de compartir.** Desde v0.19.0, Lunarc retira de los renders de `model preview` y `Comparar.html` los campos de texto, EXIF y fecha del PNG que pueden incluir la ruta del `.blend`. Si generaste la comparación con una versión anterior, vuelve a crearla antes de enviarla. Revisa por separado las imágenes originales, los GLB y `Vista.html`. Pueden incluir nombres y metadatos de las texturas de origen.
+
 ### Localizar un cambio pequeño
 
 Con **Ampliar el detalle** ves el cuadrado de 48 × 48 píxeles de mayor diferencia. Lunarc examina todas las posiciones posibles. Para cada píxel toma el mayor de dos valores, la diferencia media de los tres canales de color premultiplicado y la diferencia de opacidad. Calcula el promedio del cuadrado completo, incluido el fondo, para que un único píxel del borde no domine el resultado. Las coordenadas `detail.x` y `detail.y` parten de la esquina superior izquierda de la imagen de 640 × 640.

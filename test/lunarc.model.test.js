@@ -8,6 +8,22 @@ import { fileURLToPath } from "node:url";
 
 import { sandbox } from "./lunarc.fixture.js";
 
+function assertCleanRender(png) {
+	assert.equal(png.subarray(1, 4).toString(), "PNG");
+	const chunks = [];
+	let offset = 8;
+	while (offset < png.length) {
+		const kind = png.toString("ascii", offset + 4, offset + 8);
+		assert.ok(!["tEXt", "zTXt", "iTXt", "eXIf", "tIME"].includes(kind), kind);
+		chunks.push(kind);
+		offset += 12 + png.readUInt32BE(offset);
+	}
+	assert.equal(offset, png.length);
+	assert.equal(chunks[0], "IHDR");
+	assert.ok(chunks.includes("IDAT"));
+	assert.equal(chunks.at(-1), "IEND");
+}
+
 test("model commands are optional, reject unexpected paths and protect existing files before starting Blender", (t) => {
 	const { file, cli, ok, write, read } = sandbox(t);
 	const env = { LUNARC_BLENDER: file("not installed") };
@@ -121,6 +137,7 @@ test("real Blender creates three editable models, verifies GLB and FBX and rende
 	assert.equal(review.issues.length, 0);
 	const preview = run("preview", "crate.glb", "-o", "caja.png", "--size", "192", "--samples", "2", "--transparent");
 	const png = fs.readFileSync(file("caja.png"));
+	assertCleanRender(png);
 	assert.equal(png.readUInt32BE(16), 192);
 	assert.equal(png.readUInt32BE(20), 192);
 	assert.equal(png[25], 6);
@@ -428,6 +445,12 @@ test("map catches procedural channels, extra UVs and several materials before wr
 			const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 			assert.ok(html.includes("script-src 'sha256-" + createHash("sha256").update(script).digest("base64") + "'"));
 			assert.equal((html.match(/iVBORw0KGgo/g) || []).length, 6);
+			const frames = JSON.parse(html.match(/<script id="frames" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+			assert.equal(frames.length, 3);
+			for (const frame of frames) {
+				assertCleanRender(Buffer.from(frame.original, "base64"));
+				assertCleanRender(Buffer.from(frame.returned, "base64"));
+			}
 			assert.match(html, /Añadir captura de Studio/);
 			assert.match(html, /Encuadrar en Studio/);
 			assert.ok(data.visual.every(({ studioCamera }) =>

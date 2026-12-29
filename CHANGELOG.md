@@ -18,6 +18,7 @@ Actualiza con `git pull --ff-only` y `./lunarc setup`. Genera una carpeta nueva 
 ### Corregido
 
 - [Relieve de los materiales](docs/fidelidad.md#si-el-relieve-se-ve-al-revés). Los GLB de `model map` incluyen y comprueban las tangentes donde hay un mapa de normales. El visor conserva la orientación bajo escalas negativas y corrige la dirección del canal verde al estimarla en GLB anteriores.
+- `model preview` y `Comparar.html` eliminan los metadatos de texto, EXIF y fecha de los renders PNG que genera Blender. Vuelve a generar las vistas antiguas antes de compartirlas para evitar revelar la ruta local del archivo.
 
 ## [v0.18.0] - 2026-12-29
 
