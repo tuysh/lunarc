@@ -76,6 +76,10 @@ fn write(root: &Path, format: &str) -> Result<()> {
 }
 
 impl Setup {
+	pub fn client_file(&self) -> Option<&'static str> {
+		self.client.as_deref().map(file_name)
+	}
+
 	pub fn apply(&self, project: &Path) -> Result<()> {
 		let root = project.canonicalize()?;
 		if matches!(self.profile, Profile::None) {

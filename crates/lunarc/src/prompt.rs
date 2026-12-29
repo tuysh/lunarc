@@ -46,7 +46,7 @@ pub fn ask(question: &str, default: Option<&str>) -> Result<String> {
 }
 
 /// Accept a key or the displayed number. The first option is the default.
-pub fn select<'a>(question: &str, options: &'a [(&str, &str)]) -> Result<&'a str> {
+pub fn select<'a>(question: &str, options: &[(&'a str, &str)]) -> Result<&'a str> {
 	let mut err = io::stderr().lock();
 	writeln!(err, "\n  {question}")?;
 	for (index, (key, label)) in options.iter().enumerate() {

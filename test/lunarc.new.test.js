@@ -133,3 +133,54 @@ test("commands find the closest game from a subfolder, stop at Git boundaries an
 	assert.match(cli(["mcp", "status"], inner).stderr, /Falta lunarc.toml/);
 	assert(!JSON.parse(ok(["doctor", "--json"], inner)).checks.some((check) => check.id === "project"));
 });
+
+test("new --dry-run previews the exact manifest and file names for every template without side effects", (t) => {
+	const { dir, file, cli, read, write, ok } = sandbox(t);
+	const env = {
+		HOME: file("home"), XDG_CONFIG_HOME: file("profile"), PATH: file("bin") + ":" + process.env.PATH,
+	};
+	for (const tool of ["npm", "ssh", "vinegar"]) {
+		write("bin/" + tool, '#!/bin/sh\necho called > "$HOME/../executed"\nexit 12\n', 0o755);
+	}
+	fs.mkdirSync(file("home"));
+	for (const template of ["tutorial", "multiplace", "game"]) {
+		for (const language of ["luau", "typescript"]) {
+			const folder = "Proyecto " + template + " " + language;
+			const args = [
+				"new", folder, "--yes", "--template", template, "--language", language, "--port", "40001",
+				"--name", "Viaje de Sol", "--editor", "vscode", "--mcp", "remote", "--client", "vscode",
+				"--host", "dev@studio.invalid",
+			];
+			const state = fs.readdirSync(dir, { recursive: true }).sort();
+			const extra = language === "typescript" ? ["--install"] : [];
+			const plan = cli([...args, "--dry-run", ...extra], { env });
+			assert.equal(plan.status, 0, plan.stderr);
+			assert.deepEqual(fs.readdirSync(dir, { recursive: true }).sort(), state);
+			assert.match(plan.stderr, /Vista previa.*MCP · remote/);
+			assert.doesNotMatch(plan.stderr + plan.stdout, /studio\.invalid/);
+			assert.equal(plan.stderr.includes("npm install"), language === "typescript");
+			const names = [...plan.stderr.matchAll(/^  Archivo · (.+)$/gm)].map(([, path]) => path).sort();
+			assert(names.includes(".vscode/mcp.json") && names.includes(".vscode/tasks.json"));
+			const created = ok(args, { env });
+			assert.match(created, /lunarc dev --build --tunnel/);
+			assert.equal(read(folder, "lunarc.toml"), plan.stdout);
+			assert.deepEqual(fs.readdirSync(file(folder), { recursive: true })
+				.filter(p => fs.statSync(file(folder, p)).isFile()).sort(), names);
+			assert(!fs.existsSync(file("executed")));
+			assert.notEqual(cli([...args, "--dry-run"], { env }).status, 0);
+		}
+	}
+});
+
+test("new --dry-run keeps a blank checkout untouched and validates invalid ports and Studio options", t => {
+	const { file, cli } = sandbox(t);
+	fs.mkdirSync(file("blank/.git"), { recursive: true });
+	const args = ["new", "blank", "--yes", "--dry-run", "--template", "multiplace"];
+	for (const options of [["--port", "65535"], ["--mcp", "remote"], ["--client", "codex"]]) {
+		const result = cli([...args, ...options]);
+		assert.equal(result.status, 2);
+		assert.equal(result.stdout, "");
+	}
+	assert.equal(cli(args).status, 0);
+	assert.deepEqual(fs.readdirSync(file("blank")), [".git"]);
+});

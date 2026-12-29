@@ -401,3 +401,25 @@ test("MCP audits reject links, oversized, deeply nested, non-file and malformed 
 	assert.equal(read("personal/mcp.json"), "TOKENSECRETO");
 	assert.doesNotMatch(ok(["doctor", "Demo", "--share"]), /TOKENSECRETO|personal|lunarc Linux|Demo|codex|cursor/);
 });
+
+test("the wizard distinguishes local Studio gateways and SSH availability without executing them or changing its default", t => {
+	const { file, fake, cli, write } = studio(t);
+	const args = ["new", "--interactive", "--dry-run"];
+	const input = "Islas\n\n1\nluau\n\n";
+	const empty = cli(args, { input });
+	assert.equal(empty.status, 0, empty.stderr);
+	assert.match(empty.stderr, /Vinegar.*sin detectar/);
+	assert.match(empty.stderr, /TuxBlox.*sin detectar/);
+	fake("bin/ssh");
+	fake("bin/vinegar");
+	fake("home/.tuxblox/studio-mcp");
+	write("local data/vinegar/deployment/StudioMCP.exe", "fixture");
+	const found = cli(args, { input });
+	assert.equal(found.status, 0, found.stderr);
+	assert.match(found.stderr, /Vinegar.*StudioMCP.exe detectados/);
+	assert.match(found.stderr, /TuxBlox.*studio-mcp detectado/);
+	assert.match(found.stderr, /SSH.*cliente local detectado/);
+	assert.match(found.stderr, /Vista previa · islas · MCP · none/);
+	assert.equal(found.stdout, empty.stdout);
+	for (const path of ["events", "settings", "islas"]) assert(!fs.existsSync(file(path)));
+});

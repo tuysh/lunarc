@@ -100,6 +100,19 @@ Abre `dist/lobby.rbxlx` o `dist/game.rbxlx` en Studio. Conecta el plugin de Rojo
 
 La plantilla predeterminada `game` crea el mapa `main` en `dist/main.rbxlx`. `--port` selecciona el primer puerto y `--profile` ajusta el compilador. El asistente admite `--interactive` con entrada redirigida. Con `--yes` o sin terminal, Lunarc solo instala paquetes si indicas `--install`. Para crear los archivos sin acceso a la red usa `--no-install`. La carpeta de destino debe estar vacía, salvo por un posible `.git`.
 
+### Revisar el proyecto antes de crearlo
+
+`lunarc new --dry-run` muestra el asistente y permite probar una configuración sin instalar dependencias, crear el proyecto ni cambiar las preferencias de Studio. Puedes probarlo con opciones explícitas.
+
+```bash
+lunarc new islas --template multiplace --language luau --editor vscode \
+  --mcp remote --host estudio --client codex --yes --dry-run
+```
+
+Verás las rutas relativas de los archivos, incluido el del cliente MCP. En la salida estándar se imprime exactamente el contenido previsto de `lunarc.toml` con los mapas, rutas y puertos. Para guardar solo el manifiesto, añade `> vista.toml` y elige un archivo nuevo fuera de la carpeta del juego. Las preguntas y los avisos se muestran por la salida de error. El destino SSH queda fuera de la propuesta.
+
+Para crear el proyecto repite el comando sin `--dry-run`. La vista previa de TypeScript con `--install` muestra el paso de npm. Los archivos que produce npm dependen de la instalación y quedan fuera de la lista.
+
 ### Tu primera misión
 
 Con la plantilla `tutorial` puedes modificar y probar un circuito de tres islas. Para empezar sin instalar paquetes de npm, elige Luau.

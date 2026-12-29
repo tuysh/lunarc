@@ -43,6 +43,8 @@ Las variantes Flatpak usan [`--file-forwarding`](https://docs.flatpak.org/en/lat
 
 En una terminal, `lunarc new` e `init` ofrecen las cuatro opciones. Para cambiar la elección entra en la carpeta de tu proyecto y ejecuta `lunarc mcp setup`. Si trabajas desde el fork, también puedes usar `./lunarc mcp setup /ruta/al/proyecto`. Ninguno de estos pasos inicia Studio ni abre una sesión SSH.
 
+El asistente busca los archivos de Vinegar y TuxBlox y el cliente SSH local sin ejecutar los programas. Las instalaciones detectadas se indican junto a cada opción. Siempre puedes elegir un proveedor que vayas a instalar más tarde. La primera opción sigue siendo **Sin MCP por ahora**. Puedes practicar con [`lunarc new --dry-run`](lunarc.md#revisar-el-proyecto-antes-de-crearlo) y comprobar la conexión real más adelante con `lunarc mcp test`.
+
 | Opción | Preparación | Comando sin preguntas |
 | --- | --- | --- |
 | Sin MCP | Útil para empezar solo con Rojo | `lunarc mcp setup --mcp none --yes` |

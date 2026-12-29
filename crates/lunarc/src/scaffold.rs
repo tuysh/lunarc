@@ -40,6 +40,9 @@ pub struct New {
 	/// Omite la instalación, incluso en el asistente.
 	#[usage(long)]
 	no_install: bool,
+	/// Muestra el TOML y los archivos previstos sin crear nada ni ejecutar npm.
+	#[usage(long)]
+	dry_run: bool,
 	#[usage(flatten)]
 	studio: crate::studio::Options,
 	#[usage(flatten)]
@@ -114,6 +117,12 @@ impl New {
 		let interactive = self.interaction.enabled();
 		if interactive {
 			writeln!(io::stderr(), "\nLunarc · Crear un proyecto de Roblox\n")?;
+			if self.dry_run {
+				writeln!(
+					io::stderr(),
+					"  Vista previa · No se crearán archivos ni se ejecutará npm."
+				)?;
+			}
 		}
 		let name = project_name(self.name, target_name(self.folder.as_deref()), interactive)?;
 		let package = slug(&name);
@@ -123,18 +132,7 @@ impl New {
 			None => PathBuf::from(&package),
 		};
 		check_folder(&folder)?;
-		let template = match self.template.as_deref() {
-			Some(template) => template,
-			None if interactive => prompt::select(
-				"¿Qué quieres crear?",
-				&[
-					("game", "Un juego"),
-					("multiplace", "Lobby y juego con código compartido"),
-					("tutorial", "Mi primera misión · Salta entre tres islas"),
-				],
-			)?,
-			None => "game",
-		};
+		let template = choose_template(self.template.as_deref(), interactive)?;
 		let multiple = template == "multiplace";
 		let tutorial = template == "tutorial";
 		let default = if std::env::var_os("LUNARC_LUAU_ONLY").is_some() {
@@ -154,7 +152,10 @@ impl New {
 		let studio = self.studio.choose(interactive, false)?;
 		let install = language == Language::Typescript
 			&& (self.install
-				|| (interactive && !self.no_install && prompt::confirm("¿Instalar las dependencias con npm?", true)?));
+				|| (!self.dry_run
+					&& interactive
+					&& !self.no_install
+					&& prompt::confirm("¿Instalar las dependencias con npm?", true)?));
 
 		let mut manifest = manifest(
 			&name,
@@ -167,40 +168,100 @@ impl New {
 			manifest.push_str(include_str!("../templates/tutorial/contract.toml.template"));
 		}
 
-		fs::create_dir_all(&folder)?;
-		write(&folder, FILE, &manifest)?;
-		write(&folder, ".gitignore", include_str!("../templates/gitignore"))?;
-		sources(&folder, &name, &package, places, language, tutorial)?;
+		let target = Target {
+			root: &folder,
+			preview: self.dry_run,
+		};
+		if self.dry_run {
+			writeln!(
+				io::stderr(),
+				"Vista previa · {} · MCP · {}",
+				folder.display(),
+				studio.profile.name()
+			)?;
+		}
+		write(&target, FILE, &manifest)?;
+		write(&target, ".gitignore", include_str!("../templates/gitignore"))?;
+		sources(&target, &name, &package, places, language, tutorial)?;
 		let mut guide = readme(&name, places, port, language);
 		if tutorial {
 			guide.push_str(include_str!("../templates/tutorial/mission.md.template"));
 		}
-		write(&folder, "README.md", &guide)?;
+		write(&target, "README.md", &guide)?;
+		let aliases: Vec<_> = places.iter().map(|&alias| (alias, true)).collect();
+		if self.dry_run {
+			preview_extras(studio.client_file(), self.editor, language, &aliases, install)?;
+			write!(io::stdout(), "{manifest}")?;
+			return Ok(0);
+		}
 		writeln!(io::stdout(), "\nCreado {name} en {}", folder.canonicalize()?.display())?;
 		studio.apply(&folder)?;
 		if let Some(editor) = self.editor {
-			let aliases: Vec<_> = places.iter().map(|&alias| (alias, true)).collect();
 			editor.configure(&folder, language, &aliases, false)?;
 		}
 		if install {
 			install_dependencies(&folder)?;
 		}
-		writeln!(io::stdout(), "Desde la carpeta del proyecto:")?;
-		if !install && language == Language::Typescript {
-			writeln!(io::stdout(), "  npm install --ignore-scripts")?;
-		}
-		writeln!(io::stdout(), "  lunarc check\n  lunarc test\n  lunarc dev --build")?;
-		if tutorial {
-			writeln!(
-				io::stdout(),
-				"  Misión · Abre dist/main.rbxlx y pulsa Play. Salta al puente naranja y a la meta violeta."
-			)?;
-		}
-		for (i, alias) in places.iter().enumerate() {
-			writeln!(io::stdout(), "  Rojo · {alias} → 127.0.0.1:{}", usize::from(port) + i)?;
-		}
+		next_steps(
+			language,
+			install,
+			tutorial,
+			places,
+			port,
+			matches!(studio.profile, crate::studio::profile::Profile::Remote { .. }),
+		)?;
 		Ok(0)
 	}
+}
+
+fn choose_template(template: Option<&str>, interactive: bool) -> Result<&str> {
+	Ok(match template {
+		Some(template) => template,
+		None if interactive => prompt::select(
+			"¿Qué quieres crear?",
+			&[
+				("game", "Un juego"),
+				("multiplace", "Lobby y juego con código compartido"),
+				("tutorial", "Mi primera misión · Salta entre tres islas"),
+			],
+		)?,
+		None => "game",
+	})
+}
+
+fn next_steps(
+	language: Language,
+	install: bool,
+	tutorial: bool,
+	places: &[&str],
+	port: u16,
+	remote: bool,
+) -> Result<()> {
+	writeln!(io::stdout(), "Desde la carpeta del proyecto")?;
+	if !install && language == Language::Typescript {
+		writeln!(io::stdout(), "  npm install --ignore-scripts")?;
+	}
+	let tunnel = if remote { " --tunnel" } else { "" };
+	writeln!(
+		io::stdout(),
+		"  lunarc check\n  lunarc test\n  lunarc dev --build{tunnel}"
+	)?;
+	let reuse = if language == Language::Typescript {
+		" --no-compile"
+	} else {
+		""
+	};
+	writeln!(io::stdout(), "  En otra terminal · lunarc test --watch{reuse}")?;
+	if tutorial {
+		writeln!(
+			io::stdout(),
+			"  Misión · Abre dist/main.rbxlx y pulsa Play. Salta al puente naranja y a la meta violeta."
+		)?;
+	}
+	for (i, alias) in places.iter().enumerate() {
+		writeln!(io::stdout(), "  Rojo · {alias} → 127.0.0.1:{}", usize::from(port) + i)?;
+	}
+	Ok(())
 }
 
 fn check_folder(folder: &Path) -> Result<()> {
@@ -225,8 +286,42 @@ fn check_folder(folder: &Path) -> Result<()> {
 	Ok(())
 }
 
-fn write(root: &Path, name: &str, text: &str) -> Result<()> {
-	let path = root.join(name);
+struct Target<'a> {
+	root: &'a Path,
+	preview: bool,
+}
+
+fn preview_extras(
+	client: Option<&str>,
+	editor: Option<crate::editor::Kind>,
+	language: Language,
+	aliases: &[(&str, bool)],
+	install: bool,
+) -> Result<()> {
+	if let Some(client) = client {
+		preview(client)?;
+	}
+	if let Some(editor) = editor {
+		for (name, _) in editor.files(language, aliases) {
+			preview(name)?;
+		}
+	}
+	if install {
+		writeln!(io::stderr(), "  Paso previsto · npm install --ignore-scripts")?;
+	}
+	Ok(())
+}
+
+fn preview(name: &str) -> Result<()> {
+	writeln!(io::stderr(), "  Archivo · {name}")?;
+	Ok(())
+}
+
+fn write(target: &Target<'_>, name: &str, text: &str) -> Result<()> {
+	if target.preview {
+		return preview(name);
+	}
+	let path = target.root.join(name);
 	if let Some(parent) = path.parent() {
 		fs::create_dir_all(parent)?;
 	}
@@ -289,7 +384,7 @@ fn package_json(name: &str) -> Result<String> {
 }
 
 fn sources(
-	folder: &Path,
+	folder: &Target<'_>,
 	name: &str,
 	package: &str,
 	places: &[&str],
@@ -353,7 +448,7 @@ fn sources(
 	Ok(())
 }
 
-fn mission(folder: &Path, language: Language, literal: &str) -> Result<()> {
+fn mission(folder: &Target<'_>, language: Language, literal: &str) -> Result<()> {
 	let (ext, config, server, client) = match language {
 		Language::Luau => (
 			"luau",
@@ -377,7 +472,7 @@ fn mission(folder: &Path, language: Language, literal: &str) -> Result<()> {
 	write(folder, &format!("src/client/main.client.{ext}"), client)
 }
 
-fn starter(folder: &Path, alias: &str, multiple: bool, language: Language) -> Result<()> {
+fn starter(folder: &Target<'_>, alias: &str, multiple: bool, language: Language) -> Result<()> {
 	let prefix = if multiple { format!("{alias}/") } else { String::new() };
 	let shared = if multiple { "../../shared" } else { "../shared" };
 	let (extension, server, client) = match language {

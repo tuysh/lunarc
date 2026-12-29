@@ -18,6 +18,8 @@ lunarc new
 
 El asistente te pide el nombre, la carpeta, la plantilla, el lenguaje y la conexión con Studio. Puedes crear un juego, separar el lobby y el juego con módulos compartidos o empezar con [una misión de saltos](docs/lunarc.md#tu-primera-misión) con pruebas incluidas. Usa `lunarc help new` para ver las opciones y [activa el autocompletado](docs/lunarc.md#ayuda-y-autocompletado) en tu terminal.
 
+Con [`lunarc new --dry-run`](docs/lunarc.md#revisar-el-proyecto-antes-de-crearlo) puedes recorrer el asistente y revisar los archivos y puertos sin crear carpetas ni guardar preferencias. Las opciones de MCP indican qué herramientas se han detectado en Linux.
+
 ```bash
 # Desde la carpeta del juego
 lunarc check

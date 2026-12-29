@@ -47,10 +47,14 @@ impl Editor {
 }
 
 impl Kind {
-	pub fn configure(self, root: &Path, language: Language, aliases: &[(&str, bool)], print: bool) -> Result<()> {
-		let files = match self {
+	pub fn files(self, language: Language, aliases: &[(&str, bool)]) -> [(&'static str, Value); 3] {
+		match self {
 			Self::Vscode => vscode(language, aliases),
-		};
+		}
+	}
+
+	pub fn configure(self, root: &Path, language: Language, aliases: &[(&str, bool)], print: bool) -> Result<()> {
+		let files = self.files(language, aliases);
 		if print {
 			let files = std::collections::BTreeMap::from(files);
 			writeln!(io::stdout(), "{}", serde_json::to_string_pretty(&files)?)?;

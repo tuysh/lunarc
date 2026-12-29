@@ -18,6 +18,7 @@ Uso desde Linux
   lunarc doctor [PROYECTO] --share        Resume los estados sin mensajes ni datos del proyecto
   lunarc rehearse [--json]                Ensaya en local con dos mapas y SSH y MCP simulados
   lunarc new [CARPETA] [--name NOMBRE]    Crea un juego con --language typescript o luau
+    --dry-run                              Previsualiza el manifiesto y los archivos sin instalar
   lunarc init [PROYECTO] [--dry-run]      Previsualiza o importa mapas existentes en lunarc.toml
   lunarc editor vscode [PROYECTO] [--print] Prepara tareas y ajustes para VS Code
   lunarc studio plugin [--dir CARPETA]    Localiza el plugin de Rojo. Usa --install para copiarlo

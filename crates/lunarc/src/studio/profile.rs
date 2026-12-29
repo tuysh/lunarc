@@ -81,24 +81,49 @@ pub struct Setup {
 }
 
 impl Options {
+	fn select_provider(&self) -> Result<&'static str> {
+		// Constructing the commands checks the local installation only. Keep the
+		// explicit opt-in and the same default even if all providers are present.
+		let vinegar = Profile::Vinegar {
+			installation: self.vinegar.unwrap_or_default(),
+		};
+		let tuxblox = Profile::Tuxblox {
+			gateway: self.gateway.clone(),
+		};
+		let vinegar = if vinegar.command().is_ok() {
+			"Vinegar · lanzador y StudioMCP.exe detectados"
+		} else {
+			"Vinegar, nativo o Flatpak · sin detectar"
+		};
+		let tuxblox = if tuxblox.command().is_ok() {
+			"TuxBlox · studio-mcp detectado"
+		} else {
+			"TuxBlox · sin detectar"
+		};
+		let remote = if super::transport::find("ssh").is_some() {
+			"En otro equipo por SSH · cliente local detectado"
+		} else {
+			"En otro equipo por SSH · falta el cliente local"
+		};
+		writeln!(
+			io::stderr(),
+			"\n  MCP permite que un cliente de IA lea y modifique el lugar abierto."
+		)?;
+		prompt::select(
+			"¿Quieres usar el MCP de Roblox Studio?",
+			&[
+				("none", "Sin MCP por ahora"),
+				("vinegar", vinegar),
+				("tuxblox", tuxblox),
+				("remote", remote),
+			],
+		)
+	}
+
 	pub fn choose(self, interactive: bool, standalone: bool) -> Result<Setup> {
 		let method = match self.mcp.as_deref() {
 			Some(method) => method,
-			None if interactive => {
-				writeln!(
-					io::stderr(),
-					"\n  MCP permite que un cliente de IA lea y modifique el lugar abierto."
-				)?;
-				prompt::select(
-					"¿Quieres usar el MCP de Roblox Studio?",
-					&[
-						("none", "Sin MCP por ahora"),
-						("vinegar", "Vinegar, nativo o Flatpak"),
-						("tuxblox", "TuxBlox"),
-						("remote", "En otro equipo por SSH"),
-					],
-				)?
-			}
+			None if interactive => self.select_provider()?,
 			None if standalone => return Err("Indica --mcp none, vinegar, tuxblox o remote.".into()),
 			None => "none",
 		};
