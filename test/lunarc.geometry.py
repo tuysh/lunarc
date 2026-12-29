@@ -8,12 +8,23 @@ import numpy as np
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(sys.argv[-1]).resolve()))
 import map_geometry as geom
+import map_compare
 
 # Blender 4.0 has the API, but the array starts empty on a fresh mesh.
 cube = bpy.context.object
 corners = geom.corner_normals(cube.data)
 assert corners.shape == (len(cube.data.loops), 3)
 assert np.allclose(np.linalg.norm(corners, axis=1), 1.0)
+
+# The window covers every possible offset, not just multiples of its size.
+side, width = map_compare.SIZE, map_compare.WINDOW
+delta = np.zeros((side, side, 4), dtype=np.float32)
+assert map_compare.detail(delta.reshape(-1, 4))["error"] == 0
+for x, y, channel in [(0, 0, 3), (125, 27, 0), (side-width, side-width, 3)]:
+    delta.fill(0)
+    delta[::-1][y:y+width, x:x+width, channel] = 0.75
+    loc = map_compare.detail(delta.reshape(-1, 4))
+    assert loc == {"x": x, "y": y, "size": width, "error": 0.75 if channel == 3 else 0.25}, loc
 
 positions = np.array([[[0, 0, 0], [2, 0, 0], [1, 1, 0]], [[0, 2, 0], [1, 1, 0], [2, 2, 0]]], dtype=float)
 normals = np.tile([0.0, 0.0, 1.0], (2, 3, 1))

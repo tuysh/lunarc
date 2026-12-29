@@ -417,6 +417,11 @@ test("map catches procedural channels, extra UVs and several materials before wr
 		assert.ok(doc.materials[0].pbrMetallicRoughness.baseColorTexture);
 		if (compare.length) {
 			assert.deepEqual(data.visual.map(({ view }) => view), ["iso", "reverse", "top"]);
+			assert.ok(data.visual.every(({ detail }) => detail.size === 48 && detail.error > 0 && detail.error <= 1));
+			ok(["model", "verify", model, "--max-color-error", "7", "--max-detail-error", "100"]);
+			const tight = cli(["model", "verify", model, "--max-detail-error", "0", "--json"]);
+			assert.equal(tight.status, 1);
+			assert.equal(JSON.parse(tight.stdout).issues[0].code, "MAP_DETAIL_ERROR");
 			assert.ok(data.visual.every(({ color, opacity, pixels }) => color < 0.07 && opacity < 0.01 && pixels > 50000));
 			const html = fs.readFileSync(file(model, "Comparar.html"), "utf8");
 			assert.ok(!html.includes(dir));
@@ -518,6 +523,8 @@ test("map detects shape changes at constant counts and preserves smooth normals 
 	assert.match(cli(optional("cutout", "--compare-mesh", "otra"), options).stdout, /única malla/);
 	const mask = JSON.parse(ok(optional("cutout", "--bake", "256", "--compare-mesh", "Azulejo", "--zones-only"), renderOptions));
 	assert.deepEqual(mask.visualFocus, { id: "Z001_0001", name: "Azulejo" });
+	const narrow = JSON.parse(ok(["model", "verify", "cutout", "--max-opacity-error", "9", "--json"]));
+	assert.equal(narrow.visualCheck.mesh, mask.visualFocus.id);
 	assert.equal(mask.appearance.corners, mask.triangles * 3);
 	assert.equal(mask.appearance.textureChannels, 2);
 	assert.equal(mask.visual.length, 3);

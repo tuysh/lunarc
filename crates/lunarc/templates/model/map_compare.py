@@ -14,6 +14,7 @@ import studio_light
 VIEWS = ("iso", "reverse", "top")
 SIZE = 640
 SAMPLES = 12
+WINDOW = 48
 
 
 def reference(directory, objects, meters):
@@ -38,6 +39,20 @@ def rgba(path):
         bpy.data.images.remove(image)
 
 
+def detail(delta):
+    """Find the most changed square. Coordinates start at the top left in HTML."""
+    score = np.maximum(delta[:, :3].mean(axis=1), delta[:, 3])
+    # Blender returns the bottom row first. Include empty pixels in a patch so
+    # one noisy pixel on the silhouette cannot win by having no neighbours.
+    rows = score.reshape((SIZE, SIZE))[::-1]
+    sums = np.zeros((SIZE + 1, SIZE + 1), dtype=np.float64)
+    sums[1:, 1:] = rows.cumsum(axis=0, dtype=np.float64).cumsum(axis=1)
+    w = WINDOW
+    areas = sums[w:, w:] + sums[:-w, :-w] - sums[:-w, w:] - sums[w:, :-w]
+    y, x = np.unravel_index(areas.argmax(), areas.shape)
+    return {"x": int(x), "y": int(y), "size": w, "error": float(np.clip(areas[y, x] / (w * w), 0, 1))}
+
+
 def metrics(original, result):
     # Compare premultiplied, display-referred RGB. Transparent background
     # pixels must not dilute the error for narrow meshes or sparse maps.
@@ -45,9 +60,11 @@ def metrics(original, result):
     selected = (before[:, 3] > 0) | (after[:, 3] > 0)
     count = int(np.count_nonzero(selected))
     if not count:
-        return {"pixels": 0, "color": None, "opacity": None}
-    delta = np.abs(before[selected] - after[selected])
-    return {"pixels": count, "color": float(np.mean(delta[:, :3])), "opacity": float(np.mean(delta[:, 3]))}
+        return {"pixels": 0, "color": None, "opacity": None, "detail": None}
+    delta = np.abs(before - after)
+    visible = delta[selected]
+    return {"pixels": count, "color": float(np.mean(visible[:, :3])), "opacity": float(np.mean(visible[:, 3])),
+            "detail": detail(delta)}
 
 
 def encoded(path):

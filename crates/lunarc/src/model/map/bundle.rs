@@ -159,7 +159,8 @@ pub(super) struct Bundle {
 	collisions: usize,
 	spawns: usize,
 	viewer: bool,
-	visual: Option<Vec<Value>>,
+	pub(super) visual: Option<[super::visual::Frame; 3]>,
+	pub(super) visual_focus: Option<super::visual::Focus>,
 	artifacts: Vec<Artifact>,
 }
 
@@ -168,6 +169,23 @@ fn valid_center(center: [f64; 3]) -> bool {
 }
 
 impl Bundle {
+	fn has_visual(&self) -> Result<bool> {
+		if self.visual.as_ref().is_some_and(|frames| !super::visual::valid(frames)) {
+			return Err(BAD_MAP.into());
+		}
+		if let Some(focus) = &self.visual_focus
+			&& (self.visual.is_none()
+				|| !self
+					.zones
+					.iter()
+					.flat_map(|zone| &zone.meshes)
+					.any(|mesh| mesh.id == focus.id))
+		{
+			return Err(BAD_MAP.into());
+		}
+		Ok(self.visual.is_some())
+	}
+
 	fn validate(&self) -> Result<()> {
 		if self.action != "map" || self.schema_version != 1 || !self.ok || self.dry_run || self.mesh_count == 0 {
 			return Err(BAD_MAP.into());
@@ -185,7 +203,7 @@ impl Bundle {
 		if self.viewer {
 			expected.insert("Vista.html".into());
 		}
-		if self.visual.is_some() {
+		if self.has_visual()? {
 			expected.insert("Comparar.html".into());
 		}
 		let separate = self.zones_only || self.zones.iter().filter(|z| !z.meshes.is_empty()).count() > 1;

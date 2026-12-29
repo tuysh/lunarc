@@ -12,9 +12,19 @@ pub(super) fn verification(data: &Value, digest: &mut Digest, shown: u64) -> Res
 		return Err(INVALID.into());
 	}
 	digest.push(format!("archivos={verified}/{files}"));
+	let visual = &data["visualCheck"];
+	let visual_failures = if visual.is_null() {
+		0
+	} else {
+		if verified != files {
+			return Err(INVALID.into());
+		}
+		visual_summary(visual, digest)?
+	};
+	let shown = shown.checked_sub(visual_failures).ok_or(INVALID)?;
 	let check = &data["comparison"];
 	if check.is_null() {
-		if files - verified != shown {
+		if files - verified != shown || digest.ok != (shown == 0 && visual_failures == 0) {
 			return Err(INVALID.into());
 		}
 		return Ok(());
@@ -27,7 +37,7 @@ pub(super) fn verification(data: &Value, digest: &mut Digest, shown: u64) -> Res
 	if verified != files
 		|| matched.checked_add(missing) != Some(expected)
 		|| expected == 0
-		|| digest.ok != (failures == 0)
+		|| digest.ok != (failures == 0 && visual_failures == 0)
 		|| missing > failures
 		|| failures.checked_sub(omitted) != Some(shown)
 	{
@@ -57,6 +67,31 @@ pub(super) fn verification(data: &Value, digest: &mut Digest, shown: u64) -> Res
 	}
 	digest.total = digest.total.checked_add(usize::try_from(omitted)?).ok_or(INVALID)?;
 	Ok(())
+}
+
+fn visual_summary(visual: &Value, digest: &mut Digest) -> Result<u64> {
+	let failures = number(&visual["failures"])?;
+	let results = visual["results"].as_array().filter(|r| r.len() <= 3).ok_or(INVALID)?;
+	if failures > 6 || (results.is_empty() && failures == 0) {
+		return Err(INVALID.into());
+	}
+	if !visual["mesh"].is_null() {
+		digest.push(format!("comparación={}", key(&visual["mesh"])?));
+	}
+	for row in results {
+		let percent = |value: &Value| value.as_f64().filter(|x| (0.0..=100.0).contains(x)).ok_or(INVALID);
+		let metric = row["metric"]
+			.as_str()
+			.filter(|m| matches!(*m, "color" | "opacidad" | "detalle"))
+			.ok_or(INVALID)?;
+		let view = key(&row["view"])?;
+		digest.push(format!(
+			"máx. {metric}={:.3}% ({view}) límite={:.3}%",
+			percent(&row["percent"])?,
+			percent(&row["limitPercent"])?
+		));
+	}
+	Ok(failures)
 }
 
 pub(super) fn appearance(data: &Value, digest: &mut Digest) -> Result<()> {
@@ -95,11 +130,20 @@ pub(super) fn appearance(data: &Value, digest: &mut Digest) -> Result<()> {
 					.map(|x| x * 100.0)
 					.ok_or(INVALID)
 			};
-			digest.push(format!(
+			let mut line = format!(
 				"{view} · diferencia color={:.2}% opacidad={:.2}%",
 				percent("color")?,
 				percent("opacity")?
-			));
+			);
+			if !frame["detail"].is_null() {
+				use std::fmt::Write as _;
+				let peak = frame["detail"]["error"]
+					.as_f64()
+					.filter(|x| (0.0..=1.0).contains(x))
+					.ok_or(INVALID)?;
+				write!(line, " detalle={:.2}%", peak * 100.0)?;
+			}
+			digest.push(line);
 		}
 	}
 	Ok(())

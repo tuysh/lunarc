@@ -1,0 +1,160 @@
+//! Opt-in limits for the three rendered reference pairs stored in map.json.
+//! These are Blender measurements, independent of the saved Studio copy.
+
+use std::io::Write;
+
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use super::bundle::Bundle;
+use crate::Result;
+
+const VIEWS: [&str; 3] = ["iso", "reverse", "top"];
+const WIDTH: u32 = 640;
+const WINDOW: u32 = 48;
+
+#[derive(Deserialize)]
+pub(super) struct Focus {
+	pub(super) id: String,
+}
+
+#[derive(Deserialize)]
+struct Detail {
+	x: u32,
+	y: u32,
+	size: u32,
+	error: f64,
+}
+
+#[derive(Deserialize)]
+pub(super) struct Frame {
+	view: String,
+	pixels: u32,
+	color: Option<f64>,
+	opacity: Option<f64>,
+	detail: Option<Detail>,
+}
+
+pub(super) fn valid(frames: &[Frame; 3]) -> bool {
+	frames.iter().zip(VIEWS).all(|(f, view)| {
+		let bounded = |v| (0.0..=1.0).contains(&v);
+		f.view == view
+			&& f.pixels <= WIDTH * WIDTH
+			&& if f.pixels == 0 {
+				f.color.is_none() && f.opacity.is_none() && f.detail.is_none()
+			} else {
+				f.color.is_some_and(bounded)
+					&& f.opacity.is_some_and(bounded)
+					&& f.detail.as_ref().is_none_or(|spot| {
+						spot.size == WINDOW
+							&& spot.x <= WIDTH - WINDOW
+							&& spot.y <= WIDTH - WINDOW
+							&& bounded(spot.error)
+					})
+			}
+	})
+}
+
+#[derive(Debug, usage_rs::Args)]
+pub(super) struct Limits {
+	/// Máxima diferencia media de color por vista de --compare, de 0 a 100 %.
+	#[usage(long = "max-color-error", value_name = "PORCENTAJE")]
+	color: Option<f64>,
+	/// Máxima diferencia media de opacidad por vista de --compare, de 0 a 100 %.
+	#[usage(long = "max-opacity-error", value_name = "PORCENTAJE")]
+	opacity: Option<f64>,
+	/// Límite del mayor cambio en un cuadrado de 48 × 48 píxeles, de 0 a 100 %.
+	#[usage(long = "max-detail-error", value_name = "PORCENTAJE")]
+	detail: Option<f64>,
+}
+
+impl Limits {
+	pub(super) fn check(&self, bundle: &Bundle, report: &mut Value) -> Result<()> {
+		let limits = [
+			(self.color, "color", "MAP_COLOR_ERROR"),
+			(self.opacity, "opacidad", "MAP_OPACITY_ERROR"),
+			(self.detail, "detalle", "MAP_DETAIL_ERROR"),
+		];
+		if limits.iter().all(|(n, _, _)| n.is_none()) {
+			return Ok(());
+		}
+		if limits
+			.iter()
+			.any(|(n, _, _)| n.is_some_and(|v| !(0.0..=100.0).contains(&v)))
+		{
+			return Err("Indica un porcentaje entre 0 y 100 para cada límite visual. Usa 2 para un 2 %.".into());
+		}
+		let frames = bundle
+			.visual
+			.as_ref()
+			.ok_or("Falta la comparación visual. Genera la entrega con --compare o --compare-mesh.")?;
+		let mut results = vec![];
+		let mut issues = vec![];
+		for frame in frames.iter().filter(|f| f.pixels == 0) {
+			issues.push(json!({
+				"severity":"error","code":"MAP_EMPTY_VIEW","object":frame.view,
+				"message":"Vista sin píxeles visibles. Comprueba el encuadre y la opacidad antes de validar los límites."
+			}));
+		}
+		for (index, (limit, name, code)) in limits.into_iter().enumerate() {
+			let Some(limit) = limit else { continue };
+			let mut peak: Option<(&str, f64)> = None;
+			for frame in frames.iter().filter(|f| f.pixels > 0) {
+				let value = match index {
+					0 => frame.color,
+					1 => frame.opacity,
+					_ => frame.detail.as_ref().map(|spot| spot.error),
+				}
+				.ok_or("Falta la medida de detalle. Repite --compare con una versión actual de Lunarc.")?;
+				if peak.is_none_or(|(_, v)| v < value) {
+					peak = Some((&frame.view, value));
+				}
+			}
+			if let Some((view, value)) = peak {
+				let percent = value * 100.0;
+				results.push(json!({"metric":name, "view":view, "percent":percent, "limitPercent":limit}));
+				if value > limit / 100.0 {
+					issues.push(json!({
+						"severity":"error","code":code,"object":view,
+						"message":format!("Se superó el límite de {name}. Abre Comparar.html y revisa esta vista.")
+					}));
+				}
+			}
+		}
+		if !issues.is_empty() {
+			report["ok"] = json!(false);
+		}
+		report["visualCheck"] = json!({
+			"failures":issues.len(), "results":results,
+			"mesh":bundle.visual_focus.as_ref().map(|f| f.id.as_str()),
+		});
+		report["issues"]
+			.as_array_mut()
+			.ok_or("Informe de mapa inválido.")?
+			.extend(issues);
+		Ok(())
+	}
+}
+
+pub(super) fn summary(visual: &Value, out: &mut impl Write) -> Result<()> {
+	let Some(items) = visual["results"].as_array() else {
+		return Ok(());
+	};
+	let scope = visual["mesh"].as_str().unwrap_or("selección completa");
+	writeln!(
+		out,
+		"Comparación en Blender · {scope} · {} incidencias",
+		visual["failures"]
+	)?;
+	for item in items {
+		writeln!(
+			out,
+			"Máximo de {} · {} · {:.4} % · límite {} %",
+			item["metric"].as_str().unwrap_or_default(),
+			item["view"].as_str().unwrap_or_default(),
+			item["percent"].as_f64().unwrap_or_default(),
+			item["limitPercent"]
+		)?;
+	}
+	Ok(())
+}

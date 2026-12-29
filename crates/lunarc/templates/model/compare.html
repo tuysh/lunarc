@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-6JUUt5Rv/bWOX/VAcfD7kZmdeorQ5Gxd3o8akMrXDYE='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-8jpotaVlZWSUbjan+o38c1/vgyHnCoIOQY8ZxahDyB4='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Lunarc · Comparar Blender y GLB</title>
 <style>
 :root{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#162239;background:#f2f4fa;--muted:#5f6d85;--edge:#d8dfeb;--accent:#5341c5;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;font-variant-numeric:tabular-nums}
@@ -44,6 +44,8 @@ canvas{display:block;width:100%;height:100%}
 #split:before{content:"";position:absolute;left:calc(50% - 1px);width:2px;height:100%;background:white;box-shadow:0 0 0 1px #2a335c20}
 #split b{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;border-radius:50%;height:36px;width:36px;background:#5743c9;color:white;box-shadow:0 2px 12px #1d235246;border:2px solid white}
 #split svg{width:20px;height:20px;stroke-width:2.2}
+#stage.drag #split b{top:15%}
+#focusChange[aria-pressed=true] .plus{display:none}
 .tag{position:absolute;top:18px;background:#15223be6;color:white;border:1px solid #ffffff38;border-radius:7px;line-height:1;letter-spacing:.2px;font-size:12px;font-weight:600;padding:9px 12px;pointer-events:none}
 #left{left:18px}
 #right{right:18px}
@@ -58,6 +60,10 @@ aside h3{font-size:14px;margin:0 0 8px}
 .readout strong{font:600 18px var(--mono);color:#5846bc}
 .track{height:5px;background:#ebedf7;border-radius:5px;overflow:hidden}
 .track span{display:block;height:100%;background:#7462db;min-width:0}
+#detail{margin:18px 0 0;border-top:1px solid var(--edge);padding-top:16px}
+#detail span{font-weight:600}
+#focusChange{width:100%;font-size:13px;color:#433592;background:#f2efff;min-height:38px}
+#focusChange:hover:not(:disabled),#focusChange[aria-pressed=true]{background:#e6e0ff}
 hr{height:1px;background:var(--edge);border:0;margin:20px 0}
 .note{background:#f2f0ff;color:#413887;padding:13px;margin-top:16px;border-radius:9px;font-size:12px}
 details{margin:14px 0 0}
@@ -141,7 +147,14 @@ details p{margin-top:8px;font-size:12px}
           <div class="readout">Opacidad<strong id="opacity">—</strong></div>
           <div class="track"><span id="opacityTrack"></span></div>
         </div>
-        <details><summary>Cómo leer los valores</summary><p>La media de las diferencias absolutas usa los píxeles visibles en alguna imagen. El color se pondera por la opacidad. Las barras van de 0 a 100 %. Una diferencia pequeña puede ocultar un detalle importante. Los reflejos y el ruido del render también influyen.</p></details>
+        <div id="detail" hidden>
+          <div class="readout"><span>Mayor cambio local</span><strong id="score">—</strong></div>
+          <button id="focusChange" aria-pressed="false" disabled>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5M5 8h6"/><path class="plus" d="M8 5v6"/></svg>
+            <span id="focusLabel">Ampliar el detalle</span>
+          </button>
+        </div>
+        <details><summary>Cómo leer los valores</summary><p>Color y opacidad son medias de los píxeles visibles en alguna imagen. Las barras van de 0 a 100 %. Para el cambio local se busca el cuadrado de 48 × 48 píxeles con mayor diferencia media. Se toma el mayor cambio de color u opacidad por píxel y se incluye el fondo del cuadrado. Los reflejos y el ruido del render también influyen.</p></details>
       </section>
       <hr>
       <section>
@@ -159,6 +172,8 @@ const source = JSON.parse(el("frames").textContent);
 const stage = el("stage"), slider = el("split"), canvas = document.querySelector("canvas");
 const ctx = canvas.getContext("2d");
 let current = 0, mode = "split", ratio = 50, zoom = 1, pan = [0,0], drag, images, request = 0;
+let focused = false;
+const find = el("focusChange");
 const pct = n => n == null ? "—" : n.toLocaleString("es-ES",{style:"percent",minimumFractionDigits:2,maximumFractionDigits:2});
 function img(base64){
   const image = new Image();
@@ -187,6 +202,10 @@ function paint(){
   const w=stage.clientWidth,h=stage.clientHeight,r=Math.min(2,devicePixelRatio||1),both=mode==="pair";
   const cols=both?2:1, panel=w/cols;
   const size=Math.min(panel,h)*zoom;
+  const detail=source[current].detail;
+  find.setAttribute("aria-pressed",String(focused));
+  el("focusLabel").textContent=focused?"Volver al encuadre":"Ampliar el detalle";
+  if(focused) pan=[detail.x,detail.y].map(v=>size*(.5-(v+detail.size/2)/640));
   pan=pan.map((v,i)=>Math.max(-size*.42,Math.min(size*.42,v)));
   canvas.width=Math.floor(w*r); canvas.height=Math.floor(h*r);
   ctx.scale(r,r);
@@ -214,10 +233,26 @@ function paint(){
   }else{
     draw(images[0],0,split,w/2);draw(images[1],split,w,w/2);
   }
+  if(focused) {
+    ctx.save();
+    const px=size/640, length=detail.size*px+6;
+    for(let i=0;i<cols;i++){
+      const x=panel*(i+.5)-size/2+pan[0]+detail.x*px-3;
+      const y=(h-size)/2+pan[1]+detail.y*px-3;
+      ctx.lineWidth=4;ctx.strokeStyle="#19213cc9";ctx.strokeRect(x,y,length,length);
+      ctx.lineWidth=2;ctx.strokeStyle="#ffe288";ctx.strokeRect(x,y,length,length);
+    }
+    ctx.restore();
+  }
 }
 async function load(index){
+  if(focused)zoom=1;
+  focused=false;
   current=index;
   const data=source[index], ticket=++request;
+  find.disabled=true;
+  el("detail").hidden=!data.detail;
+  el("score").textContent=pct(data.detail?.error);
   images=null;paint();
   document.querySelectorAll("[data-view]").forEach((b,i)=>b.setAttribute("aria-pressed",String(i===index)));
   el("angle").textContent="Vista 0"+(index+1)+" / 03";
@@ -228,6 +263,7 @@ async function load(index){
   }
   const [a,b]=await Promise.all([img(data.original),img(data.returned)]);
   if(ticket!==request) return;
+  find.disabled=!(data.detail?.error>0);
   images=[a,b,difference(a,b)];paint();
 }
 document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{pan=[0,0];load(Number(b.dataset.view))});
@@ -236,7 +272,11 @@ document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{
   document.querySelectorAll("[data-mode]").forEach(v=>v.setAttribute("aria-pressed",String(v===b)));
   paint();
 });
-function setZoom(n){zoom=Math.min(4,Math.max(1,n));if(zoom===1)pan=[0,0];paint()}
+find.onclick=()=>{
+  focused=!focused; ratio=50; zoom=focused?4:1; pan=[0,0]; paint();
+  stage.scrollIntoView({block:"nearest"});
+};
+function setZoom(n){focused=false;zoom=Math.min(4,Math.max(1,n));if(zoom===1)pan=[0,0];paint()}
 el("in").onclick=()=>setZoom(zoom+.5);
 el("out").onclick=()=>setZoom(zoom-.5);
 el("reset").onclick=()=>{ratio=50;setZoom(1)};
@@ -256,7 +296,7 @@ stage.onpointerdown=e=>{
 function move(e){
   if(!drag||drag.id!==e.pointerId)return;
   if(drag.adjust) setRatio(100*(e.clientX-stage.getBoundingClientRect().left)/stage.clientWidth);
-  else{pan=[drag.pos[0]+e.clientX-drag.x,drag.pos[1]+e.clientY-drag.y];paint()}
+  else{focused=false;pan=[drag.pos[0]+e.clientX-drag.x,drag.pos[1]+e.clientY-drag.y];paint()}
 }
 stage.onpointermove=move;
 stage.onpointerup=stage.onpointercancel=stage.onlostpointercapture=()=>{drag=null};

@@ -143,3 +143,71 @@ test("model verify validates the requested scope and input type even before Lune
 	write("Costa/Maqueta.rbxlx", "truncated");
 	assert.equal(bad("--input", "missing.rbxl").issues[0].code, "MAP_BYTES");
 });
+
+test("visual limits check each camera and the worst local detail without launching Blender or Lune", (t) => {
+	const { data, args, bad, save, ok, env, read, write, cli } = delivery(t);
+	assert.match(bad("--max-color-error", "2").error, /--compare/);
+	const original = "inert browser file";
+	write("Costa/Comparar.html", original);
+	data.artifacts.push({ path: "Comparar.html", bytes: original.length, sha256: sha(original) });
+	data.visual = ["iso", "reverse", "top"].map((view, i) => ({
+		view, pixels: 123456, color: [0.01, 0.02, 0.002][i], opacity: i === 0 ? 0.005 : 0,
+		detail: { x: 8, y: 592, size: 48, error: [0.025, 0.024, 0.08][i] },
+	}));
+	data.visualFocus = { id: "Z002_0001", name: "PRIVATE" };
+	save(data);
+	const inventory = read("Costa/map.json");
+	const verify = (...limits) => JSON.parse(ok([...args, ...limits, "--json"], { env }));
+	assert.equal(verify().visualCheck, undefined);
+	const flags = ["--max-color-error", "2", "--max-opacity-error", "0.5", "--max-detail-error", "8"];
+	const result = verify(...flags);
+	assert.equal(result.ok, true);
+	assert.equal(result.visualCheck.mesh, "Z002_0001");
+	assert.equal(result.visualCheck.failures, 0);
+	assert.deepEqual(result.visualCheck.results.map((r) => [r.view, r.percent]), [["reverse", 2], ["iso", 0.5], ["top", 8]]);
+	assert.match(ok([...args, ...flags]), /Máximo de detalle · top/);
+	const failed = bad("--max-color-error", "1.5", "--max-opacity-error", "0", "--max-detail-error", "4");
+	assert.equal(failed.visualCheck.failures, 3);
+	assert.equal(failed.verifiedFiles, 6);
+	assert.deepEqual(failed.issues.map(i => i.code), ["MAP_COLOR_ERROR", "MAP_OPACITY_ERROR", "MAP_DETAIL_ERROR"]);
+	const context = cli(["context", "--from", "-"], { input: JSON.stringify(failed) });
+	assert.equal(context.status, 1, context.stdout + context.stderr);
+	assert.match(context.stdout, /incidencias=3/);
+	assert.match(context.stdout, /detalle=8.000% \(top\)/);
+	assert.doesNotMatch(context.stdout, /PRIVATE/);
+	assert.match(bad("--max-opacity-error", "100.01").error, /porcentaje/);
+	assert.match(bad("--max-detail-error", "NaN").error, /porcentaje/);
+	assert.equal(read("Costa/map.json"), inventory);
+	assert.equal(read("Costa/Comparar.html"), original);
+	for (const change of [
+		(d) => d.visual[1].view = "iso",
+		(d) => d.visual.pop(),
+		(d) => d.visual[0].color = -0.01,
+		(d) => d.visual[0].opacity = 1.1,
+		(d) => d.visual[1].detail.error = 1.001,
+		(d) => d.visual[2].detail.y++,
+		(d) => d.visual[1].detail.size = 0,
+		(d) => d.visual[2].pixels = 0,
+		(d) => d.visual[0].pixels = 640 * 640 + 1,
+		(d) => d.visualFocus.id = "Z002_9999",
+	]) {
+		const altered = structuredClone(data);
+		change(altered);
+		save(altered);
+		assert.match(bad(...flags).error, /map.json/);
+	}
+	for (const frame of data.visual) delete frame.detail;
+	save(data);
+	assert.ok(verify("--max-color-error", "2").ok);
+	assert.match(bad("--max-detail-error", "3").error, /detalle/);
+	data.visual[0] = { view: "iso", pixels: 0, color: null, opacity: null };
+	save(data);
+	assert.ok(verify().ok);
+	const missing = bad("--max-color-error", "100");
+	assert.equal(missing.issues[0].code, "MAP_EMPTY_VIEW");
+	assert.equal(missing.visualCheck.failures, 1);
+	write("Costa/Comparar.html", "lost");
+	const corrupt = bad("--max-color-error", "2");
+	assert.equal(corrupt.visualCheck, undefined);
+	assert.equal(corrupt.issues[0].code, "MAP_BYTES");
+});

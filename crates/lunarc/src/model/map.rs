@@ -3,6 +3,7 @@
 mod bundle;
 mod saved;
 mod verify;
+mod visual;
 
 pub(super) use verify::Verify;
 

@@ -20,6 +20,8 @@ pub struct Verify {
 	sha256: Option<String>,
 	#[usage(flatten)]
 	saved: Saved,
+	#[usage(flatten)]
+	limits: super::visual::Limits,
 	/// Informe JSON para CI o para lunarc context --from.
 	#[usage(long)]
 	json: bool,
@@ -60,6 +62,7 @@ impl Verify {
 		let mut report = bundle.check(&dir, &digest)?;
 		if report["ok"] == true {
 			self.saved.compare(&bundle.zones, &mut report)?;
+			self.limits.check(&bundle, &mut report)?;
 		}
 		Ok(report)
 	}
@@ -81,6 +84,7 @@ fn summary(report: &Value) -> Result<()> {
 		report["manifestSha256"].as_str().unwrap_or_default()
 	)?;
 	let check = &report["comparison"];
+	super::visual::summary(&report["visualCheck"], &mut out)?;
 	if check.is_object() {
 		writeln!(
 			out,

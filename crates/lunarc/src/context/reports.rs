@@ -235,11 +235,12 @@ fn model(data: &Value, ok: bool) -> Result<Digest> {
 	let meshes = number(&data["meshCount"])?;
 	let triangles = number(&data["triangles"])?;
 	let issues = data["issues"].as_array().ok_or(INVALID)?;
-	let total = if action == "verify-map" && data["comparison"].is_object() {
-		number(&data["comparison"]["failures"])?
-	} else {
-		issues.len() as u64
-	};
+	let mut total = issues.len() as u64;
+	if action == "verify-map" && data["comparison"].is_object() {
+		total = total
+			.checked_add(number(&data["comparison"]["omitted"])?)
+			.ok_or(INVALID)?;
+	}
 	let summary = format!("{action} · mallas={meshes} triángulos={triangles} incidencias={total}");
 	let mut digest = Digest::new("model", ok, summary);
 	if action == "verify-map" {
