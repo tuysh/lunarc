@@ -24,6 +24,8 @@ Desde `v0.9.0`, la [segunda misión del tutorial](lunarc.md#reproducir-una-ronda
 
 Desde `v0.10.0`, puedes [comprobar tipos y pruebas al guardar](lunarc.md#comprobar-tipos-y-pruebas-al-guardar). La misión de saltos permite ver cómo una revisión que compila puede fallar por las reglas del juego. Prueba también a corregir solo un archivo de datos de `tests/` mientras Rojo sigue conectado.
 
+Desde `v0.11.0`, la [revisión de vuelta desde Studio](lunarc.md#comparar-los-scripts-con-el-original-y-con-linux) permite detectar una edición simultánea y preparar un parche de Git. La prueba abre una copia de la misión, modifica la distancia y verifica que el parche conserva un cambio independiente del servidor.
+
 ## Próximos experimentos
 
 ### Entender un juego sin abrir Studio
@@ -34,6 +36,5 @@ Desde `v0.10.0`, puedes [comprobar tipos y pruebas al guardar](lunarc.md#comprob
 
 ### Trabajar entre Linux y Studio
 
-- **Revisión de vuelta.** Después de `syncback`, generar un parche en una copia temporal para revisar un cambio de Studio archivo por archivo. Una fuente editada a la vez en Linux debe aparecer como conflicto y conservarse intacta.
 - **Ensayo de latencia en Play.** Comparar los tiempos del reloj virtual con una grabación de prueba hecha de forma explícita en Studio. Usar jugadores ficticios y limitar los datos a identificadores de sesión temporales y acciones del ejercicio.
 - **Más de una ventana.** Comprobar que un cliente de MCP puede identificar el lugar correcto entre dos ventanas de Studio antes de pedir ningún cambio. El caso ambiguo debe pedir una elección al desarrollador.

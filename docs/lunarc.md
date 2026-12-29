@@ -622,9 +622,43 @@ lunarc syncback --input "copias/Isla editada.rbxl" --place isla
 lunarc syncback --input "copias/Isla editada.rbxl" --place isla --json --fail-on-change
 ```
 
-`syncback` ejecuta `rojo syncback --dry-run --list` y muestra qué archivos o carpetas escribiría o eliminaría Rojo. Lunarc siempre usa la vista previa. Revisa los cambios y traslada manualmente los que quieras conservar. La propuesta depende de las rutas y reglas de sincronización de Rojo. Para comparar los scripts del lugar completo, usa `inspect --diff`.
+Sin `--base`, `syncback` ejecuta `rojo syncback --dry-run --list` y muestra qué archivos o carpetas escribiría o eliminaría Rojo. Lunarc siempre usa la vista previa. Revisa los cambios y traslada manualmente los que quieras conservar. La propuesta depende de las rutas y reglas de sincronización de Rojo. Para comparar los scripts del lugar completo, usa `inspect --diff`.
 
 Indica la ruta de la copia desde la carpeta actual. Si el proyecto tiene varios mapas, elige uno con `--place`. Las rutas de `writes` y `removals` se interpretan desde `base`, la carpeta del proyecto de Rojo relativa al juego. En TypeScript se compara con el Luau ya generado, sin volver a compilar ni traducir a TypeScript. Con `--fail-on-change`, el proceso devuelve 1 si hay cambios propuestos. Comprueba que el JSON contenga `dryRun` y `changed` para distinguir este caso de un fallo de Rojo.
+
+### Comparar los scripts con el original y con Linux
+
+En un proyecto de Luau, conserva **el archivo exacto que abriste en Studio**. Por ejemplo, al terminar `lunarc build`, copia `dist/main.rbxlx` a `original.rbxlx`. Guarda la edición de Studio como `copia.rbxl`. Si vuelves a compilar después de editar las fuentes locales, el nuevo lugar deja de representar el punto de partida.
+
+```bash
+lunarc syncback --base original.rbxlx --input copia.rbxl
+lunarc syncback --base original.rbxlx --input copia.rbxl --json
+```
+
+Esta comparación lee los scripts de ambos lugares sin ejecutarlos y busca la fuente correspondiente en el árbol actual de Rojo. Acepta archivos `.rbxl` y `.rbxlx` en cualquier combinación. Si hay varios mapas, indica `--place MAPA`. Un cambio exclusivo de Linux se conserva y queda fuera de la propuesta. La comparación usa el contenido exacto de cada script, incluidos sus saltos de línea.
+
+| Resultado | Qué hacer |
+| --- | --- |
+| Listo | El código local coincide con el original. Puedes revisar la edición de Studio en un parche. |
+| Ya incorporado | Tu fuente ya contiene la edición de Studio. No hace falta aplicarla de nuevo. |
+| Conflicto | Linux y Studio cambiaron el mismo script de formas distintas. Compara las dos versiones a mano. |
+| Por revisar | Comprueba altas, bajas, rutas ambiguas, clases, ejecución, sintaxis y enlaces. Lunarc solo propone cambios de texto para una ruta de fuente inequívoca. |
+
+**El parche contiene código fuente.** Guárdalo en privado. Para generarlo necesitas Git y una carpeta temporal fuera de las fuentes. Este ejemplo solo muestra el contenido y comprueba si Git lo podría aplicar.
+
+```bash
+parche=$(mktemp)
+lunarc syncback --base original.rbxlx --input copia.rbxl --patch > "$parche" &&
+  test -s "$parche" &&
+  git apply --check "$parche" &&
+  less "$parche"
+```
+
+Si aparece un conflicto o un cambio por revisar, la salida del parche queda vacía. Con todas las ediciones ya incorporadas también se obtiene un archivo vacío. Tras revisar un parche con cambios, puedes aplicarlo tú mismo con `git apply "$parche"` y comprobar el proyecto con `lunarc verify`. Si cambias las fuentes durante la revisión, vuelve a generar el parche. Elimina el archivo temporal al terminar.
+
+La comparación se limita a los scripts, sus rutas, las clases y las propiedades de ejecución `Disabled` y `RunContext`. Para cambios de modelos, objetos y otros atributos, revisa también la vista previa de Rojo sin `--base`. En TypeScript usa esa vista previa para comparar el Luau generado.
+
+Con `--base ORIGINAL --json`, el informe incluye `dryRun`, `place`, `scope` con valor `scripts`, `compared` (rutas distintas), `changed`, `ready`, `alreadyApplied`, `blocked` y `changes`. Cada cambio incluye `path` como lista de nombres, `file` relativo al juego o `null` y `status`. Los estados `ready` y `alreadyApplied` permiten exportar. Bloquean la exportación `conflict`, `added`, `removed`, `ambiguous`, `properties`, `invalidSyntax`, `unmapped` y `unsupportedText`. Con bloqueos se devuelve 1. `--fail-on-change` también devuelve 1 si hay cualquier cambio entre los lugares. Elige `--patch` o `--json` por separado.
 
 ### Comparar la estructura entre compiladores
 

@@ -49,7 +49,7 @@ Puedes [comprobar tipos y pruebas antes de sincronizar](docs/lunarc.md#comprobar
 
 **Revisar el lugar.** [`lunarc inspect dist/main.rbxlx`](docs/lunarc.md#revisar-los-lugares-antes-de-abrir-studio) muestra los scripts empaquetados y su tamaño. Añade `--diff anterior.rbxlx --html > cambios.html` para investigar diferencias y copias en un [informe visual sin conexión](docs/lunarc.md#informe-visual-sin-conexión).
 
-**Volver de Studio.** Guarda una copia con otro nombre y ejecuta [`lunarc syncback --input copia.rbxl`](docs/lunarc.md#revisar-cambios-guardados-en-studio) para revisar los cambios propuestos sin aplicarlos.
+**Volver de Studio.** Guarda una copia con otro nombre y ejecuta [`lunarc syncback --input copia.rbxl`](docs/lunarc.md#revisar-cambios-guardados-en-studio) para revisar los cambios propuestos sin aplicarlos. Si conservas el lugar que abriste, añade `--base original.rbxlx` para [detectar conflictos con tus fuentes de Luau](docs/lunarc.md#comparar-los-scripts-con-el-original-y-con-linux). Puedes exportar un parche de Git con `--patch`.
 
 **Depurar.** Prueba [`lunarc trace 'ServerScriptService.Main.main:5'`](docs/lunarc.md#ir-de-output-a-la-línea-original) para localizar una línea de Output en tus fuentes. También puedes pasar una traza completa con `lunarc trace < salida.txt`.
 

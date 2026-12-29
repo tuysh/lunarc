@@ -4,6 +4,15 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.11.0] - 2026-12-29
+
+Para actualizar, ejecuta `git pull --ff-only` y repite `./lunarc setup` con tus opciones. Conserva una copia del lugar original antes de editarlo en Studio. La vista previa habitual de Rojo sigue disponible sin `--base`. Solo la generación de parches necesita Git.
+
+### Añadido
+
+- `lunarc syncback --base original.rbxlx --input copia.rbxl` compara los scripts de Studio con el lugar original y las fuentes de Luau actuales. El informe detecta conflictos, reconoce cambios ya incorporados y omite el código fuente.
+- Con `--patch` puedes revisar el código en un parche de texto de Git. Lunarc no modifica el juego. Si una ruta es ambigua, hay cambios incompatibles o se modifica una fuente durante la exportación, detiene el parche.
+
 ## [v0.10.0] - 2026-12-29
 
 Para actualizar, ejecuta `git pull --ff-only` y repite `./lunarc setup` con tus opciones. Los proyectos actuales mantienen su comportamiento. En Luau con rutas en el TOML, añade `--with-types` o `--with-tests` a `lunarc dev --safe-sync` para activar las comprobaciones nuevas. Usa `--with-tests` solo si confías en el proyecto.
@@ -147,7 +156,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.10.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.11.0...dev
+[v0.11.0]: https://github.com/tuysh/lunarc/compare/v0.10.0...v0.11.0
 [v0.10.0]: https://github.com/tuysh/lunarc/compare/v0.9.0...v0.10.0
 [v0.9.0]: https://github.com/tuysh/lunarc/compare/v0.8.0...v0.9.0
 [v0.8.0]: https://github.com/tuysh/lunarc/compare/v0.7.0...v0.8.0
