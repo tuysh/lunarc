@@ -244,6 +244,23 @@ fn model(data: &Value, ok: bool) -> Result<Digest> {
 			return Err(INVALID.into());
 		}
 		digest.push(format!("archivos={verified}/{files}"));
+		let check = &data["comparison"];
+		if !check.is_null() {
+			let matched = number(&check["checked"])?;
+			let expected = number(&check["expected"])?;
+			let missing = number(&check["missing"])?;
+			let failures = number(&check["failures"])?;
+			let omitted = number(&check["omitted"])?;
+			if matched.checked_add(missing) != Some(expected)
+				|| (ok && failures > 0)
+				|| failures.checked_sub(omitted) != Some(issues.len() as u64)
+			{
+				return Err(INVALID.into());
+			}
+			digest.push(format!(
+				"montaje={matched}/{expected} ausentes={missing} diferencias={failures}"
+			));
+		}
 	}
 	let before_issues = digest.total;
 	for severity in ["error", "warning"] {

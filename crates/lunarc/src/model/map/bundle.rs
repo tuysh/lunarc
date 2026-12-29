@@ -18,7 +18,7 @@ const BAD_MAP: &str = "map.json no describe una entrega completa de lunarc model
 // On Linux, hold the directory open across validation and reads. Neither replacing
 // zonas/ with a symlink nor substituting a FIFO for a model should escape or hang.
 #[cfg(unix)]
-const READ: OFlags = OFlags::RDONLY
+pub(super) const READ: OFlags = OFlags::RDONLY
 	.union(OFlags::CLOEXEC)
 	.union(OFlags::NOFOLLOW)
 	.union(OFlags::NONBLOCK)

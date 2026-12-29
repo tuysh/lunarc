@@ -115,3 +115,26 @@ test("model verify avoids following symbolic links and does not wait on a named 
 	fs.symlinkSync(file("data.json"), file("Costa/map.json"));
 	assert.match(bad().error, /map.json/);
 });
+
+test("model verify validates the requested scope and input type even before Lune is started", (t) => {
+	const { bad, write, file, args, cli } = delivery(t);
+	for (const flag of ["--scope", "--zone", "--root"]) {
+		assert.match(bad(flag, flag === "--scope" ? "markers" : "Z001").error, /--input/);
+	}
+	assert.notEqual(cli([...args, "--scope", "invalid"]).status, 0);
+	assert.match(bad("--input", "model.glb").error, /rbxl/);
+	const copy = ["--input", "copy.rbxlx"];
+	assert.match(bad(...copy, "--zone", "Z003").error, /Zona/);
+	assert.match(bad(...copy, "--scope", "markers").error, /piezas/);
+	assert.match(bad(...copy, "--root", " ").error, /nombre/);
+	write("copy.rbxlx", "");
+	assert.match(bad(...copy).error, /contenido/);
+	fs.truncateSync(file("copy.rbxlx"), 512 * 1024 * 1024 + 1);
+	assert.match(bad(...copy).error, /512 MiB/);
+	fs.symlinkSync(file("copy.rbxlx"), file("link.rbxl"));
+	assert.match(bad("--input", "link.rbxl").error, /enlaces/);
+	write("copy.rbxlx", "private error text");
+	assert.doesNotMatch(bad(...copy).error, /private/);
+	write("Costa/Maqueta.rbxlx", "truncated");
+	assert.equal(bad("--input", "missing.rbxl").issues[0].code, "MAP_BYTES");
+});

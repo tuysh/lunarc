@@ -11,16 +11,14 @@ end
 
 local checked, failures, missing, other = 0, 0, 0, 0
 local visited, seen = {}, {}
-local function issue(key, message)
+local function issue(key, _code, message)
 	failures += 1
 	if failures <= 12 then
 		warn(key .. " · " .. message)
 	end
 end
 
-local function absolute(v)
-	return Vector3.new(math.abs(v.X), math.abs(v.Y), math.abs(v.Z))
-end
+-- LUNARC_GEOMETRY
 
 local function inspect(obj)
 	if visited[obj] or not obj:IsA("MeshPart") then return end
@@ -32,21 +30,12 @@ local function inspect(obj)
 		return
 	end
 	if seen[key] then
-		issue(key, "Pieza repetida o dividida al importar. Revisa la selección.")
+		issue(key, "MAP_DUPLICATE", "Pieza repetida o dividida al importar. Revisa la selección.")
 		return
 	end
 	seen[key] = true
 	checked += 1
-	local cf, size = obj.CFrame, obj.Size
-	local extent = absolute(cf.XVector) * size.X + absolute(cf.YVector) * size.Y + absolute(cf.ZVector) * size.Z
-	local tolerance = math.max(0.05, spec[2].Magnitude * 0.001)
-	if (extent - spec[2]).Magnitude > tolerance then
-		issue(key, "Revisa orientación y Scale Unit. Dimensiones esperadas en studs " .. tostring(spec[2]))
-	end
-	if (cf.Position - spec[1]).Magnitude > tolerance then
-		issue(key, "Revisa Insert Using Scene Position. Centro esperado en studs " .. tostring(spec[1]))
-	end
-	if not obj.Anchored then issue(key, "La pieza está sin anclar.") end
+	checkMesh(key, obj, spec[1], spec[2], issue)
 end
 
 for _, root in selection do

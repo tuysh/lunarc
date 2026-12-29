@@ -7,6 +7,7 @@ use std::sync::atomic::Ordering;
 use serde_json::{Value, json};
 
 use super::bundle::Directory;
+use super::saved::Saved;
 use crate::{INTERRUPTED, Result};
 
 #[derive(Debug, usage_rs::Args)]
@@ -17,6 +18,8 @@ pub struct Verify {
 	/// Huella SHA-256 esperada de map.json, obtenida antes de la transferencia.
 	#[usage(long, value_name = "HUELLA")]
 	sha256: Option<String>,
+	#[usage(flatten)]
+	saved: Saved,
 	/// Informe JSON para CI o para lunarc context --from.
 	#[usage(long)]
 	json: bool,
@@ -54,7 +57,11 @@ impl Verify {
 	fn verify(&self) -> Result<Value> {
 		let dir = Directory::open(&self.directory)?;
 		let (bundle, digest) = dir.manifest(self.sha256.as_deref())?;
-		bundle.check(&dir, &digest)
+		let mut report = bundle.check(&dir, &digest)?;
+		if report["ok"] == true {
+			self.saved.compare(&bundle.zones, &mut report)?;
+		}
+		Ok(report)
 	}
 }
 
@@ -70,6 +77,14 @@ fn summary(report: &Value) -> Result<()> {
 		"SHA-256 de map.json · {}",
 		report["manifestSha256"].as_str().unwrap_or_default()
 	)?;
+	let check = &report["comparison"];
+	if check.is_object() {
+		writeln!(
+			out,
+			"Montaje · {}/{} piezas identificadas · {} diferencias · {} ausentes · {} repetidas",
+			check["checked"], check["expected"], check["failures"], check["missing"], check["duplicates"]
+		)?;
+	}
 	if let Some(issues) = report["issues"].as_array() {
 		for issue in issues.iter().take(20) {
 			writeln!(
@@ -82,8 +97,9 @@ fn summary(report: &Value) -> Result<()> {
 				issue["message"].as_str().unwrap_or_default()
 			)?;
 		}
-		if issues.len() > 20 {
-			writeln!(out, "Otras diferencias · {}", issues.len() - 20)?;
+		let n = issues.len() as u64 + check["omitted"].as_u64().unwrap_or(0);
+		if n > 20 {
+			writeln!(out, "Otras diferencias · {}", n - 20)?;
 		}
 	}
 	Ok(())

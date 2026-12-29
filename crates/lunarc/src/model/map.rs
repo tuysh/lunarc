@@ -1,6 +1,7 @@
 //! Stage a static Blender map as one portable directory with a script-free Roblox blockout.
 
 mod bundle;
+mod saved;
 mod verify;
 
 pub(super) use verify::Verify;
@@ -19,6 +20,7 @@ use crate::{INTERRUPTED, Result};
 
 const GUIDE: &str = include_str!("../../templates/model/import_map.md");
 const VERIFY: &str = include_str!("../../templates/model/verify_map.luau");
+const GEOMETRY: &str = include_str!("../../templates/model/mesh_bounds.luau");
 const INVALID: &str = "La entrega del mapa está incompleta. Se conserva el destino.";
 
 #[derive(Debug, usage_rs::Args)]
@@ -186,7 +188,9 @@ fn verifier(report: &Value) -> Result<String> {
 			)?;
 		}
 	}
-	Ok(VERIFY.replace("-- LUNARC_BOUNDS", lines.trim_end()))
+	Ok(VERIFY
+		.replace("-- LUNARC_BOUNDS", lines.trim_end())
+		.replace("-- LUNARC_GEOMETRY", GEOMETRY.trim_end()))
 }
 
 fn fingerprint(mut input: fs::File) -> Result<(u64, String)> {

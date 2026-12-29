@@ -176,8 +176,81 @@ test("map rejects invalid factors, non-Blender input and occupied destinations w
 	assert.ok(!fs.existsSync(file("absent")));
 });
 
+function checkSavedCopies(sandboxed, lune, manifest) {
+	const { file, ok, cli, dir, read, write } = sandboxed;
+	const copies = spawnSync(lune, ["run", path.join(import.meta.dirname, "lunarc.map-copies.luau"), file("prueba"), dir],
+		{ encoding: "utf8", ...options });
+	assert.equal(copies.status, 0, copies.stderr + copies.stdout);
+	const verify = (input, ...flags) => ["model", "verify", "prueba", "--input", input, "--json", ...flags];
+	const fail = (input, ...flags) => {
+		const result = cli(verify(input, ...flags));
+		assert.equal(result.status, 1, result.stdout + result.stderr);
+		assert.doesNotMatch(result.stdout + result.stderr, /SENTINEL_PRIVATE_SOURCE|@lune\/fs/);
+		return JSON.parse(result.stdout);
+	};
+	const all = ["--scope", "all"];
+	const markers = manifest.collisions + manifest.spawns;
+	const expected = manifest.meshCount + markers;
+	const sum = (name) => createHash("sha256").update(fs.readFileSync(file(name))).digest("hex");
+	for (const ext of ["rbxl", "rbxlx", "rbxm", "rbxmx"]) {
+		const name = "saved." + ext;
+		const hash = sum(name);
+		const result = JSON.parse(ok(verify(name, ...all)));
+		assert.equal(result.comparison.expected, expected);
+		assert.equal(result.comparison.checked, expected);
+		assert.equal(result.comparison.failures, 0);
+		assert.deepEqual(result.issues, []);
+		assert.equal(sum(name), hash);
+	}
+	for (const name of ["prueba/Colisiones.rbxmx", "prueba/Maqueta.rbxlx"]) {
+		const result = JSON.parse(ok(verify(name, "--scope", "markers")));
+		assert.equal(result.comparison.checked, markers);
+	}
+	const partial = JSON.parse(ok(verify("saved.rbxl", "--zone", "Z001", "--root", "Costa")));
+	assert.equal(partial.comparison.checked, manifest.zones[0].meshCount);
+	assert.equal(partial.comparison.scope, "meshes");
+	assert.equal(partial.comparison.zone, "Z001");
+	assert.equal(fail("outside.rbxlx").issues[0].code, "MAP_UNEXPECTED");
+	ok(verify("outside.rbxlx", "--root", "Costa"));
+	assert.match(fail("ambiguous.rbxlx", "--root", "Costa").error, /único/);
+	assert.match(fail("outside.rbxlx", "--root", "no existe").error, /único/);
+	const missing = fail("prueba/Maqueta.rbxlx");
+	assert.equal(missing.comparison.missing, manifest.meshCount);
+	assert.equal(missing.issues.length, Math.min(50, manifest.meshCount));
+	assert.equal(missing.comparison.omitted + missing.issues.length, manifest.meshCount);
+	const faulty = ["MAP_SIZE", "MAP_CENTER", "MAP_ANCHORED", "MAP_MISSING", "MAP_DUPLICATE",
+		"MAP_SPAWN", "MAP_ROTATION", "MAP_COLLIDE"];
+	for (const file of ["wrong.rbxl", "wrong.rbxmx"]) {
+		const result = fail(file, ...all);
+		assert.deepEqual(result.issues.map(({ code }) => code).sort(), faulty.slice().sort());
+		assert.equal(result.comparison.missing, 1);
+		assert.equal(result.comparison.duplicates, 1);
+		const context = cli(["context", "--from", "-"], { input: JSON.stringify(result) });
+		assert.equal(context.status, 1);
+		assert.ok(context.stdout.includes("montaje=" + (expected - 1) + "/" + expected));
+		assert.match(context.stdout, /MAP_SPAWN · SPAWN_/);
+		assert.doesNotMatch(context.stdout, /SENTINEL_PRIVATE_SOURCE|Insert Using Scene Position|[0-9a-f]{64}/);
+		ok(verify(file, "--zone", "Z002", ...all));
+	}
+	// A substituted Command Bar file, even with a matching inventory, cannot change the offline verifier.
+	const inventory = read("prueba/map.json");
+	const original = read("prueba/Comprobar.luau");
+	const forced = "error('never run the bundled command bar file')";
+	const copy = JSON.parse(inventory);
+	const script = copy.artifacts.find(({ path }) => path === "Comprobar.luau");
+	script.bytes = Buffer.byteLength(forced);
+	script.sha256 = createHash("sha256").update(forced).digest("hex");
+	write("prueba/Comprobar.luau", forced);
+	write("prueba/map.json", JSON.stringify(copy));
+	ok(verify("saved.rbxl", ...all));
+	write("prueba/map.json", inventory);
+	write("prueba/Comprobar.luau", original);
+	assert.ok(!fs.existsSync(path.join(dir, "executed")));
+}
+
 test("map exports the example island in world space and checks the real place and selection script in Lune", { skip }, (t) => {
-	const { ok, read, file, cli, dir } = sandbox(t);
+	const example = sandbox(t);
+	const { ok, read, file, cli, dir } = example;
 	const input = "mi costa.blend";
 	ok(["model", "new", input, "--template", "island", "--palette", "harbor"], options);
 	const hash = (path) => createHash("sha256").update(fs.readFileSync(path)).digest("hex");
@@ -227,6 +300,7 @@ test("map exports the example island in world space and checks the real place an
 		["run", path.join(import.meta.dirname, "lunarc.map.luau"), file("prueba")], { encoding: "utf8", ...options });
 	assert.equal(run.status, 0, run.stderr + run.stdout);
 	assert.match(run.stdout, /read-only Studio checks/);
+	checkSavedCopies(example, fs.existsSync(lune) ? lune : "lune", manifest);
 	assert.equal(cli(args, options).status, 1);
 	assert.equal(read("prueba/map.json"), json);
 	assert.equal(hash(file(input)), original);
