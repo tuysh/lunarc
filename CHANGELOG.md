@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.31.0] - 2026-12-29
+
+Actualiza el [paquete para Linux](docs/portatil.md) o usa `git pull --ff-only` y `./lunarc setup`. Prueba el [flujo de Studio](docs/escenas.md#trabajar-en-una-ventana-de-studio) en una copia y revisa los permisos antes de habilitar cambios. El uso con archivos locales sigue disponible sin cuenta.
+
 ### Añadido
 
 - [Colocación en una ventana de Studio](docs/escenas.md#trabajar-en-una-ventana-de-studio) con `--studio-id` en `scene list`, `scene place` y `scene mcp`. La conexión experimental usa el perfil MCP de Vinegar, TuxBlox o SSH del proyecto.
@@ -411,7 +415,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.30.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.31.0...dev
+[v0.31.0]: https://github.com/tuysh/lunarc/compare/v0.30.0...v0.31.0
 [v0.30.0]: https://github.com/tuysh/lunarc/compare/v0.29.0...v0.30.0
 [v0.29.0]: https://github.com/tuysh/lunarc/compare/v0.28.0...v0.29.0
 [v0.28.0]: https://github.com/tuysh/lunarc/compare/v0.27.0...v0.28.0
