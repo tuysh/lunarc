@@ -62,6 +62,8 @@ enum Action {
 	Smoke(crate::smoke::Smoke),
 	/// Compara medidas de una interfaz en distintos tamaños de pantalla de Studio.
 	Ui(crate::ui::Ui),
+	/// Revisa luz y materiales sin editar el lugar y compara capturas PNG.
+	Lighting(crate::lighting::Lighting),
 	/// Compara tiempos de cliente o servidor, física y memoria en recorridos de Play.
 	Profile(crate::profile::Profile),
 	/// Explora un lugar y coloca objetos en relación con otros modelos.
@@ -122,6 +124,7 @@ pub fn execute() -> Result<u8> {
 		Action::Test(tests) => tests.run(),
 		Action::Smoke(smoke) => smoke.run(),
 		Action::Ui(ui) => ui.run(),
+		Action::Lighting(lighting) => lighting.run(),
 		Action::Profile(profile) => profile.run(),
 		Action::Scene(scene) => scene.run(),
 		Action::Verify(verify) => verify.run(),

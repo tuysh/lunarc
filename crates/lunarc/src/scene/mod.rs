@@ -8,11 +8,11 @@ mod preview;
 mod xml;
 
 use std::io::{self, Write as _};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
+use crate::stage::save;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tempfile::NamedTempFile;
 
 use crate::{Result, sha256};
 
@@ -352,16 +352,6 @@ pub fn intent(request: &Value, source: &str) -> Result<String> {
 		args,
 		source,
 	))?)
-}
-
-fn save(path: &Path, data: &[u8], extension: &str) -> Result<()> {
-	if path.extension().is_none_or(|s| s != extension) || path.ancestors().any(Path::is_symlink) || path.try_exists()? {
-		return Err(format!("Elige un archivo .{extension} nuevo, sin enlaces simbólicos.").into());
-	}
-	let mut file = NamedTempFile::new_in(path.parent().unwrap_or_else(|| Path::new(".")))?;
-	file.write_all(data)?;
-	file.persist_noclobber(path)?;
-	Ok(())
 }
 
 pub fn reason(code: &str) -> &'static str {

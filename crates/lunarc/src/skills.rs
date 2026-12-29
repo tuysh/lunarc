@@ -36,7 +36,22 @@ pub fn guide(name: &str, reference: Option<&str>) -> Option<serde_json::Value> {
 // Short entry points stay cheap to load. A client can open just one of the
 // static Markdown references when it needs that part of the workflow.
 fn references(name: &str) -> &'static [(&'static str, &'static str)] {
-	if name == "lunarc-blender-map" {
+	if name == "lunarc-lighting" {
+		&[
+			(
+				"luz",
+				include_str!("../templates/skills/lunarc-lighting/references/luz.md"),
+			),
+			(
+				"materiales",
+				include_str!("../templates/skills/lunarc-lighting/references/materiales.md"),
+			),
+			(
+				"pruebas",
+				include_str!("../templates/skills/lunarc-lighting/references/pruebas.md"),
+			),
+		]
+	} else if name == "lunarc-blender-map" {
 		&[
 			(
 				"materiales",

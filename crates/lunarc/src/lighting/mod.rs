@@ -1,0 +1,125 @@
+//! Diagnose highlights without sending a place, screenshot, object names or
+//! asset identifiers to an agent. Render summaries only from typed facts.
+mod audit;
+mod capture;
+mod probe;
+
+use std::io::{self, Write as _};
+use std::path::{Path, PathBuf};
+
+use serde_json::{Value, json};
+
+use crate::{Result, cloud, stage};
+
+const INVALID: &str = "Revisa la medición de iluminación. Usa la salida completa de una sola versión de Lunarc.";
+
+#[derive(Debug, usage_rs::Args)]
+pub struct Lighting {
+	#[usage(subcommand)]
+	command: Action,
+}
+
+#[derive(Debug, usage_rs::Subcommands)]
+enum Action {
+	/// Muestra o guarda una consulta de solo lectura para la cámara actual y los materiales.
+	Probe(probe::Probe),
+	/// Examina un lugar local o la salida de la consulta de Studio.
+	Audit(Audit),
+	/// Compara la misma zona de dos capturas PNG con encuadre y calidad fijos.
+	Diff(capture::Diff),
+}
+
+#[derive(Debug, usage_rs::Args)]
+struct Audit {
+	/// Copia local .rbxl o .rbxlx. Lee los datos guardados sin ejecutar scripts del juego.
+	#[usage(long,conflicts="--from",value_name="LUGAR",value_hint=usage_rs::ValueHint::FilePath)]
+	input: Option<PathBuf>,
+	/// Registro de Studio con una medición de `lighting probe`.
+	#[usage(long,conflicts="--input",value_name="REGISTRO",value_hint=usage_rs::ValueHint::FilePath)]
+	from: Option<PathBuf>,
+	#[usage(flatten)]
+	output: Output,
+}
+
+#[derive(Debug, usage_rs::Args)]
+struct Output {
+	/// Guarda el informe sin imágenes ni identificadores en un archivo .json nuevo.
+	#[usage(long,short='o', value_name="INFORME",value_hint=usage_rs::ValueHint::FilePath)]
+	output: Option<PathBuf>,
+	/// Devuelve el informe como JSON.
+	#[usage(long)]
+	json: bool,
+}
+
+fn complete(action: &str, values: Value) -> Value {
+	let mut report = json!({"kind":"lighting","ok":true,"schemaVersion":1,"action":action});
+	report["sample"] = values;
+	report
+}
+
+// Do not reuse messages from a supplied report. Render these from numbers
+// and booleans again at every CLI, context and MCP boundary.
+pub fn describe(report: &Value) -> Result<(String, Vec<String>)> {
+	if report["kind"] != "lighting" || report["ok"] != true || report["schemaVersion"] != 1 {
+		return Err(INVALID.into());
+	}
+	let values = report["sample"].clone();
+	match report["action"].as_str() {
+		Some("audit") => audit::describe(values),
+		Some("diff") => capture::describe(values),
+		_ => Err(INVALID.into()),
+	}
+}
+
+pub fn for_agent(file: &Path, limit: usize) -> Result<Value> {
+	let report = match file.extension().and_then(|s| s.to_str()) {
+		Some("rbxlx" | "rbxl") => audit::place(file)?,
+		Some("log" | "txt") => probe::log(file)?,
+		Some("json") => serde_json::from_slice(&cloud::local::read_bound(file, 64 * 1024)?)?,
+		_ => return Err(INVALID.into()),
+	};
+	if report["kind"] != "lighting" {
+		return Err(INVALID.into());
+	}
+	crate::context::agent_report(&report, None, limit)
+}
+
+impl Output {
+	fn show(&self, mut report: Value) -> Result<u8> {
+		let (heading, rows) = describe(&report)?;
+		report["summary"] = json!(heading);
+		report["observations"] = json!(rows);
+		let mut bytes = serde_json::to_vec(&report)?;
+		bytes.push(b'\n');
+		if let Some(path) = &self.output {
+			stage::save(path, &bytes, "json")?;
+		}
+		let mut out = io::stdout().lock();
+		if self.json {
+			out.write_all(&bytes)?;
+		} else {
+			writeln!(out, "{heading}")?;
+			for row in rows {
+				writeln!(out, "  · {row}")?;
+			}
+		}
+		Ok(0)
+	}
+}
+
+impl Lighting {
+	pub fn run(&self) -> Result<u8> {
+		match &self.command {
+			Action::Probe(query) => query.run(),
+			Action::Audit(query) => {
+				let data = match (&query.input, &query.from) {
+					(Some(file), None) => audit::place(file)?,
+					(None, Some(log)) => probe::log(log)?,
+					_ => return Err("Elige --input LUGAR o --from REGISTRO.".into()),
+				};
+				query.output.show(data)
+			}
+			Action::Diff(query) => query.run(),
+		}
+	}
+}

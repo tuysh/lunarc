@@ -18,6 +18,30 @@ use serde_json::json;
 use crate::manifest::{Config, Language, ProjectDir};
 use crate::{INTERRUPTED, Inputs, Result, luau, run_for};
 
+/// Run bundled Luau only in a private directory with a bounded lifetime.
+/// The place itself is data. No project code or user paths enter the script.
+pub fn snapshot(stage: &Path, code: &str) -> Result<()> {
+	let path = crate::studio::client::launcher()?
+		.canonicalize()?
+		.with_file_name("target")
+		.join("lunarc/bin/lune");
+	if !path.is_file() {
+		return Err("Falta Lune. Ejecuta lunarc setup.".into());
+	}
+	std::fs::write(stage.join("solve.luau"), code)?;
+	let mut cmd = Command::new(path);
+	cmd.args(["run", "solve.luau"])
+		.env_clear()
+		.current_dir(stage)
+		.stdin(Stdio::null())
+		.stdout(Stdio::null())
+		.stderr(Stdio::null());
+	if review(cmd, Duration::from_secs(25))? != 0 {
+		return Err("Lune no pudo leer o verificar la escena. Comprueba la copia del lugar y la instalación.".into());
+	}
+	Ok(())
+}
+
 #[derive(Debug, usage_rs::Args)]
 struct Trials {
 	/// Expone esta semilla a las pruebas mediante `LUNARC_SEED`.

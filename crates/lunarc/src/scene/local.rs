@@ -1,39 +1,16 @@
 //! Run only bundled code against a private snapshot, with no user script paths.
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::time::Duration;
 
 use serde_json::Value;
 use tempfile::TempDir;
 
 use super::{intent, save, xml};
-use crate::{Result, cloud, runner, sha256, studio};
+use crate::runner::snapshot as run;
+use crate::{Result, cloud, sha256};
 
 const LOCAL: &str = include_str!("local.luau");
 const LIMIT: u64 = 128 * 1024 * 1024;
-
-fn run(stage: &Path, code: &str) -> Result<()> {
-	let path = studio::client::launcher()?
-		.canonicalize()?
-		.with_file_name("target")
-		.join("lunarc/bin/lune");
-	if !path.is_file() {
-		return Err("Falta Lune. Ejecuta lunarc setup.".into());
-	}
-	fs::write(stage.join("solve.luau"), code)?;
-	let mut cmd = Command::new(path);
-	cmd.args(["run", "solve.luau"])
-		.env_clear()
-		.current_dir(stage)
-		.stdin(Stdio::null())
-		.stdout(Stdio::null())
-		.stderr(Stdio::null());
-	if runner::review(cmd, Duration::from_secs(25))? != 0 {
-		return Err("Lune no pudo leer o verificar la escena. Comprueba la copia del lugar y la instalación.".into());
-	}
-	Ok(())
-}
 
 pub(super) fn demo(output: &Path) -> Result<()> {
 	let stage = TempDir::new()?;

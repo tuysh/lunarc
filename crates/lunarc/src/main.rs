@@ -11,6 +11,7 @@ mod editor;
 mod edits;
 mod import;
 mod inputs;
+mod lighting;
 mod live;
 mod luau;
 mod manifest;
@@ -107,6 +108,7 @@ fn execute() -> Result<u8> {
 				| "test"
 				| "smoke"
 				| "ui"
+				| "lighting"
 				| "profile"
 				| "scene"
 				| "verify"

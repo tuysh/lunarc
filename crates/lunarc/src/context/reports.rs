@@ -64,9 +64,13 @@ pub(super) fn summarize(data: &Value) -> Result<Digest> {
 		.ok_or("Usa un informe JSON de Lunarc con estado ok.")?;
 	if data["kind"] == "ui" {
 		interface(data, None)
-	} else if data["kind"] == "profile" {
-		let (heading, rows) = crate::profile::describe(data)?;
-		let mut digest = Digest::new("profile", ok, heading);
+	} else if data["kind"] == "profile" || data["kind"] == "lighting" {
+		let (kind, (heading, rows)) = if data["kind"] == "profile" {
+			("profile", crate::profile::describe(data)?)
+		} else {
+			("lighting", crate::lighting::describe(data)?)
+		};
+		let mut digest = Digest::new(kind, ok, heading);
 		for row in rows {
 			digest.push(row);
 		}

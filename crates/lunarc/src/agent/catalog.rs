@@ -72,9 +72,9 @@ impl Server {
 			),
 			tool(
 				"lunarc_skill",
-				"Lee una guía integrada o una única referencia de lunarc-blender-map.",
+				"Lee una guía integrada o una de sus referencias de mapas o iluminación.",
 				json!({"name":field(64,"Nombre exacto de la guía."),
-					"reference":{"type":"string","enum":["materiales","formas","studio"]}}),
+					"reference":{"type":"string","enum":["materiales","formas","studio","luz","pruebas"]}}),
 				&["name"],
 			),
 		];
@@ -94,6 +94,9 @@ impl Server {
 		if self.ui.is_some() {
 			all.push(tool("lunarc_ui","Medidas de las pantallas autorizadas. Compara los avisos o pide un control C1, C2… No incluye texto del juego ni capturas de imagen.",
 				json!({"focus":field(3,"ID del control en orden de la consulta, por ejemplo C1.")}), &[]));
+		}
+		if self.lighting.is_some() {
+			all.push(tool("lunarc_lighting","Revisa la luz y los materiales del lugar autorizado o compara los datos de un informe de capturas. Confirma la pérdida de detalle visualmente.",json!({}),&[]));
 		}
 		if self.profile.is_some() {
 			all.push(tool("lunarc_profile","Compara p95, p50, física, memoria y presupuestos del informe autorizado. Comprueba si los datos son de ejemplo y cuántas vueltas se midieron.",json!({}),&[]));
@@ -121,6 +124,8 @@ impl Server {
 				.ok_or("Guía o referencia desconocida. Usa lunarc_skill_search."),
 			"lunarc_map" => self.delivery(self.map.as_deref()?, args["focus"].as_str()),
 			"lunarc_profile" => self.performance(self.profile.as_deref()?),
+			"lunarc_lighting" => crate::lighting::for_agent(self.lighting.as_deref()?, self.budget)
+				.map_err(|_| "Revisa el lugar o informe autorizado con --lighting y repite la medición."),
 			"lunarc_ui" => self.interface(self.ui.as_deref()?, args["focus"].as_str()),
 			"lunarc_smoke" => {
 				let binding = self.smoke.as_ref()?;

@@ -44,6 +44,9 @@ pub struct Agent {
 	/// Autoriza el resumen de una comparación de rendimiento (carpeta o profile.json).
 	#[usage(long, value_name="RENDIMIENTO",value_hint=usage_rs::ValueHint::FilePath)]
 	profile: Option<PathBuf>,
+	/// Autoriza un lugar, registro de lighting probe o informe JSON para revisar iluminación.
+	#[usage(long,value_name="LUZ",value_hint=usage_rs::ValueHint::FilePath)]
+	lighting: Option<PathBuf>,
 	/// Presupuesto por diagnóstico compacto en bytes (512 a 16384).
 	#[usage(long, default = "1600")]
 	max_bytes: usize,
@@ -56,6 +59,7 @@ struct Server {
 	smoke: Option<crate::smoke::Binding>,
 	ui: Option<PathBuf>,
 	profile: Option<PathBuf>,
+	lighting: Option<PathBuf>,
 	budget: usize,
 }
 
@@ -73,7 +77,7 @@ fn bound(path: &Path, report: Option<&str>) -> Result<PathBuf> {
 		file.push(name);
 	}
 	if !regular(&file) || report.is_some_and(|name| file.file_name().is_none_or(|n| n != name)) {
-		return Err("Elige un registro normal, map.json, ui.json o profile.json, sin enlaces simbólicos.".into());
+		return Err("Elige un registro, informe o lugar normal, sin enlaces simbólicos.".into());
 	}
 	Ok(file.canonicalize()?)
 }
@@ -91,6 +95,7 @@ impl Agent {
 		}
 		let mut server = Server {
 			launcher: studio::client::launcher()?.canonicalize()?,
+			lighting: self.lighting.as_deref().map(|p| bound(p, None)).transpose()?,
 			map: self.map.as_deref().map(|p| bound(p, Some("map.json"))).transpose()?,
 			profile: self
 				.profile
@@ -120,6 +125,7 @@ impl Agent {
 				("--smoke", server.smoke.as_ref().map(|s| &s.folder)),
 				("--ui", server.ui.as_ref()),
 				("--profile", server.profile.as_ref()),
+				("--lighting", server.lighting.as_ref()),
 			] {
 				if let Some(path) = selected {
 					args.push(flag.to_owned());

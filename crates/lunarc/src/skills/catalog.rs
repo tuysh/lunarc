@@ -107,6 +107,12 @@ pub(super) const CATALOG: &[Skill] = &[
 	),
 	skill!(
 		Design,
+		"lighting",
+		"Iluminación, blancos quemados al sol, brillo y reflejos de plástico",
+		"luz luces iluminacion ciega cegar deslumbramiento deslumbrante sol reflejo plastico plastic bloom halo halos exposicion sobreexposicion pantalla saturacion contraluz sombras resplandor glare sunrays rugosidad roughness metalness reflectance pbr surfaceappearance screenshots capturas png"
+	),
+	skill!(
+		Design,
 		"feel",
 		"Respuesta de los controles, cámara, animación y efectos",
 		"movimiento pulido sonido impacto vfx salto combate feedback game feel"
