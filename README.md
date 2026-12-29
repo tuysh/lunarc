@@ -51,6 +51,8 @@ Puedes [comprobar tipos y pruebas antes de sincronizar](docs/lunarc.md#comprobar
 
 **Arranque en Studio.** Después de `lunarc build`, usa [`lunarc smoke prepare -o Arranque`](docs/arranque.md) y abre la copia en Play con un jugador. `lunarc smoke check Arranque --wait 75` comprueba el intercambio entre cliente y servidor. Puedes exigir objetos concretos, como una interfaz que crea el juego al inicio.
 
+**Colocar modelos con IA.** [Prueba la plaza](docs/escenas.md) con `lunarc scene demo -o Plaza.rbxlx`. El agente puede pedir «duplica el banco junto al camino mirando a la fuente». Lunarc calcula la posición, comprueba si cabe y genera un plano. El [servidor de escenas](docs/escenas.md#dar-acceso-a-un-agente-de-ia) solo guarda revisiones locales si le indicas una carpeta con `--copies`.
+
 **Interfaz en varias pantallas.** Genera un [comparador sin conexión](docs/interfaz.md) con `lunarc ui check --example -o Ejemplo`. El ejemplo trae dos avisos y devuelve 1. Para medir el contador del tutorial desde el cliente de Play, empieza por `lunarc ui probe Mision/Progreso`.
 
 **Open Cloud.** Configura un [entorno de publicación](docs/open-cloud.md) y revisa el paquete con `lunarc publish --env staging --json`. La revisión es local y funciona sin clave. Puedes guardar una versión sin publicarla o publicar en el lugar elegido tras confirmar la huella del plan.
@@ -67,7 +69,7 @@ Puedes [comprobar tipos y pruebas antes de sincronizar](docs/lunarc.md#comprobar
 
 **Agentes de IA.** Con [`lunarc agent`](docs/agentes.md) un agente puede consultar el proyecto, revisar recursos y planes de publicación y pedir una sola guía sin acceso a la terminal. Usa `lunarc new Isla --language luau --with-agent --client codex --yes` para configurarlo. Si eliges un registro o una entrega de Blender, también puede pedir solo las nuevas trazas o una pieza del mapa.
 
-**Skills opcionales.** Busca entre [19 guías para desarrollar y probar juegos](docs/skills.md) con `lunarc skills search "diseño de niveles"`. Usa `lunarc new Isla --skills-pack design` para crear un juego con seis guías de diseño. Para un proyecto existente, prueba `lunarc skills install --only lunarc-studio`. Puedes elegir Codex, Claude Code, VS Code o Cursor.
+**Skills opcionales.** Busca entre [20 guías para desarrollar y probar juegos](docs/skills.md) con `lunarc skills search "diseño de niveles"`. Usa `lunarc new Isla --skills-pack design` para crear un juego con seis guías de diseño. Para un proyecto existente, prueba `lunarc skills install --only lunarc-studio`. Puedes elegir Codex, Claude Code, VS Code o Cursor.
 
 **Ahorrar contexto.** `lunarc context` muestra las rutas de un juego sin ejecutar sus scripts. Para [resumir un informe](docs/contexto.md) usa `lunarc context --from informe.json`. Puedes instalar solo las guías de lectura, revisión y depuración con `lunarc skills install --pack lean`.
 

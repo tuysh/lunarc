@@ -1,6 +1,6 @@
 # Skills opcionales para tu juego
 
-Lunarc incluye 19 guías en español que puedes leer sin crear un juego, instalar herramientas externas ni abrir una cuenta de Roblox. Elige una por tarea o un grupo completo. Si solo quieres que un agente aprenda a resumir diagnósticos, empieza por [lunarc-context](../crates/lunarc/templates/skills/lunarc-context/SKILL.md).
+Lunarc incluye 20 guías en español que puedes leer sin crear un juego, instalar herramientas externas ni abrir una cuenta de Roblox. Elige una por tarea o un grupo completo. Si solo quieres que un agente aprenda a resumir diagnósticos, empieza por [lunarc-context](../crates/lunarc/templates/skills/lunarc-context/SKILL.md).
 
 ```bash
 lunarc skills search "ahorrar tokens"
@@ -23,6 +23,7 @@ La guía de mapas instala tres referencias de texto en su propia carpeta `refere
 | `core` | [lunarc-modeling](../crates/lunarc/templates/skills/lunarc-modeling/SKILL.md) | Preparar mallas y revisar escala, materiales y exportaciones de Blender. |
 | `design` | [lunarc-loop](../crates/lunarc/templates/skills/lunarc-loop/SKILL.md) | Convertir una idea en un primer minuto que invite a volver a jugar. |
 | `design` | [lunarc-level](../crates/lunarc/templates/skills/lunarc-level/SKILL.md) | Probar obstáculos, bifurcaciones, cámara y reaparición antes de decorar. |
+| `design` | [lunarc-scene](../crates/lunarc/templates/skills/lunarc-scene/SKILL.md) | [Colocar, orientar y encajar modelos](escenas.md) sin calcular coordenadas. |
 | `design` | [lunarc-blender-map](../crates/lunarc/templates/skills/lunarc-blender-map/SKILL.md) | [Pasar un mapa de Blender a Studio](mapas.md) por zonas, [comparar formas y materiales con capturas](fidelidad.md#comparar-una-captura-de-studio) y comprobar medidas, colisiones y aparición. |
 | `design` | [lunarc-feel](../crates/lunarc/templates/skills/lunarc-feel/SKILL.md) | Ajustar los tiempos y las señales de un salto o golpe con latencia. |
 | `design` | [lunarc-ui](../crates/lunarc/templates/skills/lunarc-ui/SKILL.md) | Adaptar menús a móvil, mando y teclado. [Comparar medidas de Play](interfaz.md) y localizar recortes de botones y texto. |

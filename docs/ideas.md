@@ -46,6 +46,8 @@ En `v0.28.0` los [perfiles de Zed y Neovim](editores.md) permiten alternar lugar
 
 Con `v0.29.0` el [diagnóstico del editor](editores.md#diagnosticar-el-editor) distingue un lugar equivocado de un árbol desactualizado. En Linux se probó el inicio del servidor MCP local desde Zed 1.33 con la configuración generada.
 
+En `v0.30.0` la [colocación por relaciones](escenas.md) evita que el agente calcule coordenadas. La prueba de la plaza desplaza una copia del banco para evitar una farola y comprueba que se conserva el pivote. Otras pruebas cubren un arco, una rampa, dos barras giradas y un encaje entre dos Attachment.
+
 ## Cómo elegimos las próximas herramientas
 
 Priorizamos acciones del ciclo diario que puedan repetirse desde una terminal, un editor o un agente. Cada operación de escritura en Roblox necesita una vista previa local y una confirmación vinculada a lo revisado. Para leer datos basta con un comando acotado y una salida que permita decidir el siguiente paso.

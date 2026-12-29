@@ -95,6 +95,12 @@ pub(super) const CATALOG: &[Skill] = &[
 	),
 	skill!(
 		Design,
+		"scene",
+		"Colocar, mover y duplicar modelos en un lugar de Roblox",
+		"colocacion piezas objetos escena posicion orientar encajar attachment snap pivote cframe rotar alinear obstaculos plano espacio"
+	),
+	skill!(
+		Design,
 		"blender-map",
 		"Pasar un mapa de Blender a Roblox Studio por zonas GLB",
 		"mapas importar convertir exportar escena coleccion colisiones escala coordenadas maqueta streaming spawn rbxlx fidelidad horneado bake normales texturas materiales pbr transparencia gltf formas calibracion calibration patron importador"

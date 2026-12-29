@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 720" width="1080" height="720" role="img" aria-labelledby="title detail">
+  <title id="title">Banco Este · Cabe en la posición</title>
+  <desc id="detail">Vista en planta en studs. X hacia la derecha y Z hacia abajo. La flecha indica el frente del pivote.</desc>
+  <defs>
+    <clipPath id="sheet"><rect x="32" y="108" width="680" height="535" rx="14"/></clipPath>
+    <pattern id="grid" x="423.97" y="375.50" width="57.33" height="57.33" patternUnits="userSpaceOnUse">
+      <path d="M0 0 H57.33 M0 0 V57.33" stroke="#b8cbc7" stroke-width="1.2" fill="none"/>
+    </pattern>
+    <pattern id="stripe" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(40)">
+      <path d="M0 0 V8" stroke="#476bec" stroke-width="3"/>
+    </pattern>
+  </defs>
+  <rect width="1080" height="720" fill="#fbfaf6"/>
+  <g fill="#122f39" font-family="DejaVu Sans, sans-serif">
+    <text x="34" y="39" font-size="14" font-weight="700" letter-spacing="2.2">LUNARC   /   VISTA EN PLANTA</text>
+    <text x="32" y="81" font-size="33" font-weight="700">Banco Este</text>
+    <rect x="757" y="36" width="286" height="49" rx="24.5" fill="#007260"/>
+    <text x="900" y="67" text-anchor="middle" fill="white" font-size="18" font-weight="700">Cabe en la posición</text>
+    <g clip-path="url(#sheet)">
+      <rect x="32" y="108" width="680" height="535" fill="#f0f2ec"/>
+      <polygon points="122.97,160.50 724.97,160.50 724.97,590.50 122.97,590.50 " fill="#dcece2" fill-opacity="1" stroke="#80a79f" stroke-width="1.5"/>
+
+      <rect x="32" y="108" width="680" height="535" fill="url(#grid)"/>
+      <polygon points="489.90,369.77 501.37,369.77 501.37,381.23 489.90,381.23 " fill="#d6d8ca" fill-opacity="1" stroke="#8a988e" stroke-width="1.5"/>
+<polygon points="194.64,504.50 223.30,504.50 223.30,533.17 194.64,533.17 " fill="#d6d8ca" fill-opacity="1" stroke="#8a988e" stroke-width="1.5"/>
+<polygon points="216.14,246.50 287.80,246.50 287.80,275.17 216.14,275.17 " fill="#d6d8ca" fill-opacity="1" stroke="#8a988e" stroke-width="1.5"/>
+<polygon points="216.14,270.87 287.80,270.87 287.80,275.17 216.14,275.17 " fill="#d6d8ca" fill-opacity="1" stroke="#8a988e" stroke-width="1.5"/>
+<polygon points="219.72,250.08 226.89,250.08 226.89,271.58 219.72,271.58 " fill="#d6d8ca" fill-opacity="1" stroke="#8a988e" stroke-width="1.5"/>
+<polygon points="277.05,250.08 284.22,250.08 284.22,271.58 277.05,271.58 " fill="#d6d8ca" fill-opacity="1" stroke="#8a988e" stroke-width="1.5"/>
+<polygon points="380.97,160.50 466.97,160.50 466.97,590.50 380.97,590.50 " fill="#a3c1c3" fill-opacity="0.95" stroke="#45676b" stroke-width="1.5"/>
+<polygon points="259.14,339.67 330.80,339.67 330.80,411.33 259.14,411.33 " fill="#a3c1c3" fill-opacity="0.95" stroke="#45676b" stroke-width="1.5"/>
+<polygon points="216.14,246.50 287.80,246.50 287.80,275.17 216.14,275.17 " fill="url(#stripe)" fill-opacity="1" stroke="#385bd5" stroke-width="1.5"/>
+<polygon points="216.14,270.87 287.80,270.87 287.80,275.17 216.14,275.17 " fill="url(#stripe)" fill-opacity="1" stroke="#385bd5" stroke-width="1.5"/>
+<polygon points="219.72,250.08 226.89,250.08 226.89,271.58 219.72,271.58 " fill="url(#stripe)" fill-opacity="1" stroke="#385bd5" stroke-width="1.5"/>
+<polygon points="277.05,250.08 284.22,250.08 284.22,271.58 277.05,271.58 " fill="url(#stripe)" fill-opacity="1" stroke="#385bd5" stroke-width="1.5"/>
+<polygon points="481.30,463.62 500.21,394.49 527.86,402.05 508.95,471.18 " fill="#007260" fill-opacity="0.84" stroke="#103947" stroke-width="1.5"/>
+<polygon points="504.81,470.04 523.72,400.92 527.86,402.05 508.96,471.18 " fill="#007260" fill-opacity="0.84" stroke="#103947" stroke-width="1.5"/>
+<polygon points="485.71,461.10 487.60,454.19 508.33,459.86 506.44,466.78 " fill="#007260" fill-opacity="0.84" stroke="#103947" stroke-width="1.5"/>
+<polygon points="500.83,405.80 502.72,398.89 523.46,404.56 521.57,411.47 " fill="#007260" fill-opacity="0.84" stroke="#103947" stroke-width="1.5"/>
+<g transform="translate(504.58 432.83) rotate(-164.70) translate(0 0)"><path fill="#102b35" stroke="white" stroke-width="2" stroke-linejoin="round" d="M0 -3 H28 V-10 L45 0 L28 10 V3 H0 Z"/><circle r="5" fill="white" stroke="#102b35" stroke-width="2"/></g>
+
+    </g>
+    <rect x="32" y="108" width="680" height="535" rx="14" fill="none" stroke="#a7beb8"/>
+    <g font-size="16">
+      <path d="M37 683 v-10 M37 678 h57.3 M94.3 683 v-10" fill="none" stroke="#14333d" stroke-width="2"/>
+      <text x="108.3" y="684">4 studs</text>
+      <text x="708" y="684" text-anchor="end">X →    Z ↓</text>
+    </g>
+    <g transform="translate(746,119)">
+      <g font-size="14" font-weight="700" letter-spacing="1.7" fill="#47626b">
+        <text y="17">CENTRO EN STUDS</text>
+        <text x="132" y="57">X</text><text x="202" y="57">Y</text><text x="272" y="57">Z</text>
+      </g>
+      <g font-size="16">
+        <text y="89">Antes</text><text y="126" font-weight="700">Después</text>
+        <text x="151" y="89" text-anchor="end" font-size="14">-12.00</text><text x="221" y="89" text-anchor="end" font-size="14">1.90</text><text x="291" y="89" text-anchor="end" font-size="14">-8.00</text><text x="151" y="126" text-anchor="end" font-size="14">5.62</text><text x="221" y="126" text-anchor="end" font-size="14">1.90</text><text x="291" y="126" text-anchor="end" font-size="14">4.00</text>
+      </g>
+      <path d="M0 153 H300 M0 335 H300 M0 463 H300" stroke="#bcccca"/>
+      <g font-size="17">
+        <rect y="180" width="35" height="19" rx="3" fill="url(#stripe)" stroke="#385bd5"/>
+        <text x="52" y="196">Posición inicial</text>
+        <rect y="215" width="35" height="19" rx="3" fill="#007260"/>
+        <text x="52" y="231">Propuesta y frente</text>
+        <rect y="250" width="35" height="19" rx="3" fill="#a3c1c3" stroke="#45676b"/>
+        <text x="52" y="266">Referencias</text>
+        <rect y="285" width="35" height="19" rx="3" fill="#ffbc60" stroke="#9b4d18"/>
+        <text x="52" y="301">Obstáculos</text>
+      </g>
+      <text y="374" font-size="18" font-weight="700">4 piezas · 8 intentos</text>
+      <text y="407" font-size="16">Sin cruces entre cajas.</text>
+      <text y="436" font-size="16">Revisa el frente y la escala.</text>
+      <g fill="#48656b" font-size="15">
+        <text y="498">Las cajas aproximan las formas.</text>
+        <text y="523">Comprueba el terreno y los</text>
+        <text y="548">contactos en Roblox Studio.</text>
+      </g>
+    </g>
+  </g>
+</svg>

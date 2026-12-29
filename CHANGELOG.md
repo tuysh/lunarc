@@ -4,6 +4,12 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- [`lunarc scene`](docs/escenas.md) explora Workspace y propone dónde mover, duplicar, orientar o encajar modelos. El plano SVG muestra la posición anterior, el frente y los obstáculos. `scene demo` crea una plaza para probarlo sin Studio.
+- Escritura de otra copia `.rbxlx` con una huella de confirmación y verificación posterior. El original queda intacto. Los lugares binarios `.rbxl` se pueden consultar.
+- [MCP independiente de escenas](docs/escenas.md#dar-acceso-a-un-agente-de-ia) con dos herramientas de consulta y una tercera para guardar revisiones si se indica `--copies`. La guía opcional `lunarc-scene` se incorpora al grupo `design`.
+
 ## [v0.29.0] - 2026-12-29
 
 Actualiza el [paquete de Luau](docs/portatil.md) o ejecuta `git pull --ff-only` y `./lunarc setup` desde las fuentes. Conserva tus perfiles de editor. Para revisar la guía local usa `lunarc skills status --only lunarc-dev`.

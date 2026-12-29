@@ -111,10 +111,10 @@ test("init and mcp setup preflight skills, handle symlinks and honor client over
 
 test("the same catalog drives discovery, safe completion and offline guide contents", (t) => {
 	const { dir, ok, cli } = sandbox(t);
-	const packs = { core: 3, design: 6, systems: 4, quality: 3, lean: 3 };
+	const packs = { core: 3, design: 7, systems: 4, quality: 3, lean: 3 };
 	const list = (...args) => JSON.parse(ok(["skills", "list", ...args, "--json"]));
 	const guides = list();
-	assert.equal(new Set(guides.map((s) => s.name)).size, 19);
+	assert.equal(new Set(guides.map((s) => s.name)).size, 20);
 	assert.deepEqual(guides, list("--pack", "all"));
 	assert.deepEqual(guides, Object.entries(packs).flatMap(([pack, count]) => {
 		const selected = list("--pack", pack);
@@ -145,7 +145,7 @@ test("local skill search ranks topics without returning entire files", (t) => {
 	const { dir, ok, cli } = sandbox(t);
 	const search = (topic, ...args) => JSON.parse(ok(["skills", "search", topic, ...args, "--json"]));
 	for (const [topic, best] of [
-		["Zed LSP", "dev"], ["Neovim sourcemap", "dev"],
+		["mover modelos", "scene"], ["colocar objetos", "scene"], ["Zed LSP", "dev"], ["Neovim sourcemap", "dev"],
 		["ahorrar tokens", "context"], ["MÓVIL", "ui"], ["movil", "ui"], ["mo\u0301vil", "ui"],
 		["diseño de niveles", "level"], ["pasar un mapa de Blender a Roblox Studio", "blender-map"], ["economía", "balance"], ["datos", "data"], ["seguridad", "network"],
 		["memoria", "performance"], ["errores de CI", "debug"], ["git diff", "review"], ["uv", "modeling"],
@@ -194,7 +194,7 @@ test("pack selection works from the wizard and on existing projects, preserving 
 	for (const client of ["claude", "vscode", "cursor"]) {
 		ok(install("--pack", "all", "--client", client));
 		const status = JSON.parse(ok(["skills", "status", "isla", "--client", client, "--pack", "all", "--json"]));
-		assert.equal(status.skills.length, 19);
+		assert.equal(status.skills.length, 20);
 		assert.ok(status.skills.every((s) => s.state === "current" && s.path.startsWith(clients[client] + "/skills/")));
 	}
 });

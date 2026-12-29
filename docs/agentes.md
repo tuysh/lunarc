@@ -47,6 +47,10 @@ Desde el juego, ejecuta `lunarc agent --config zed`. En Zed usa `zed: open setti
 
 `lunarc editor zed` prepara el lenguaje y las tareas por separado. La configuración MCP se imprime para revisión manual. `--client` y `mcp repair` no cambian los ajustes de Zed. Si también quieres dar acceso a Studio, consulta [la entrada independiente](studio.md#conectar-el-cliente).
 
+### Colocar modelos con un servidor independiente
+
+Usa [`lunarc scene mcp`](escenas.md#dar-acceso-a-un-agente-de-ia) para pedir una propuesta sobre una copia del lugar. `lunarc_scene` explora las rutas y `lunarc_place` calcula la colocación. El servidor tiene su propia configuración y permisos. Con `--copies CARPETA` habilitas `lunarc_scene_apply` para guardar revisiones dentro de esa carpeta. El MCP de proyecto descrito en esta página sigue siendo de solo lectura.
+
 ## Qué puede pedir el agente
 
 | Herramienta | Argumentos de ejemplo | Qué devuelve |
@@ -64,7 +68,7 @@ Desde el juego, ejecuta `lunarc agent --config zed`. En Zed usa `zed: open setti
 
 Desde v0.25.0, `lunarc_project` incluye [las capacidades de la edición instalada](portatil.md#comprobar-la-edición-desde-un-agente) en `installation`.
 
-`place` es opcional. Usa un alias exacto del proyecto. El agente puede consultar las 19 guías sin instalarlas. `lunarc_skill` lee la versión de Lunarc, incluso si modificaste una copia del proyecto.
+`place` es opcional. Usa un alias exacto del proyecto. El agente puede consultar las 20 guías sin instalarlas. `lunarc_skill` lee la versión de Lunarc, incluso si modificaste una copia del proyecto.
 
 ## Compartir solo una entrega y un registro
 
