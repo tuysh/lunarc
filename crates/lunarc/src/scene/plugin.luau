@@ -155,6 +155,7 @@ local problems = {
 	locked = "Hay una pieza bloqueada en la selección.",
 	selfReference = "La referencia debe quedar fuera del objeto y sus antecesores.",
 	externalLink = "Hay una unión con otro objeto. Revisa el modelo.",
+	lostContacts = "Se perderían contactos. Revisa los apoyos o elige otro destino.",
 	collision = "Hay obstáculos. Cambia la referencia o prueba findFree.",
 	outside = "El objeto sobresale de la base. Busca una posición más cerca del centro.",
 	direction = "No hay una dirección definida. Elige otra referencia o usa near.",
@@ -218,7 +219,7 @@ local function inspect()
 	end
 	if not response.ok then
 		local reason = problems[response.reason] or "Revisa los objetos, sus dimensiones y los límites de la escena."
-		local first = if response.blockers then response.blockers[1] else response.pairedWith
+		local first = if response.blockers then response.blockers[1] elseif response.lostContacts then response.lostContacts[1] else response.pairedWith
 		message(if first then "Revisar · " .. first else "Sin colocación válida",reason,alert)
 		return
 	end
@@ -229,7 +230,11 @@ local function inspect()
 	local point = response.after
 	local description = string.format("%d piezas · Centro (%.2f, %.2f, %.2f) studs",response.parts,point[1],point[2],point[3])
 	if response.clipped then description ..= " · Vista parcial" end
-	message(operation(args),description .. "\nRevisa mallas y terreno. Deshacer revierte el cambio.",accent)
+	if response.lostContacts then
+		message(operation(args),string.format("Pérdidas de contacto · %d de %d\n%s",response.lostCount,response.contactCount,response.lostContacts[1]),alert)
+	else
+		message(operation(args),description .. "\nRevisa mallas y terreno. Deshacer revierte el cambio.",accent)
+	end
 	arm({source=input.Text,revision=response.revision})
 end
 local function performReview()

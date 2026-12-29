@@ -67,7 +67,44 @@ fn destination(request: &Value, key: &str) -> Result<String> {
 	))
 }
 
+fn contacts(data: &Value, request: &Value) -> Result<()> {
+	let lost = data["reason"] == "lostContacts";
+	let Some(total) = data.get("contactCount") else {
+		if lost
+			|| data.get("lostCount").is_some()
+			|| data.get("lostContacts").is_some()
+			|| (data["ok"] == true && request["keepContacts"] == true)
+		{
+			return Err(INVALID.into());
+		}
+		return Ok(());
+	};
+	let total = total.as_u64().ok_or(INVALID)?;
+	if total > 30_000 || request.get("copy").is_some() || (!lost && data["ok"] != true) {
+		return Err(INVALID.into());
+	}
+	let Some(missing) = data.get("lostCount") else {
+		if lost || data.get("lostContacts").is_some() {
+			return Err(INVALID.into());
+		}
+		return Ok(());
+	};
+	let missing = missing.as_u64().ok_or(INVALID)?;
+	let names = data["lostContacts"].as_array().ok_or(INVALID)?;
+	if !(1..=total).contains(&missing)
+		|| u64::try_from(names.len())? != missing.min(5)
+		|| !names.iter().all(label)
+		|| lost != (request["keepContacts"] == true)
+		|| lost == (data["ok"] == true)
+		|| data.get("blockers").is_some()
+	{
+		return Err(INVALID.into());
+	}
+	Ok(())
+}
+
 fn placement(data: &mut Value, request: &Value, commit: bool) -> Result<()> {
+	contacts(data, request)?;
 	if data["object"] != request["object"]
 		|| data["destination"] != destination(request, "object")?
 		|| data.get("with") != request.get("with")
@@ -126,6 +163,9 @@ fn placement(data: &mut Value, request: &Value, commit: bool) -> Result<()> {
 				| "clipped"
 				| "boxes"
 				| "blockers"
+				| "contactCount"
+				| "lostCount"
+				| "lostContacts"
 				| "reason"
 				| "revision"
 				| "editable"
@@ -163,7 +203,7 @@ pub(super) fn validated(mut data: Value, request: &Value, commit: bool) -> Resul
 				json!({"action":"place","ok":false,"reason":reason,"applied":false,"group":data["group"],"pairedWith":data["pairedWith"]}),
 			);
 		}
-		if !matches!(reason, "collision" | "outside") {
+		if !matches!(reason, "collision" | "outside" | "lostContacts") {
 			return Ok(json!({"ok":false,"action":request["action"],"reason":reason,"applied":false}));
 		}
 	}

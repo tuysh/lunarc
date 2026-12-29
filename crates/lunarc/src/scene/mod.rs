@@ -201,6 +201,10 @@ struct Placement {
 	/// Copia el objeto con este nombre nuevo en su carpeta.
 	#[usage(long, value_name = "NOMBRE")]
 	copy: Option<String>,
+	/// Exige conservar el contacto con las piezas externas que tenían colisión.
+	#[usage(long)]
+	#[serde(default)]
+	keep_contacts: bool,
 	/// Busca un hueco si la primera opción no cabe.
 	#[usage(long)]
 	#[serde(default)]
@@ -252,6 +256,9 @@ impl Placement {
 			}
 			self.at = Some(reference);
 			self.find_free = true;
+		}
+		if self.keep_contacts && self.copy.is_some() {
+			return Err("--keep-contacts solo se aplica a movimientos. Una copia conserva el original.".into());
 		}
 		let beside = self.beside.is_some();
 		if self.front.is_some() && self.face.is_none() {
@@ -341,6 +348,7 @@ pub fn reason(code: &str) -> &'static str {
 		"linkedZone" => {
 			"La maqueta y sus colisiones están separadas. Usa la zona completa y añade --with con la ruta del otro grupo."
 		}
+		"lostContacts" => "Se perderían contactos. Revisa los apoyos o prueba otra posición.",
 		"collision" => "Hay solapamientos. Revisa los obstáculos o prueba --find-free.",
 		"outside" => "El objeto sobresale del apoyo. Revisa el tamaño o busca otra posición.",
 		"duplicate" => "Ya existe un objeto con el nombre de la copia en esta carpeta.",
@@ -381,6 +389,16 @@ fn amount(value: &Value, noun: &str) -> String {
 fn show(mut report: Value, json: bool) -> Result<u8> {
 	decorate(&mut report);
 	let mut out = io::stdout().lock();
+	if !json && let Some(lost) = report["lostContacts"].as_array() {
+		writeln!(
+			out,
+			"Contactos que se pierden · {} de {}",
+			report["lostCount"], report["contactCount"]
+		)?;
+		for name in lost.iter().filter_map(Value::as_str) {
+			writeln!(out, "  · {name}")?;
+		}
+	}
 	if json {
 		writeln!(out, "{report}")?;
 	} else if let Some(hint) = report["hint"].as_str() {

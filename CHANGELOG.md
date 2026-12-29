@@ -4,6 +4,12 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- [Protección de contactos](docs/escenas.md#proteger-los-contactos) al mover modelos. El agente, el plano, el complemento y la terminal señalan las piezas que dejarían de tocar el conjunto.
+- `--keep-contacts` y `keepContacts` en `lunarc_place` descartan la posición si pierde uno de los contactos iniciales. La búsqueda de espacio puede seguir probando otras posiciones.
+- Los planos dan prioridad a los obstáculos y apoyos frente al decorado cuando la vista de una escena grande se recorta.
+
 ## [v0.33.0] - 2026-12-29
 
 Actualiza el [paquete para Linux](docs/portatil.md) o ejecuta `git pull --ff-only` y `./lunarc setup`. Crea `lunarc scene kit -o Taller` y abre `Taller/EMPIEZA.md`. El complemento es opcional y experimental. Revisa su código antes de instalarlo y prueba en una copia.

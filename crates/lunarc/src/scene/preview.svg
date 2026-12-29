@@ -46,7 +46,7 @@
         <rect y="250" width="35" height="19" rx="3" fill="#a3c1c3" stroke="#45676b"/>
         <text x="52" y="266">Referencias</text>
         <rect y="285" width="35" height="19" rx="3" fill="#ffbc60" stroke="#9b4d18"/>
-        <text x="52" y="301">Obstáculos</text>
+        <text x="52" y="301">{legend}</text>
       </g>
       <text y="374" font-size="18" font-weight="700">{parts} · {attempts}</text>
       <text y="407" font-size="16">{note}</text>

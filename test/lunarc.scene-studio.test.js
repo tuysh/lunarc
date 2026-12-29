@@ -208,3 +208,19 @@ test("the two Blender layers share one Studio recording and a failure in the sec
 	const [wall, collider] = request(["list", "--find", "Pared"]).items;
 	wall.center.forEach((v, i) => assert(Math.abs(v - collider.center[i]) < 0.001));
 });
+
+test("Studio surfaces the same lost contacts and refuses the guarded placement before history", t => {
+	const { request, read, events } = gateway(t);
+	const args = ["place", "Farol", "--snap", "Farol/Base", "--to", "Farola/Arriba"];
+	const initial = read("Scene.rbxlx");
+	const warning = request(args);
+	assert.equal(warning.contactCount, 1);
+	assert.deepEqual(warning.lostContacts, ["Plaza"]);
+	assert.equal(warning.applied, false);
+	const guarded = request([...args, "--keep-contacts"], "", 1);
+	assert.equal(guarded.reason, "lostContacts");
+	assert.deepEqual(guarded.lostContacts, ["Plaza"]);
+	assert.equal(guarded.confirmation, undefined);
+	assert.deepEqual(events(), ["list_roblox_studios", "get_studio_state", "query"]);
+	assert.equal(read("Scene.rbxlx"), initial);
+});

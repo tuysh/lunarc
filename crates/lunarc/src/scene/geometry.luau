@@ -13,20 +13,23 @@ local function box(part, delta)
 	return {part = part, cf = cf, axes = axes, half = half, lo = cf.Position - span, hi = cf.Position + span}
 end
 
-local function separate(a, b, diff, axis)
+local function separate(a, b, diff, axis, margin)
 	local length = axis.Magnitude
 	if length < 0.00001 then return false end
-	return math.abs(diff:Dot(axis)) + tolerance * length >= radius(a.axes,a.half,axis) + radius(b.axes,b.half,axis)
+	return math.abs(diff:Dot(axis)) - margin * length >= radius(a.axes,a.half,axis) + radius(b.axes,b.half,axis)
 end
 
-local function overlaps(a, b)
-	if a.lo.X >= b.hi.X or a.lo.Y >= b.hi.Y or a.lo.Z >= b.hi.Z
-		or b.lo.X >= a.hi.X or b.lo.Y >= a.hi.Y or b.lo.Z >= a.hi.Z then return false end
+-- Positive margin includes touching faces. A negative margin ignores
+-- sub-millistud roundoff and lets adjacent boxes rest on one another.
+local function overlaps(a, b, margin)
+	local pad = math.max(0, margin)
+	if a.lo.X >= b.hi.X + pad or a.lo.Y >= b.hi.Y + pad or a.lo.Z >= b.hi.Z + pad
+		or b.lo.X >= a.hi.X + pad or b.lo.Y >= a.hi.Y + pad or b.lo.Z >= a.hi.Z + pad then return false end
 	local diff = a.cf.Position - b.cf.Position
-	for _, axis in a.axes do if separate(a, b, diff, axis) then return false end end
-	for _, axis in b.axes do if separate(a, b, diff, axis) then return false end end
+	for _, axis in a.axes do if separate(a, b, diff, axis, margin) then return false end end
+	for _, axis in b.axes do if separate(a, b, diff, axis, margin) then return false end end
 	for _, x in a.axes do
-		for _, y in b.axes do if separate(a, b, diff, x:Cross(y)) then return false end end
+		for _, y in b.axes do if separate(a, b, diff, x:Cross(y), margin) then return false end end
 	end
 	return true
 end
@@ -97,23 +100,50 @@ for _, obj in solids do
 	end
 end
 
-local checks = 0
-local function blockers(delta)
-	local found, seen, boxes = {}, {}, {}
+-- An external collider is one contact even if several feet touch it.
+-- A copy leaves all previous contacts in place. Invisible triggers and
+-- non-colliding decoration do not count as structural support.
+local checks, original = 0, {}
+if not request.copy then
+	for i, part in parts do
+		if part.CanCollide then original[i] = box(part) end
+	end
+end
+
+local function inspectBoxes(delta)
+	local found, boxes, lost = {}, {}, {}
+	local contacts, missing = 0, 0
 	for _, part in parts do table.insert(boxes, box(part, delta)) end
 	for _, b in obstacles do
-		for _, a in boxes do
+		local adjacent = false
+		local inspect = b.part.CanCollide and not request.copy
+		local blocked = false
+		for i, a in boxes do
 			checks += 1
 			if checks > 3000000 then reject("tooManyChecks") end
-			if overlaps(a, b) then
-				if not seen[b.part] then table.insert(found, pathOf(b.part)) end
-				seen[b.part] = true
+			if overlaps(a, b, -tolerance) then
+				table.insert(found, pathOf(b.part))
+				blocked = true
 				if #found == 5 then return found end
 				break
 			end
+			if inspect and original[i] then
+				if b.contact == nil and overlaps(original[i], b, tolerance) then b.contact = true end
+				if not adjacent and overlaps(a, b, tolerance) then adjacent = true end
+			end
+		end
+		-- Cache a negative only after testing the whole moving set.
+		if inspect and not blocked and b.contact == nil then b.contact = false end
+		if b.contact then
+			contacts += 1
+			if not adjacent then
+				missing += 1
+				if #lost < 5 then table.insert(lost, pathOf(b.part)) end
+			end
 		end
 	end
-	return found
+	if #found > 0 or request.copy then return found end
+	return found, {count=contacts, missing=missing, paths=lost}
 end
 
 local function tangent(vector, up)
