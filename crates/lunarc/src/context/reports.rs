@@ -46,7 +46,9 @@ pub(super) fn summarize(data: &Value) -> Result<Digest> {
 	let ok = data["ok"]
 		.as_bool()
 		.ok_or("Usa un informe JSON de Lunarc con estado ok.")?;
-	if data["kind"] == "logs" {
+	if data["kind"] == "smoke" {
+		smoke(data, ok)
+	} else if data["kind"] == "logs" {
 		logs::summarize(data, ok)
 	} else if data["kind"] == "publish" {
 		cloud::publish(data, ok)
@@ -76,10 +78,38 @@ pub(super) fn summarize(data: &Value) -> Result<Digest> {
 		upload(data, ok)
 	} else {
 		Err(
-			"Usa --json con doctor, test, verify, contract, inspect, model check, logs, assets, publish o mcp upload."
+			"Usa --json con doctor, test, smoke, verify, contract, inspect, model check, logs, assets, publish o mcp upload."
 				.into(),
 		)
 	}
+}
+
+fn smoke(data: &Value, ok: bool) -> Result<Digest> {
+	let state = data["state"].as_str().ok_or(INVALID)?;
+	let result = match state {
+		"prepared" if ok && data["roundTrip"] == false => "Copia preparada. Falta ejecutar Play.".to_owned(),
+		"incomplete" | "conflict" | "timeout" | "invalid" if !ok && data["roundTrip"] != true => {
+			format!("{state} · sin intercambio confirmado")
+		}
+		"passed" | "failed" if data["roundTrip"] == true && ok == (state == "passed") => {
+			let Some(server @ ("ok" | "missing" | "error" | "ambiguous")) = data["server"].as_str() else {
+				return Err(INVALID.into());
+			};
+			let Some(client @ ("ok" | "missing" | "error" | "ambiguous")) = data["client"].as_str() else {
+				return Err(INVALID.into());
+			};
+			if ok != (server == "ok" && client == "ok") {
+				return Err(INVALID.into());
+			}
+			format!(
+				"{state} · servidor={server} cliente={client} · rutas servidor={} cliente={}",
+				flag(&data["serverPath"])?,
+				flag(&data["clientPath"])?
+			)
+		}
+		_ => return Err(INVALID.into()),
+	};
+	Ok(Digest::new("smoke", ok, result))
 }
 
 fn doctor(data: &Value, ok: bool, checks: &[Value]) -> Result<Digest> {

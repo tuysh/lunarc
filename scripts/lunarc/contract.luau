@@ -138,6 +138,9 @@ local limited = { EditableImage = true, EditableMesh = true, SurfaceAppearance =
 local classes, counts = {}, {}
 for _, instance in place:GetDescendants() do
 	if review == "--cloud" then
+		if isScript(instance) and instance:GetAttribute("LunarcSmoke") ~= nil then
+			summary.smokeCopy = true
+		end
 		local class = instance.ClassName
 		if classes[class] == nil then
 			classes[class] = limited[class] == true or instance:IsA("PartOperation") or instance:IsA("BaseWrap")

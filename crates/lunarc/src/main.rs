@@ -23,6 +23,7 @@ mod safe_sync;
 mod scaffold;
 mod shell;
 mod skills;
+mod smoke;
 mod sourcemap;
 mod studio;
 mod syncback;
@@ -99,6 +100,7 @@ fn execute() -> Result<u8> {
 				| "doctor"
 				| "rehearse"
 				| "test"
+				| "smoke"
 				| "verify"
 				| "contract"
 				| "sourcemap"

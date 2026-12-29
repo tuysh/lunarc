@@ -147,6 +147,11 @@ impl Destination<'_> {
 		}
 		let verified: Value =
 			serde_json::from_slice(&result.stdout).map_err(|_| "No se reconoce el informe de lunarc contract.")?;
+		if verified["summary"]["smokeCopy"] == true {
+			return Err(
+				"El lugar tiene observadores de lunarc smoke. Vuelve a generar el original con lunarc build.".into(),
+			);
+		}
 		if verified["ok"] != true || verified["place"] != *alias || verified["summary"]["violations"] != 0 {
 			return Err("No se pudo confirmar el contrato del lugar.".into());
 		}

@@ -31,6 +31,9 @@ pub struct Agent {
 	/// Autoriza una única ruta de registro de Studio. Comparte solo ubicaciones y recuentos.
 	#[usage(long, value_name = "REGISTRO", value_hint = usage_rs::ValueHint::FilePath)]
 	log: Option<PathBuf>,
+	/// Habilita la revisión de esta prueba de Play y del registro autorizado con --log.
+	#[usage(long, requires = "--log", value_name = "CARPETA", value_hint = usage_rs::ValueHint::DirPath)]
+	smoke: Option<PathBuf>,
 	/// Presupuesto por diagnóstico compacto en bytes (512 a 16384).
 	#[usage(long, default = "1600")]
 	max_bytes: usize,
@@ -40,6 +43,7 @@ struct Server {
 	launcher: PathBuf,
 	map: Option<PathBuf>,
 	log: Option<PathBuf>,
+	smoke: Option<crate::smoke::Binding>,
 	budget: usize,
 }
 
@@ -71,20 +75,30 @@ impl Agent {
 		if !(512..=16_384).contains(&self.max_bytes) {
 			return Err("Usa --max-bytes entre 512 y 16384.".into());
 		}
-		let server = Server {
+		let mut server = Server {
 			launcher: studio::client::launcher()?.canonicalize()?,
 			map: self.map.as_deref().map(|p| bound(p, true)).transpose()?,
 			log: self.log.as_deref().map(|p| bound(p, false)).transpose()?,
+			smoke: None,
 			budget: self.max_bytes,
 		};
 		env::set_current_dir(&root)?;
-		project().map_err(|_| "Revisa lunarc.toml. Debe ser un manifiesto válido, sin enlaces y de hasta 1 MiB.")?;
+		let config = project()
+			.map_err(|_| "Revisa lunarc.toml. Debe ser un manifiesto válido, sin enlaces y de hasta 1 MiB.")?;
+		server.smoke = self
+			.smoke
+			.map(|folder| crate::smoke::Binding::bind(&config, folder))
+			.transpose()?;
 		if let Some(format) = self.config {
 			let mut args = vec![
 				"agent".to_owned(),
 				root.to_str().ok_or("Usa una ruta UTF-8.")?.to_owned(),
 			];
-			for (flag, selected) in [("--map", &server.map), ("--log", &server.log)] {
+			for (flag, selected) in [
+				("--map", server.map.as_ref()),
+				("--log", server.log.as_ref()),
+				("--smoke", server.smoke.as_ref().map(|s| &s.folder)),
+			] {
 				if let Some(path) = selected {
 					args.push(flag.to_owned());
 					args.push(path.to_str().ok_or("Usa una ruta UTF-8.")?.to_owned());

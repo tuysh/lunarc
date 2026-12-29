@@ -125,8 +125,11 @@ fn tuxblox() -> Result<PathBuf> {
 }
 
 pub fn plan(root: &Path, place: &Place, choice: Option<Launcher>, preview: bool) -> Result<Command> {
+	plan_file(root, &root.join(&place.output), choice, preview)
+}
+
+pub fn plan_file(root: &Path, file: &Path, choice: Option<Launcher>, preview: bool) -> Result<Command> {
 	let (launcher, preferred) = choice.map_or_else(|| provider(root), |launcher| Ok((launcher, None)))?;
-	let file = root.join(&place.output);
 	let program = match launcher {
 		Launcher::Vinegar => PathBuf::from("vinegar"),
 		Launcher::Tuxblox => preferred.map_or_else(tuxblox, Ok)?,

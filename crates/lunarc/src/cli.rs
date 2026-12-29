@@ -56,6 +56,8 @@ enum Action {
 	Rehearse(crate::rehearse::Rehearse),
 	/// Ejecuta las pruebas locales de tests/ con Lune. Usa solo proyectos de confianza.
 	Test(crate::runner::Tests),
+	/// Prepara o revisa una prueba de arranque de cliente y servidor en Play de Studio.
+	Smoke(crate::smoke::Smoke),
 	/// Verifica tipos, pruebas, lugares temporales y contratos. Usa solo proyectos de confianza.
 	Verify(crate::verify::Verify),
 	/// Comprueba las reglas de [contract] sobre un lugar guardado sin ejecutar sus scripts.
@@ -109,6 +111,7 @@ pub fn execute() -> Result<u8> {
 		Action::Doctor(doctor) => doctor.run(),
 		Action::Rehearse(rehearsal) => rehearsal.run(),
 		Action::Test(tests) => tests.run(),
+		Action::Smoke(smoke) => smoke.run(),
 		Action::Verify(verify) => verify.run(),
 		Action::Contract(check) => check.run(),
 		Action::Sourcemap(map) => map.run(),

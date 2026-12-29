@@ -119,6 +119,7 @@ impl Server {
 		digest["installation"] = crate::doctor::installation();
 		digest["logBound"] = json!(self.log.is_some());
 		digest["mapBound"] = json!(self.map.is_some());
+		digest["smokeBound"] = json!(self.smoke.is_some());
 		digest["scope"] = json!("Manifiesto local. No se han ejecutado pruebas ni consultado Roblox.");
 		Ok(digest)
 	}

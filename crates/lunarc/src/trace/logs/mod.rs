@@ -5,6 +5,10 @@ mod source;
 mod stream;
 pub use source::open_file;
 
+pub fn latest(filter: Option<Launcher>) -> Result<Option<PathBuf>> {
+	Ok(source::discover(filter)?.into_iter().next().map(|item| item.path))
+}
+
 use std::env;
 use std::io::{self, IsTerminal as _, Write as _};
 use std::path::{Path, PathBuf};

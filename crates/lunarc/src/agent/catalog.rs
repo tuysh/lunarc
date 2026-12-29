@@ -86,6 +86,10 @@ impl Server {
 			all.push(tool("lunarc_map","Resumen de la entrega Blender–GLB configurada y sus diferencias visuales. Profundiza con el identificador de una zona, pieza o marcador.",
 				json!({"focus":field(128,"Por ejemplo Z001 o Z001_0001.")}), &[]));
 		}
+		if self.smoke.is_some() {
+			all.push(tool("lunarc_smoke","Revisa el arranque en Play de la copia y el registro autorizados. Solo lectura. Comprueba el intercambio entre servidor y cliente y las rutas solicitadas.",
+				json!({}), &[]));
+		}
 		Value::Array(all)
 	}
 
@@ -106,6 +110,13 @@ impl Server {
 			"lunarc_skill" => skills::guide(args["name"].as_str()?, args["reference"].as_str())
 				.ok_or("Guía o referencia desconocida. Usa lunarc_skill_search."),
 			"lunarc_map" => self.delivery(self.map.as_deref()?, args["focus"].as_str()),
+			"lunarc_smoke" => {
+				let binding = self.smoke.as_ref()?;
+				let log = self.log.as_deref()?;
+				super::project()
+					.and_then(|config| binding.review(&config, log))
+					.map_err(|_| "Revisa el paquete de origen, la copia autorizada y el registro de Studio.")
+			}
 			"lunarc_logs" => self.logs(
 				self.log.as_deref()?,
 				place,
