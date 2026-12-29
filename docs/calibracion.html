@@ -1,0 +1,1084 @@
+<!doctype html>
+<html lang="es">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<meta
+			http-equiv="Content-Security-Policy"
+			content="default-src 'none'; img-src 'self' file:; script-src 'sha256-GpaG1BEktOrAPdx8MDgMPYvRTp1CRxuVIByIgQDv8kE='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+		/>
+		<title>Prueba de importación · Lunarc</title>
+		<style>
+			a {
+				text-decoration: none;
+			}
+			pre {
+				background: var(--paper);
+				padding: 12px 16px;
+				border-radius: 10px;
+				font-size: 13px;
+				white-space: pre-wrap;
+				overflow-wrap: anywhere;
+			}
+
+			:root {
+				--ink: #19243a;
+				--muted: #52637d;
+				--paper: #f3f5fa;
+				--line: #dae1ee;
+				--accent: #523eb8;
+				--pale: #f0eeff;
+				--green: #036657;
+				--orange: #9b480c;
+				--shade: #e7ebf4;
+				color-scheme: light;
+				font:
+					15px/1.49 system-ui,
+					-apple-system,
+					sans-serif;
+				color: var(--ink);
+				background: var(--paper);
+			}
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				margin: 0;
+			}
+			main {
+				width: min(calc(100% - 68px), 1196px);
+				margin: auto;
+				padding: 0 0 32px;
+			}
+			header,
+			.brand,
+			.nav,
+			.tools,
+			.actions,
+			.labels,
+			.title,
+			.meter,
+			footer,
+			.chips {
+				display: flex;
+				align-items: center;
+			}
+			header,
+			.title,
+			.nav,
+			.meter,
+			footer {
+				justify-content: space-between;
+				gap: 15px;
+			}
+			header {
+				min-height: 68px;
+				border-bottom: 1px solid var(--line);
+			}
+			.brand {
+				gap: 9px;
+				font-weight: 780;
+				font-size: 18px;
+				letter-spacing: -0.5px;
+			}
+			.brand svg {
+				height: 30px;
+			}
+			.version {
+				font-size: 12px;
+				letter-spacing: 0;
+				font-weight: 620;
+				color: var(--muted);
+				border-left: 1px solid #c5cfdf;
+				margin-left: 5px;
+				padding-left: 15px;
+			}
+			a,
+			button,
+			input {
+				font: inherit;
+			}
+			a,
+			button {
+				color: var(--ink);
+				border: none;
+				cursor: pointer;
+				line-height: 1.25;
+				padding: 11px 15px;
+				border-radius: 9px;
+				font-weight: 665;
+				font-size: 13px;
+				background: #e9edf5;
+			}
+			button:hover {
+				background: #dce2ee;
+			}
+			a:focus-visible,
+			button:focus-visible,
+			input:focus-visible,
+			summary:focus-visible {
+				outline: 3px solid #9453e5;
+				outline-offset: 3px;
+			}
+			.primary {
+				background: var(--accent);
+				color: white;
+			}
+			.primary:hover {
+				background: #3e2b9f;
+			}
+			.soft {
+				background: var(--pale);
+				color: var(--accent);
+			}
+			.soft:hover {
+				background: #dfdbff;
+			}
+			.tools {
+				gap: 9px;
+			}
+			.tools :is(a, button) {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+			}
+			.tools svg {
+				height: 16px;
+				stroke: currentColor;
+				stroke-width: 1.8;
+				stroke-linecap: round;
+				stroke-linejoin: round;
+				fill: none;
+			}
+			.title {
+				margin: 25px 0 19px;
+			}
+			h1,
+			h2,
+			p,
+			figure {
+				margin: 0;
+			}
+			h1 {
+				font-size: clamp(25px, 3.3vw, 38px);
+				line-height: 1.15;
+				letter-spacing: -1.5px;
+				font-weight: 775;
+			}
+			h2 {
+				font-size: 23px;
+				line-height: 1.19;
+				letter-spacing: -0.7px;
+				margin: 2px 0 10px;
+			}
+			p {
+				color: var(--muted);
+			}
+			.title p {
+				margin-top: 7px;
+			}
+			.progress {
+				min-width: 220px;
+			}
+			.meter {
+				font-size: 13px;
+				font-weight: 670;
+			}
+			.meter span + span {
+				font-size: 12px;
+				color: var(--muted);
+				font-weight: 500;
+			}
+			#bar {
+				display: flex;
+				gap: 5px;
+				margin-top: 9px;
+			}
+			#bar i {
+				flex: 1;
+				height: 7px;
+				border-radius: 6px;
+				background: #dce2ee;
+			}
+			#bar .good {
+				background: #0a8878;
+			}
+			#bar .check {
+				background: #d77724;
+			}
+			details {
+				background: white;
+				border: 1px solid var(--line);
+				border-radius: 13px;
+				padding: 14px 18px;
+			}
+			summary {
+				cursor: pointer;
+				font-weight: 680;
+				font-size: 14px;
+			}
+			summary span {
+				font-size: 13px;
+				font-weight: 500;
+				color: var(--muted);
+				margin-left: 14px;
+			}
+			details ol {
+				max-width: 930px;
+				padding-left: 21px;
+				font-size: 14px;
+				color: var(--muted);
+				margin-bottom: 0;
+			}
+			li + li {
+				margin-top: 7px;
+			}
+			strong {
+				color: var(--ink);
+			}
+			.grid {
+				display: grid;
+				grid-template-columns: minmax(0, 1.85fr) minmax(332px, 1fr);
+				align-items: stretch;
+				gap: 17px;
+				margin: 17px 0;
+			}
+			.pane {
+				background: #fff;
+				border: 1px solid var(--line);
+				border-radius: 17px;
+				min-width: 0;
+			}
+			.visual {
+				display: flex;
+				flex-direction: column;
+				justify-content: flex-start;
+			}
+			.photo {
+				position: relative;
+				isolation: isolate;
+			}
+			.photo img {
+				display: block;
+				width: 100%;
+				height: auto;
+				border-radius: 16px 16px 0 0;
+			}
+			.pin {
+				position: absolute;
+				top: var(--y);
+				left: var(--x);
+				transform: translate(-50%, calc(-50% - 31px));
+				padding: 0;
+				height: 31px;
+				width: 31px;
+				line-height: 25px;
+				font-size: 13px;
+				font-weight: 785;
+				border-radius: 50%;
+				background: #fff;
+				color: #263451;
+				border: 3px solid white;
+				box-shadow:
+					0 2px 6px #0d1b4250,
+					0 0 0 1px #10264836;
+				z-index: 2;
+			}
+			.pin::before {
+				content: "";
+				position: absolute;
+				left: 50%;
+				width: 2px;
+				background: #fff;
+				height: 18px;
+				top: 100%;
+				transform: translateX(-50%);
+				z-index: -1;
+				box-shadow: 1px 1px 3px #16213166;
+			}
+			.pin::after {
+				content: "";
+				position: absolute;
+				width: 6px;
+				height: 6px;
+				background: white;
+				border-radius: 50%;
+				left: 50%;
+				top: calc(100% + 15px);
+				transform: translateX(-50%);
+				box-shadow: 0 0 0 1px #111a353d;
+			}
+			.pin[aria-pressed="true"] {
+				color: white;
+				background: var(--accent);
+				box-shadow:
+					0 0 0 5px #8f79ff55,
+					0 4px 10px #1327486b;
+			}
+			.pin.good {
+				background: #086457;
+				color: #fff;
+			}
+			.pin.check {
+				background: var(--orange);
+				color: #fff;
+			}
+			figcaption {
+				font-size: 12px;
+				color: var(--muted);
+				padding: 11px 17px;
+				display: flex;
+				justify-content: space-between;
+				gap: 7px;
+				flex-wrap: wrap;
+			}
+			.chips {
+				padding: 3px 14px 16px;
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+				gap: 8px;
+				margin-top: auto;
+			}
+			.chips button {
+				font-weight: 635;
+				display: flex;
+				align-items: center;
+				text-align: left;
+				font-size: 13px;
+				gap: 8px;
+				line-height: 1.24;
+				padding: 9px 10px;
+				background: #f6f7fb;
+				border: 1px solid transparent;
+			}
+			.chips button:hover {
+				background: #ebecf6;
+			}
+			.chips button[aria-pressed="true"] {
+				background: var(--pale);
+				color: var(--accent);
+				border-color: #cabfff;
+			}
+			.chips i {
+				font-style: normal;
+				display: grid;
+				flex: none;
+				place-items: center;
+				background: #e0e6f0;
+				border-radius: 50%;
+				color: var(--muted);
+				width: 22px;
+				height: 22px;
+				font-size: 12px;
+			}
+			.chips button[aria-pressed="true"] i {
+				color: white;
+				background: var(--accent);
+			}
+			.chips .good i,
+			.chips [aria-pressed="true"].good i {
+				background: #087562;
+				color: white;
+			}
+			.chips .check i,
+			.chips [aria-pressed="true"].check i {
+				background: #a15013;
+				color: white;
+			}
+			.task {
+				display: flex;
+				flex-direction: column;
+				padding: 22px;
+			}
+			.nav {
+				margin-bottom: 13px;
+				color: var(--accent);
+				font-size: 12px;
+				font-weight: 730;
+				letter-spacing: 1px;
+			}
+			#status {
+				border-radius: 20px;
+				background: var(--paper);
+				padding: 5px 10px;
+				font-size: 12px;
+				color: var(--muted);
+				font-weight: 640;
+				letter-spacing: 0;
+			}
+			#status.good {
+				color: var(--green);
+				background: #daf5ed;
+			}
+			#status.check {
+				color: var(--orange);
+				background: #fff0de;
+			}
+			.task p {
+				font-size: 14px;
+			}
+			.task h3 {
+				font-size: 13px;
+				line-height: 1.3;
+				margin: 0 0 5px;
+			}
+			.hint {
+				margin: 17px 0;
+				background: #f3f5fb;
+				padding: 14px 16px;
+				border-radius: 11px;
+			}
+			.hint p {
+				font-size: 13px;
+			}
+			.code {
+				font:
+					12px/1.5 ui-monospace,
+					monospace;
+				overflow-wrap: anywhere;
+				color: #4e427c;
+			}
+			#numbers {
+				margin: 14px 0 0;
+			}
+			#numbers .labels {
+				gap: 12px;
+				align-items: flex-end;
+			}
+			label {
+				flex: 1;
+				min-width: 0;
+				font-size: 12px;
+				color: #424e65;
+				font-weight: 625;
+			}
+			input {
+				display: block;
+				width: 100%;
+				background: white;
+				border: 1px solid #c8d1e1;
+				border-radius: 8px;
+				font-variant-numeric: tabular-nums;
+				font-size: 16px;
+				font-weight: 550;
+				padding: 8px 10px;
+				margin-top: 5px;
+				color: var(--ink);
+			}
+			input[aria-invalid="true"] {
+				border-color: #b95115;
+			}
+			#readout {
+				margin-top: 9px;
+				font-size: 12px;
+			}
+			#readout.good {
+				color: var(--green);
+			}
+			#readout.check {
+				color: var(--orange);
+			}
+			.box {
+				margin-top: auto;
+				padding-top: 18px;
+			}
+			.actions {
+				gap: 8px;
+			}
+			.actions button {
+				flex: 1;
+				white-space: nowrap;
+				padding: 11px 8px;
+			}
+			#ok {
+				color: var(--green);
+				background: #ddf5ef;
+			}
+			#review {
+				background: #fff0de;
+				color: var(--orange);
+			}
+			#ok:hover,
+			#ok[aria-pressed="true"] {
+				color: white;
+				background: #077064;
+			}
+			#review:hover,
+			#review[aria-pressed="true"] {
+				color: white;
+				background: #9d4c0d;
+			}
+			button:disabled {
+				opacity: 0.55;
+				cursor: default;
+			}
+			.bottom {
+				display: flex;
+				gap: 12px;
+				justify-content: space-between;
+				margin: 13px 0 0;
+			}
+			.bottom button {
+				padding: 4px 2px;
+				background: transparent;
+				color: var(--muted);
+				font-size: 12px;
+			}
+			.bottom button:hover {
+				color: var(--accent);
+				text-decoration: underline;
+			}
+			footer {
+				padding: 0 4px;
+				align-items: flex-start;
+				font-size: 12px;
+				color: var(--muted);
+			}
+			footer p + p {
+				flex: none;
+			}
+			@media (max-width: 980px) {
+				main {
+					width: calc(100% - 34px);
+				}
+				.grid {
+					gap: 13px;
+					grid-template-columns: minmax(0, 1.4fr) minmax(317px, 1fr);
+				}
+				.chips {
+					grid-template-columns: repeat(2, 1fr);
+				}
+				.task {
+					padding: 17px;
+				}
+			}
+			@media (max-width: 910px) {
+				main {
+					width: min(650px, calc(100% - 24px));
+				}
+				.grid {
+					grid-template-columns: 1fr;
+				}
+				.title {
+					display: block;
+				}
+				.progress {
+					margin-top: 15px;
+					min-width: 0;
+				}
+				.chips {
+					grid-template-columns: repeat(3, 1fr);
+					padding: 4px 10px 11px;
+				}
+				.pin {
+					transform: translate(-50%, calc(-50% - 22px));
+					height: 26px;
+					width: 26px;
+					line-height: 20px;
+					font-size: 12px;
+				}
+				.pin::before {
+					height: 12px;
+				}
+				.pin::after {
+					top: calc(100% + 9px);
+				}
+				header {
+					gap: 10px;
+					min-height: 60px;
+				}
+				.tools {
+					gap: 5px;
+				}
+				.tools :is(a, button) {
+					font-size: 12px;
+					padding: 10px;
+					gap: 5px;
+				}
+				summary span,
+				.version {
+					display: none;
+				}
+				footer {
+					display: block;
+				}
+				footer p + p {
+					margin-top: 8px;
+				}
+				.title {
+					margin: 17px 0;
+				}
+				.task {
+					scroll-margin-top: 10px;
+				}
+			}
+			@media (max-width: 515px) {
+				.chips {
+					grid-template-columns: repeat(2, 1fr);
+					gap: 5px;
+				}
+				.chips button {
+					font-size: 12px;
+					padding: 6px 7px;
+				}
+				.brand {
+					font-size: 16px;
+					gap: 6px;
+				}
+				.brand svg {
+					height: 25px;
+				}
+				.tools .wide {
+					display: none;
+				}
+				.tools .what {
+					display: inline-block;
+				}
+				.what::first-letter {
+					text-transform: uppercase;
+				}
+				.tools :is(a, button) {
+					padding: 10px 9px;
+				}
+				.title p {
+					font-size: 14px;
+				}
+				h1 {
+					letter-spacing: -0.9px;
+				}
+				figcaption {
+					padding: 9px 11px;
+					line-height: 1.2;
+				}
+				.grid {
+					margin: 11px 0;
+					gap: 10px;
+				}
+				.task {
+					padding: 15px;
+				}
+				.nav {
+					margin-bottom: 9px;
+				}
+				.hint {
+					margin: 10px 0;
+				}
+				.pane {
+					border-radius: 14px;
+				}
+				.actions button {
+					font-size: 12px;
+				}
+				.tools svg {
+					height: 14px;
+				}
+			}
+			@media (max-width: 352px) {
+				.tools .short {
+					display: none;
+				}
+				.brand {
+					gap: 4px;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<header>
+				<div class="brand">
+					<svg viewBox="0 0 32 32" aria-hidden="true">
+						<rect width="32" height="32" rx="10" fill="#5743bc" />
+						<path d="M24 18a9 9 0 0 1-12-11 9.5 9.5 0 1 0 12 11Z" fill="white" />
+						<path d="m21 5 1.6 4.4L27 11l-4.4 1.6L21 17l-1.6-4.4L15 11l4.4-1.6Z" fill="#d4c9ff" /></svg
+					>Lunarc <span class="version">v0.20.0</span>
+				</div>
+				<div class="tools">
+					<a
+						class="soft"
+						href="assets/calibracion.glb"
+						download="Mapa.glb"
+						id="glb"
+						aria-label="Guardar GLB"
+						title="Guardar el GLB original de la escena"
+						><svg viewBox="0 0 20 20" aria-hidden="true">
+							<path d="M10 1l8 4.5v9L10 19l-8-4.5v-9ZM2 5.5L10 10l8-4.5M10 10v9" /></svg
+						><span><span class="short">Guardar </span>GLB</span></a
+					>
+					<button
+						id="out"
+						aria-label="Guardar informe"
+						class="primary"
+						title="Guardar informe local de los seis controles"
+					>
+						<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v11m-5-5 5 5 5-5M3 13v4h14v-4" /></svg
+						><span><span class="wide">Guardar </span><span class="what">informe</span></span>
+					</button>
+				</div>
+			</header>
+			<div class="title">
+				<div>
+					<h1>Prueba de importación</h1>
+					<p>Compara el patrón de Blender con tu copia de Roblox Studio.</p>
+				</div>
+				<div class="progress">
+					<div class="meter">
+						<span id="counter" aria-live="polite">0 de 6 revisados</span
+						><span id="remaining">6 pendientes</span>
+					</div>
+					<div id="bar" aria-hidden="true"></div>
+				</div>
+			</div>
+			<details>
+				<summary>Preparar Studio <span>Metros · posición de escena · subida desactivada</span></summary>
+				<ol>
+					<li>
+						Pulsa <strong>Guardar GLB</strong>. En Studio abre una copia del lugar y usa
+						<strong>File → Import</strong> con <strong>Mapa.glb</strong>. También puedes importar
+						directamente el archivo <strong>docs/assets/calibracion.glb</strong> del repositorio. Usa una
+						sola copia.
+					</li>
+					<li>
+						Elige metros. Activa <strong>Add to Workspace</strong>,
+						<strong>Insert Using Scene Position</strong>, <strong>Set Pivot to Scene Origin</strong> y
+						<strong>Anchored</strong>. Desactiva <strong>Merge Meshes</strong> y
+						<strong>Upload to Roblox</strong>. Conserva los nombres.
+					</li>
+					<li>
+						Mira desde arriba, con la regla hacia ti. El eje X apunta hacia la derecha. Selecciona las
+						mallas individuales en el explorador de Studio para medirlas. Prueba también con luz lateral.
+					</li>
+					<li>
+						Pulsa un número, compara y anota lo que ves. Puedes guardar el informe en cualquier momento. Los
+						resultados se pierden al recargar. Para superponer una captura en
+						<strong>Control/Comparar.html</strong>, genera esa carpeta en una terminal con Lunarc.
+					</li>
+				</ol>
+				<pre><code>lunarc model new Patron.blend --template calibration
+lunarc model map Patron.blend -o Control --compare --strict</code></pre>
+			</details>
+			<div class="grid">
+				<figure class="pane visual">
+					<div class="photo" id="photo">
+						<img
+							width="1024"
+							height="616"
+							alt="Banco con un cubo a la izquierda, dos postes detrás, una brújula, una escala de grises, tres ranuras y cuatro muestras de relieve."
+							src="assets/calibracion.png"
+						/>
+					</div>
+					<figcaption>
+						<span>Referencia de Blender · vista oblicua</span
+						><span>Elige un número para revisar la pieza</span>
+					</figcaption>
+					<div id="chips" class="chips" role="group" aria-label="Piezas de referencia"></div>
+				</figure>
+				<section id="panel" class="pane task">
+					<div class="nav"><span id="step"></span><span id="status"></span></div>
+					<h2 id="question" aria-live="polite"></h2>
+					<p id="explanation"></p>
+					<div id="numbers">
+						<div class="labels">
+							<label
+								>Lado del cubo (studs)<input
+									type="text"
+									inputmode="decimal"
+									id="cube"
+									placeholder="1"
+									maxlength="16"
+									autocomplete="off"
+							/></label>
+							<label
+								>Entre postes (studs)<input
+									type="text"
+									inputmode="decimal"
+									id="posts"
+									placeholder="6"
+									maxlength="16"
+									autocomplete="off"
+							/></label>
+						</div>
+						<p id="readout" aria-live="polite"></p>
+					</div>
+					<div class="hint">
+						<h3 id="cause"></h3>
+						<p id="advice"></p>
+					</div>
+					<div id="lookup" class="code"></div>
+					<div class="box">
+						<div class="actions">
+							<button id="ok">✓ Coincide</button><button id="review">Revisar</button
+							><button id="later">Pendiente</button>
+						</div>
+						<div class="bottom">
+							<button id="prev">← Anterior</button><button id="next">Siguiente →</button>
+						</div>
+					</div>
+				</section>
+			</div>
+			<footer>
+				<p>
+					Evaluación manual. Las medidas son opcionales. Las imágenes, los datos y el informe se quedan en tu
+					dispositivo.
+				</p>
+				<p>Lunarc · Patrón de calibración</p>
+			</footer>
+		</main>
+
+		<script>
+			"use strict";
+			const by = (id) => document.getElementById(id);
+			const checks = [
+				[
+					"Escala",
+					20,
+					36,
+					"¿El cubo mide un stud?",
+					"Selecciona el cubo y revisa Size. Mide también la distancia entre los centros de los dos postes. La base mide 8 × 4 studs y el conjunto alcanza 2 de alto.",
+					"Si cambia el tamaño",
+					"Confirma metros en Scale Unit. Si las medidas coinciden pero la escena se desplaza, revisa la posición de inserción. Los postes deben estar en X = −3 y +3, ambos en Z = −1.",
+					"02 Cubo · 09 y 10 Postes",
+					"Z001_0002",
+				],
+				[
+					"Orientación",
+					42,
+					32,
+					"¿Hacia dónde apunta la brújula?",
+					"La punta roja señala los postes (−Z) y la flecha X señala la rejilla (+X). El cubo está a tu izquierda cuando tienes la regla delante.",
+					"Si gira el dibujo",
+					"Si giró toda la pieza, revisa los ejes y el giro del modelo. Si la pieza está bien y solo cambia el dibujo, compara la UV y su orientación con el GLB.",
+					"04 Brújula · ColorMap",
+					"Z001_0004",
+				],
+				[
+					"Color",
+					65,
+					40,
+					"¿Se distinguen los ocho tonos?",
+					"Arriba verás rojo, amarillo, verde y azul. Abajo hay cuatro grises, de oscuro a claro. Prueba con luz uniforme y sin efectos de color.",
+					"Si el patrón se oscurece",
+					"Revisa el color base en Albedo del visor. Si está bien, comprueba el tinte de SurfaceAppearance, el acceso a la imagen y la iluminación de Studio. Evita corregir la gamma dos veces.",
+					"04 Brújula · ColorMap",
+					"Z001_0004",
+				],
+				[
+					"Transparencia",
+					77,
+					68,
+					"¿Se ven tres ranuras?",
+					"Mira desde arriba. A través de los tres huecos de la rejilla debe verse el dorado de la placa inferior. Cambia de ángulo para comprobar el borde.",
+					"Si queda una tapa opaca",
+					"Comprueba que ColorMap incluya alfa. En SurfaceAppearance prueba AlphaMode = Transparency. Overlay muestra el color de la pieza en los huecos.",
+					"05 Rejilla · AlphaMode",
+					"Z001_0005",
+				],
+				[
+					"Relieve",
+					40,
+					59,
+					"¿Las dos primeras cúpulas reciben la luz del mismo lado?",
+					"Gira una luz lateral. De izquierda a derecha, la primera cúpula sobresale de verdad. Las otras tres están simuladas sobre una placa plana. Mira también de perfil.",
+					"Si la segunda parece hundida",
+					"Revisa NormalMap con una luz que venga de los postes. Para normales DirectX convierte el verde una vez a la convención OpenGL. Este patrón ya usa OpenGL.",
+					"03 Cúpula · 06 Relieve · NormalMap",
+					"Z001_0006",
+				],
+				[
+					"Acabado",
+					57,
+					69,
+					"¿Ves la diferencia entre mate y metal?",
+					"La tercera muestra de la tira azul es mate. La cuarta es metálica. Mueve la cámara con una fuente de luz lateral y reflejos visibles.",
+					"Si los brillos se igualan",
+					"Prueba calidad gráfica alta. Comprueba las asignaciones. Al separar la imagen combinada del GLB, el verde corresponde a rugosidad y el azul a metal. Guarda los dos grises desde Materiales.",
+					"06 Relieve · RoughnessMap y MetalnessMap",
+					"Z001_0006",
+				],
+			];
+			let current = 0,
+				verdict = checks.map(() => 0);
+			const statuses = ["Pendiente", "Coincide", "Revisar"],
+				styles = ["", "good", "check"];
+			const controls = [];
+			checks.forEach(([label, x, y], i) => {
+				const pin = document.createElement("button"),
+					chip = document.createElement("button");
+				pin.textContent = i + 1;
+				pin.style.setProperty("--x", x + "%");
+				pin.style.setProperty("--y", y + "%");
+				chip.append(document.createElement("i"), label);
+				for (const b of [pin, chip])
+					b.onclick = () => {
+						show(i);
+						if (matchMedia("(max-width:910px)").matches) by("panel").scrollIntoView({ block: "nearest" });
+					};
+				by("photo").append(pin);
+				by("chips").append(chip);
+				const bar = document.createElement("i");
+				by("bar").append(bar);
+				controls.push([pin, chip, bar]);
+			});
+			function sync() {
+				const n = verdict.filter(Boolean).length,
+					q = verdict.filter((v) => v === 2).length;
+				by("counter").textContent = n + " de 6 revisados";
+				by("remaining").textContent = q
+					? q + " por revisar"
+					: n === 6
+						? "Todos coinciden"
+						: 6 - n + (n === 5 ? " pendiente" : " pendientes");
+				controls.forEach(([pin, chip, bar], i) => {
+					const v = verdict[i],
+						name = checks[i][0] + ". " + statuses[v];
+					for (const b of [pin, chip]) {
+						b.setAttribute("aria-pressed", current === i);
+						b.setAttribute("aria-label", i + 1 + ". " + name);
+						b.className = (b === pin ? "pin " : "") + styles[v];
+					}
+					chip.firstChild.textContent = v === 1 ? "✓" : v === 2 ? "!" : i + 1;
+					bar.className = styles[v];
+				});
+				const v = verdict[current];
+				by("status").textContent = statuses[v];
+				by("status").className = styles[v];
+				["later", "ok", "review"].forEach((id, n) => by(id).setAttribute("aria-pressed", v === n));
+			}
+			function show(i) {
+				current = (i + checks.length) % checks.length;
+				const [label, , , q, p, reason, hint, asset] = checks[current];
+				by("step").textContent = "0" + (current + 1) + "   /   " + label.toUpperCase();
+				by("question").textContent = q;
+				by("explanation").textContent = p;
+				by("numbers").hidden = current !== 0;
+				by("cause").textContent = reason;
+				by("advice").textContent = hint;
+				by("lookup").textContent = asset;
+				by("next").textContent = current === 5 ? "Volver al inicio →" : "Siguiente →";
+				by("prev").textContent = current === 0 ? "← Última" : "← Anterior";
+				assess();
+				sync();
+			}
+			function measure(el) {
+				const text = el.value.trim().replace(",", ".");
+				const value = text === "" ? null : /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text) ? Number(text) : NaN;
+				const wrong = value !== null && (!Number.isFinite(value) || value <= 0 || value > 1000000);
+				el.setAttribute("aria-invalid", String(wrong));
+				return wrong ? NaN : value;
+			}
+			const fmt = (x) =>
+				Number(x.toPrecision(5)).toLocaleString("es-ES", { maximumSignificantDigits: 5, useGrouping: false });
+			function assess() {
+				const a = measure(by("cube")),
+					b = measure(by("posts")),
+					label = by("readout");
+				const near = (x, y) => Math.abs(x - y) <= 0.0100000001 * y;
+				let warn = true;
+				if (Number.isNaN(a) || Number.isNaN(b))
+					label.textContent =
+						"Escribe una medida positiva de hasta 1 000 000 studs. Usa punto o coma decimal.";
+				else if (a === null || b === null) {
+					const factor = a !== null ? a : b !== null ? b / 6 : null;
+					warn = factor !== null && !near(factor, 1);
+					label.textContent = warn
+						? "Esta medida indica un factor de ×" + fmt(factor) + ". Completa la otra para comparar."
+						: "Opcional. Escribe ambas medidas para comprobar la escala con un margen orientativo del 1 %.";
+				} else if (near(a, 1) && near(b, 6)) {
+					warn = false;
+					label.textContent = "Las dos medidas están a un 1 % o menos de los valores esperados.";
+				} else if (near(a, b / 6)) {
+					label.textContent =
+						"Las dos medidas indican una escala de ×" +
+						fmt((a + b / 6) / 2) +
+						". Comprueba las unidades de importación.";
+				} else {
+					label.textContent =
+						"Los factores difieren. Cubo ×" +
+						fmt(a) +
+						" y separación ×" +
+						fmt(b / 6) +
+						". Revisa si mediste de centro a centro.";
+				}
+				label.className = warn ? "check" : a !== null && b !== null ? "good" : "";
+				by("ok").disabled = current === 0 && warn;
+			}
+			for (const id of ["cube", "posts"])
+				by(id).oninput = () => {
+					verdict[0] = 0;
+					assess();
+					sync();
+				};
+			["later", "ok", "review"].forEach(
+				(id, n) =>
+					(by(id).onclick = () => {
+						verdict[current] = n;
+						sync();
+					}),
+			);
+			by("next").onclick = () => show(current + 1);
+			by("prev").onclick = () => show(current - 1);
+			function save(data, type, name) {
+				const link = document.createElement("a"),
+					url = URL.createObjectURL(new Blob([data], { type }));
+				link.href = url;
+				link.download = name;
+				link.click();
+				setTimeout(() => URL.revokeObjectURL(url), 1000);
+			}
+
+			by("out").onclick = () => {
+				const values = ["cube", "posts"].map((id) => measure(by(id)));
+				const reading = (x) =>
+					Number.isNaN(x)
+						? "dato inválido omitido"
+						: x === null
+							? "sin medir"
+							: fmt(x) + (x === 1 ? " stud" : " studs");
+				const rows = [
+					"# Prueba manual de importación",
+					"",
+					"Lunarc v0.20.0 · Patrón de calibración",
+					"",
+					"La revisión se refiere a la escena de control y solo recoge las observaciones marcadas en esta página.",
+					"",
+					"| Comprobación | Resultado | Pieza o propiedad |",
+					"| --- | --- | --- |",
+					...checks.map((info, i) => "| " + info[0] + " | " + statuses[verdict[i]] + " | " + info[7] + " |"),
+					"",
+					"## Medidas",
+					"",
+					"- Lado del cubo, " + reading(values[0]) + ". Se esperaba 1 stud.",
+					"- Entre centros de los postes, " + reading(values[1]) + ". Se esperaban 6 studs.",
+				];
+				if (values.some((x) => Number.isFinite(x)) && !values.some((x) => Number.isNaN(x)))
+					rows.push("", by("readout").textContent);
+				if (verdict.includes(2)) {
+					rows.push("", "## Revisiones sugeridas", "");
+					checks.forEach((info, i) => {
+						if (verdict[i] === 2)
+							rows.push(
+								"- **" +
+									info[0] +
+									".** " +
+									info[6] +
+									" Con la carpeta Control generada, consulta `lunarc context --from Control/map.json --focus " +
+									info[8] +
+									"`.",
+							);
+					});
+				}
+				rows.push(
+					"",
+					"Las medidas usan una tolerancia orientativa del 1 %. Las pruebas de pantalla dependen de la iluminación, la calidad gráfica y los recursos disponibles.",
+					"",
+					"SHA-256 del GLB de referencia",
+					"",
+					"c8e3ec4f1b0fed7178027626bb0dbf5460375df86a66bc1574acee0beb65e4c5",
+					"",
+				);
+				save(rows.join("\n"), "text/markdown;charset=utf-8", "Prueba-de-importacion.md");
+			};
+			show(0);
+		</script>
+	</body>
+</html>

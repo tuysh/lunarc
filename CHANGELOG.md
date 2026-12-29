@@ -11,6 +11,7 @@ Actualiza con `git pull --ff-only` y `./lunarc setup`. En la carpeta de tu juego
 ### Añadido
 
 - `lunarc model new Patron.blend --template calibration` crea un [patrón de calibración](docs/fidelidad.md#calibrar-el-importador) para comprobar escala, ejes, texturas, transparencia y relieve antes de importar un mapa. La base admite un acabado procedural opcional con `--textured`.
+- La [prueba de importación](docs/calibracion.html) y el [GLB de referencia](docs/assets/calibracion.glb) funcionan sin conexión desde el clon. Permiten registrar seis comprobaciones, comparar medidas y guardar un informe en Markdown sin instalar Blender.
 - Las guías opcionales `lunarc-modeling` y `lunarc-blender-map` explican cómo usar el patrón para localizar defectos. Busca `lunarc skills search calibración` o consulta solo la referencia de Studio.
 
 ## [v0.19.0] - 2026-12-29

@@ -24,6 +24,10 @@ lunarc model verify Prueba
 
 ## Calibrar el importador
 
+**Sin instalar Blender.** Abre [docs/calibracion.html](calibracion.html) desde el clon local. En GitHub verás el código. Elige **Guardar GLB** para copiar el [archivo de referencia](assets/calibracion.glb) y sigue la guía en una copia de tu lugar. Registra los seis resultados y, si quieres, el lado del cubo y la distancia entre los centros de los postes. La tolerancia del 1 % es orientativa. **Guardar informe** exporta las observaciones en Markdown sin subir nada. Al recargar se borran las respuestas.
+
+**Con Blender.** Para editar el patrón o comparar capturas, genera tu propia carpeta de control.
+
 Antes de mover un mapa grande, comprueba qué conserva Studio con una escena de tamaño conocido. Desde v0.20.0 puedes crear este patrón de 13 mallas con imágenes empaquetadas. La primera prueba no necesita horneado. Usa una carpeta de trabajo nueva.
 
 ```bash

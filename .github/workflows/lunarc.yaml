@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - ".github/workflows/lunarc.yaml"
+      - ".gitattributes"
+      - "docs/calibracion.html"
+      - "docs/assets/calibracion.*"
       - "Cargo.*"
       - "CHANGELOG.md"
       - "crates/lunarc/**"

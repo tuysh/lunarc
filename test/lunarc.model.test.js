@@ -560,11 +560,12 @@ test("the calibration template keeps its scale, compass, cutouts and PBR samples
 	assert.deepEqual(byName("05 Rejilla").textureChannels, ["alpha", "color"]);
 	assert.deepEqual(byName("06 Relieve").textureChannels, ["metalness", "normal", "roughness"]);
 	assert.equal(data.reimport.geometry.corners, data.triangles * 3);
-	const result = spawnSync(blender, ["-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "4",
-		"--python", path.join(import.meta.dirname, "lunarc.calibration.py"), "--", file("Referencia", "Mapa.glb")],
-		{ encoding: "utf8", ...options });
-	assert.equal(result.status, 0, result.stderr + result.stdout);
-	assert.match(result.stdout, /Calibration verified/);
+	for (const glb of [file("Referencia", "Mapa.glb"), path.resolve(import.meta.dirname, "../docs/assets/calibracion.glb")]) {
+		const result = spawnSync(blender, ["-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "4",
+			"--python", path.join(import.meta.dirname, "lunarc.calibration.py"), "--", glb], { encoding: "utf8", ...options });
+		assert.equal(result.status, 0, result.stderr + result.stdout);
+		assert.match(result.stdout, /Calibration verified/);
+	}
 	ok(["model", "verify", "Referencia"]);
 	assert.deepEqual(fs.readFileSync(file(input)), before);
 
