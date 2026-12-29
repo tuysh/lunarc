@@ -4,6 +4,7 @@
 use std::env;
 use std::fs;
 use std::io::{self, Seek as _, Write as _};
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::atomic::Ordering;
 
@@ -12,10 +13,13 @@ use tempfile::Builder;
 use super::{Change, State, model};
 use crate::{INTERRUPTED, Result, run};
 
-pub(super) fn emit(changes: &[Change]) -> Result<u8> {
+pub(super) fn emit(changes: &[Change], source: &Path) -> Result<u8> {
 	if !changes.iter().any(|change| change.status == State::Ready) {
 		writeln!(io::stderr(), "No hay scripts pendientes para el parche.")?;
 		return Ok(0);
+	}
+	if env::temp_dir().canonicalize()?.starts_with(source.canonicalize()?) {
+		return Err("Usa TMPDIR fuera de las fuentes para preparar el parche.".into());
 	}
 	let mut builder = Builder::new();
 	builder.prefix("lunarc-review-");

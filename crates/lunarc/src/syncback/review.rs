@@ -179,7 +179,7 @@ pub(super) fn run(config: &Config, place: &Place, base: &Path, input: &Path, opt
 		if blocked != 0 {
 			writeln!(io::stderr(), "Hay cambios por revisar. Se omitió el parche completo.")?;
 		} else {
-			let code = patch::emit(&changes)?;
+			let code = patch::emit(&changes, config.project.source())?;
 			if code != 0 {
 				return Ok(code);
 			}

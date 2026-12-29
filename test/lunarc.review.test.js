@@ -147,3 +147,55 @@ test("a linked, moved or missing local file cannot become a patch destination", 
 	assertBlocked();
 	assert.equal(read("outside.luau"), source);
 });
+
+test("binary places, named maps and nested Unicode source paths produce a portable text patch", t => {
+	const { file, read, cli, ok, write } = sandbox(t);
+	ok(["new", "islas", "--language", "luau", "--template", "multiplace", "--yes"]);
+	const manifest = "islas/lunarc.toml";
+	fs.mkdirSync(file("islas/datos"));
+	fs.renameSync(file("islas/src"), file("islas/datos/mis scripts"));
+	write(manifest, read(manifest).replace('source = "src"', 'source = "datos/mis scripts"').replace("lobby.rbxlx", "lobby.rbxl"));
+	const target = "islas/datos/mis scripts/shared/Área nueva.luau";
+	const original = 'return "antes"\n';
+	const saved = 'return "después"\n';
+	write(target, original);
+	ok(["build", "islas", "lobby"]);
+	fs.copyFileSync(file("islas/dist/lobby.rbxl"), file("before.rbxl"));
+	write(target, saved);
+	ok(["build", "islas", "lobby"]);
+	write(target, original);
+	const args = ["syncback", "islas", "-i", "islas/dist/lobby.rbxl", "--base", "before.rbxl"];
+	assert.equal(cli(args).status, 2);
+	args.push("--place", "lobby");
+	const report = JSON.parse(ok([...args, "--json"]));
+	assert.equal(report.changes[0].file, "datos/mis scripts/shared/Área nueva.luau");
+	assert.equal(report.ready, 1);
+	const patch = ok([...args, "--patch"]);
+	assert.equal(read(target), original);
+	execFileSync("git", ["apply", "--check", "-"], { cwd: file("islas"), input: patch });
+	execFileSync("git", ["apply", "-"], { cwd: file("islas"), input: patch });
+	assert.equal(read(target), saved);
+});
+
+test("a concurrent save or a temporary directory inside sources cannot produce a patch", t => {
+	const { cli, args, file, config, read, write } = example(t);
+	const local = read(config);
+	const tmp = file("islas/src/shared/work");
+	fs.mkdirSync(tmp);
+	const unsafe = cli([...args, "--patch"], { env: { TMPDIR: tmp } });
+	assert.equal(unsafe.status, 2, unsafe.stderr);
+	assert.match(unsafe.stderr, /TMPDIR/);
+	assert.equal(unsafe.stdout, "");
+	assert.deepEqual(fs.readdirSync(tmp), []);
+	const git = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+	write("bin/git", `#!/bin/sh
+printf 'return 42\\n' > "${file(config)}"
+exec "${git}" "$@"
+`, 0o755);
+	const changed = cli([...args, "--patch"], { env: { PATH: file("bin") + ":" + process.env.PATH } });
+	assert.equal(changed.status, 2, changed.stderr);
+	assert.match(changed.stderr, /Cambió .* durante la revisión/);
+	assert.equal(changed.stdout, "");
+	assert.equal(read(config), "return 42\n");
+	assert.notEqual(read(config), local);
+});

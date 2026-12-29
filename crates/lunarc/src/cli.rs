@@ -25,7 +25,7 @@ enum Action {
 	Mcp(studio::Mcp),
 	/// Prepara Roblox Studio para trabajar en Linux.
 	Studio(studio::Studio),
-	/// Muestra los cambios que propondría Rojo desde un lugar guardado. Solo vista previa.
+	/// Revisa una copia de Studio o compara scripts con --base, sin aplicar cambios.
 	Syncback(crate::syncback::Preview),
 	/// Reenvía los puertos de Rojo al equipo de Studio por SSH.
 	Tunnel(studio::Tunnel),
