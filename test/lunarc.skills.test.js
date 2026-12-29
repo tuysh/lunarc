@@ -214,6 +214,8 @@ test("the Blender map skill installs optional local references and protects cust
 	assert.match(materials, /Object Info → Random/);
 	assert.match(materials, /--max-detail-error/);
 	assert.match(guide, /Ampliar el detalle/);
+	assert.match(guide, /Añadir captura de Studio/);
+	assert.match(ok([...show, "--reference", "studio"]), /Encuadrar en Studio/);
 	assert.match(guide, /--focus/);
 	assert.notEqual(cli([...show, "--reference", "../otro"]).status, 0);
 	assert.notEqual(cli(["skills", "show", "lunarc-context", "--reference", "studio"]).status, 0);
