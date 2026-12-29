@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.38.0] - 2026-12-29
+
+Actualiza el [paquete para Linux](docs/portatil.md) o ejecuta `git pull --ff-only` y `./lunarc setup`. Si instalaste la guía de iluminación de v0.37.0, actualízala en tu proyecto con `lunarc skills install --only lunarc-lighting --update`.
+
 ### Añadido
 
 - `lunarc lighting pbr Mapa.glb --focus P1` mide albedo, rugosidad y metalicidad en las zonas de la textura que cubre la malla. La [guía de iluminación](docs/iluminacion.md#revisar-el-glb-antes-de-entrar-a-studio) enseña a interpretar las cifras con la brújula, la rejilla y el relieve de calibración.
@@ -495,7 +499,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.37.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.38.0...dev
+[v0.38.0]: https://github.com/tuysh/lunarc/compare/v0.37.0...v0.38.0
 [v0.37.0]: https://github.com/tuysh/lunarc/compare/v0.36.0...v0.37.0
 [v0.36.0]: https://github.com/tuysh/lunarc/compare/v0.35.0...v0.36.0
 [v0.35.0]: https://github.com/tuysh/lunarc/compare/v0.34.0...v0.35.0
