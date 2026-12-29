@@ -20,7 +20,11 @@ pub struct Agent {
 	#[usage(flatten)]
 	project: ProjectDir,
 	/// Solo imprime la configuración MCP del cliente. No modifica sus archivos.
-	#[usage(long, choices("json", "codex", "claude", "vscode", "cursor"), conflicts = "--list")]
+	#[usage(
+		long,
+		choices("json", "codex", "claude", "vscode", "cursor", "zed"),
+		conflicts = "--list"
+	)]
 	config: Option<String>,
 	/// Lista las herramientas MCP disponibles como JSON sin iniciar el servidor.
 	#[usage(long)]

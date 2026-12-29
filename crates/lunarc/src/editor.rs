@@ -2,6 +2,7 @@
 
 mod lsp;
 mod neovim;
+mod status;
 mod tasks;
 mod vscode;
 mod zed;
@@ -60,22 +61,42 @@ impl Options {
 
 #[derive(Debug, usage_rs::Args)]
 pub struct Editor {
-	/// Editor para el que se generan los archivos.
-	#[usage(arg, value_enum)]
-	kind: Kind,
-	#[usage(flatten)]
-	project: ProjectDir,
 	/// Imprime un objeto JSON con todos los archivos propuestos sin escribirlos.
-	#[usage(long)]
+	#[usage(long, global)]
 	print: bool,
+	#[usage(subcommand)]
+	action: Action,
+}
+
+#[derive(Debug, usage_rs::Subcommands)]
+enum Action {
+	/// Prepara tareas, ajustes y recomendaciones en .vscode/.
+	Vscode(ProjectDir),
+	/// Prepara tareas y ajustes en .zed/.
+	Zed(ProjectDir),
+	/// Prepara .nvim.lua para Neovim 0.11 o posterior.
+	#[usage(alias = "nvim")]
+	Neovim(ProjectDir),
+	/// Compara los archivos, las herramientas y el mapa de Rojo sin iniciar el editor.
+	Status(status::Status),
 }
 
 impl Editor {
 	pub fn run(&self) -> Result<u8> {
-		env::set_current_dir(self.project.root()?)?;
+		let (kind, project) = match &self.action {
+			Action::Vscode(project) => (Kind::Vscode, project),
+			Action::Zed(project) => (Kind::Zed, project),
+			Action::Neovim(project) => (Kind::Neovim, project),
+			Action::Status(status) => {
+				if self.print {
+					return Err("Usa lunarc editor status --json para obtener el diagnóstico.".into());
+				}
+				return status.run();
+			}
+		};
+		env::set_current_dir(project.root()?)?;
 		let config = Config::load()?;
-		self.kind
-			.configure(Path::new("."), config.project.language, &aliases(&config), self.print)?;
+		kind.configure(Path::new("."), config.project.language, &aliases(&config), self.print)?;
 		Ok(0)
 	}
 }

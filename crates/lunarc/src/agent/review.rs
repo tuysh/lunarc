@@ -33,6 +33,10 @@ fn read(mut file: File) -> Result<Value> {
 #[derive(Clone, Copy)]
 pub(super) enum Review<'a> {
 	Assets,
+	Editor {
+		name: &'a str,
+		place: Option<&'a str>,
+	},
 	Publish {
 		environment: &'a str,
 		place: Option<&'a str>,
@@ -62,6 +66,13 @@ impl Server {
 			.stdout(output.try_clone()?)
 			.stdin(Stdio::null());
 		let alias = match action {
+			Review::Editor { name, place } => {
+				let install = self.launcher.with_file_name("target");
+				cmd.args(["editor", "status", "--editor", name])
+					.env("LUNARC_BIN", install.join("fastrel/sloptor"))
+					.env("LUNARC_LUAU_TYPES", install.join("lunarc/globalTypes.None.d.luau"));
+				place
+			}
 			Review::Assets => {
 				cmd.args(["assets", "--dry-run"]);
 				None
@@ -104,6 +115,22 @@ impl Server {
 			return Err(DIAGNOSIS.into());
 		}
 		read(output)
+	}
+
+	pub(super) fn editor(&self, name: &str, place: Option<&str>) -> Answer {
+		let report = self
+			.run(Review::Editor { name, place })
+			.map_err(|_| "Revisa el editor y el alias con lunarc editor status.")?;
+		let mut summary = json!({
+			"kind": "editor", "ok": report["ok"], "editor":name, "files":report["profiles"][name],
+			"tools": report["tools"], "sourcemap":report["sourcemap"], "next": report["next"]
+		});
+		if summary.to_string().len() > self.budget {
+			summary["next"] = json!(["lunarc editor status"]);
+			summary["sourcemap"] = json!({"state":report["sourcemap"]["state"]});
+			summary["truncated"] = json!(true);
+		}
+		Ok(summary)
 	}
 
 	pub(super) fn brief(&self, place: Option<&str>) -> Answer {

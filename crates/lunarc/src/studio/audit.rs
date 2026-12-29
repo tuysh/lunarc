@@ -105,6 +105,10 @@ fn parse(name: &str, text: &str) -> Option<Value> {
 	if name == "codex" {
 		return toml::from_str(text).ok();
 	}
+	parse_jsonc(text)
+}
+
+pub fn parse_jsonc(text: &str) -> Option<Value> {
 	// Bound recursion before asking the JSONC parser to construct an AST.
 	let mut scanner = jsonc_parser::Scanner::new(text);
 	let mut depth = 0u16;

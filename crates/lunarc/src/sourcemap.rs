@@ -2,7 +2,7 @@
 
 use std::env;
 use std::fs;
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{self, BufRead, BufReader, Read as _, Seek as _, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::Ordering;
@@ -130,6 +130,24 @@ pub fn read(config: &Config, place: &Place) -> Result<Node> {
 	let mut inputs = Inputs::default();
 	let file = inputs.rojo(config, place)?;
 	read_file(&file, place, None)
+}
+
+// Status only needs the tree. Bound both the time spent waiting and the
+// bytes deserialized, and keep Rojo's project-specific errors out of JSON.
+pub fn inspect(config: &Config, place: &Place, limit: u64) -> Result<Node> {
+	let mut inputs = Inputs::default();
+	let mut cmd = command(&inputs.rojo(config, place)?);
+	let mut output = tempfile::tempfile()?;
+	cmd.stdin(Stdio::null())
+		.stderr(Stdio::null())
+		.stdout(output.try_clone()?);
+	if crate::runner::review(cmd, Duration::from_secs(15))? != 0 || output.metadata()?.len() > limit {
+		return Err("No se pudo obtener el mapa para el diagnóstico del editor.".into());
+	}
+	let mut bytes = Vec::new();
+	output.rewind()?;
+	output.take(limit).read_to_end(&mut bytes)?;
+	parse(&bytes, place, None)
 }
 
 fn read_file(file: &Path, place: &Place, snapshot: Option<(&Path, &Path)>) -> Result<Node> {

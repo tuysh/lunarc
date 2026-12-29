@@ -91,7 +91,11 @@ struct Client {
 	#[usage(flatten)]
 	project: Project,
 	/// Formato de configuración local.
-	#[usage(long, choices("json", "codex", "claude", "vscode", "cursor"), default = "json")]
+	#[usage(
+		long,
+		choices("json", "codex", "claude", "vscode", "cursor", "zed"),
+		default = "json"
+	)]
 	format: String,
 }
 

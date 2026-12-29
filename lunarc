@@ -41,6 +41,7 @@ Uso desde Linux
     --dry-run                              Previsualiza el manifiesto y los archivos sin instalar
   lunarc init [PROYECTO] [--dry-run]      Previsualiza o importa mapas existentes en lunarc.toml
   lunarc editor vscode|zed|neovim [PROYECTO] [--print] Prepara tareas y ajustes del proyecto
+  lunarc editor status [PROYECTO] [--editor zed] [--place MAPA] [--json] Revisa el editor y el mapa
   lunarc lsp [PROYECTO] [--stdio]         Conecta Luau LSP o Sloptor al editor
   lunarc context [PROYECTO] [--place MAPA] Resumen de las rutas de un juego
   lunarc context --from ARCHIVO           Resume un informe JSON. Usa - para leer una tubería
@@ -116,7 +117,7 @@ EOF
 if [[ "${1:-}" == help && $# -ge 2 ]]; then
 	shift
 	if (( $# > 2 )) || [[ ! "$1" =~ ^[a-z]+$ || ! "${2:-sub}" =~ ^[a-z]+$ ]] ||
-		[[ $# == 2 && ! "$1" =~ ^(mcp|studio|skills|model|smoke|ui)$ ]]; then
+		[[ $# == 2 && ! "$1" =~ ^(mcp|studio|skills|model|smoke|ui|editor)$ ]]; then
 		echo "Uso: lunarc help COMANDO [SUBCOMANDO]" >&2
 		exit 2
 	fi

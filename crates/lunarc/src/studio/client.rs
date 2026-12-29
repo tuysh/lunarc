@@ -80,7 +80,11 @@ fn encode(format: &str, servers: &Value) -> Result<String> {
 	if format == "codex" {
 		return Ok(toml::to_string(&json!({ "mcp_servers": servers }))?);
 	}
-	let section = if format == "vscode" { "servers" } else { "mcpServers" };
+	let section = match format {
+		"vscode" => "servers",
+		"zed" => "context_servers",
+		_ => "mcpServers",
+	};
 	Ok(serde_json::to_string_pretty(&json!({ (section): servers }))? + "\n")
 }
 

@@ -47,8 +47,9 @@ impl Server {
 		let mut all = vec![
 			tool(
 				"lunarc_project",
-				"Empieza aquí. Lenguaje, mapas, rutas locales y entornos disponibles sin ejecutar el juego.",
-				json!({"place":place}),
+				"Empieza aquí. Lenguaje, mapas y entornos. Con editor revisa solo su configuración, herramientas y mapa en disco, sin ejecutar el juego.",
+				json!({"place":place, "editor":{"type":"string","enum":["vscode","neovim","zed"],
+					"description":"Opcional. Para comprobar el mapa activo, pasa también el alias esperado en place."}}),
 				&[],
 			),
 			tool(
@@ -105,7 +106,9 @@ impl Server {
 		}
 		let place = args["place"].as_str();
 		Some(match name {
-			"lunarc_project" => self.brief(place),
+			"lunarc_project" => args["editor"]
+				.as_str()
+				.map_or_else(|| self.brief(place), |name| self.editor(name, place)),
 			"lunarc_assets" => self.assets(),
 			"lunarc_publish" => self.publish(args["environment"].as_str()?, place),
 			"lunarc_skill_search" => {

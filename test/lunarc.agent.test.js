@@ -58,7 +58,7 @@ function data(reply) {
 test("agent emits per-client config with pinned absolute inputs and never writes client files", t => {
 	const { ok, file, cli, env } = setup(t);
 	const words = ["agent", file(game), "--map", file("Costa/map.json"), "--log", file("Salida.log"), "--max-bytes", "888"];
-	for (const client of ["claude", "cursor", "vscode", "json", "codex"]) {
+	for (const client of ["claude", "cursor", "vscode", "json", "codex", "zed"]) {
 		const out = ok([...base, ...optIn, "--max-bytes", "888", "--config", client], { env });
 		assert.ok(!out.includes(secret));
 		assert.doesNotMatch(out, /roblox-studio|--apply|--confirm/);
@@ -67,13 +67,13 @@ test("agent emits per-client config with pinned absolute inputs and never writes
 			for (const arg of words) assert.ok(out.includes(arg));
 		} else {
 			const config = JSON.parse(out);
-			const server = (client === "vscode" ? config.servers : config.mcpServers).lunarc;
+			const server = (client === "vscode" ? config.servers : client === "zed" ? config.context_servers : config.mcpServers).lunarc;
 			assert.deepEqual(server.args, words);
 			assert.equal(server.command, fs.realpathSync(launcher));
 			if (client === "vscode") assert.equal(server.type, "stdio");
 		}
 	}
-	for (const key of [".vscode", ".codex", ".mcp.json", ".cursor"]) assert(!fs.existsSync(file(game, key)));
+	for (const key of [".vscode", ".codex", ".mcp.json", ".cursor", ".zed"]) assert(!fs.existsSync(file(game, key)));
 	assert.equal(JSON.parse(ok([...base, "--list"])).length, 5);
 	assert.equal(JSON.parse(ok([...base, "--list", ...optIn])).length, 7);
 	fs.symlinkSync(file("Salida.log"), file("link"));
@@ -131,7 +131,7 @@ test("agent rejects paths, commands and network options, and exposes only bundle
 	for (const [name, args] of [
 		["lunarc_upload", {}], ["run", {command: "whoami"}], ["lunarc_assets", { wait: 3 }],
 		["lunarc_publish", {environment:"test", operation:"123"}], ["lunarc_publish", {}],
-		["lunarc_project", {place: 0}], ["lunarc_logs", {level: "all"}],
+		["lunarc_project", {editor:"../../bad"}], ["lunarc_project", {place: 0}], ["lunarc_logs", {level: "all"}],
 		["lunarc_map", {focus: "a\nb"}], ["lunarc_skill_search", {query:"a".repeat(129)}],
 	]) attempts.push(call(2, name, args));
 	for (const msg of run(attempts, optIn)) assert.equal(msg.error.code, -32602);
@@ -397,4 +397,43 @@ test("an MCP log cursor survives a full 1000-line window and signals gaps withou
 	assert.equal(huge.reset, true);
 	assert.equal(huge.frames, 1);
 	assert.match(huge.items[0], /main.server.luau:9/);
+});
+
+test("lunarc_project can check a selected editor and place without reading settings into chat or accepting commands", t => {
+	const { ok, run, file, write, read } = setup(t);
+	const flags = ["--max-bytes", "512"];
+	const inspect = (id, editor, place) => call(id, "lunarc_project", { editor, place });
+	const [absent, invalid] = run([inspect(1, "zed", "main"), inspect(2, "zed", "elsewhere")], flags);
+	assert.deepEqual(data(absent).files, { ".zed/settings.json": "missing", ".zed/tasks.json": "missing" });
+	assert.equal(invalid.result.isError, true);
+	assert(!fs.existsSync(file(game, ".zed")));
+	assert(!fs.existsSync(file(game, ".lunarc/sourcemap.json")));
+	ok(["editor", "zed", game]);
+	ok(["sourcemap", game, "--write"]);
+	const map = read(game, ".lunarc/sourcemap.json");
+	write(game + "/.nvim.lua", "os.execute('touch called') -- " + secret);
+	const settings = JSON.parse(read(game, ".zed/settings.json"));
+	settings.other = secret;
+	write(game + "/.zed/settings.json", JSON.stringify(settings));
+	const [good, custom] = run([inspect(1, "zed", "main"), inspect(2, "neovim")], flags).map(data);
+	assert.equal(good.ok, true);
+	assert.equal(good.files[".zed/settings.json"], "compatible");
+	assert.deepEqual(good.tools, { server: "luau-lsp", serverFound: true, rojo: true, robloxTypes: true });
+	assert.equal(good.sourcemap.activePlace, "main");
+	assert.equal(good.sourcemap.state, "current");
+	assert.equal(custom.ok, false);
+	assert.equal(custom.files[".nvim.lua"], "custom");
+	assert(!fs.existsSync(file(game, "called")));
+	write(game + "/src/shared/demo.luau", "return 1\n");
+	const stale = data(run([inspect(1, "zed")], flags)[0]);
+	assert.equal(stale.sourcemap.state, "stale");
+	assert.equal(stale.sourcemap.expectedScripts, stale.sourcemap.savedScripts + 1);
+	assert.equal(read(game, ".lunarc/sourcemap.json"), map);
+	const long = "j".repeat(114);
+	write(game + "/lunarc.toml", read(game, "lunarc.toml").replaceAll("[rojo.main", "[rojo." + long));
+	ok(["sourcemap", game, "--write"]);
+	const compact = data(run([inspect(1, "zed", long)], flags)[0]);
+	assert.equal(compact.truncated, true);
+	assert.equal(compact.sourcemap.state, "current");
+	for (const result of [good, custom, stale, compact]) assert(Buffer.byteLength(JSON.stringify(result)) <= 512);
 });
