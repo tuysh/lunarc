@@ -2,18 +2,19 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, BufRead as _, BufReader, Seek as _, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{self, RecvTimeoutError};
+use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use notify::{RecommendedWatcher, RecursiveMode, Watcher as _};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::{INTERRUPTED, Result};
+use crate::{INTERRUPTED, Result, run};
 
 #[derive(Serialize, Deserialize)]
 struct Diagnostic {
@@ -65,25 +66,28 @@ fn compile(files: &[PathBuf]) -> Result<Vec<Diagnostic>> {
 	let mut diagnostics = Vec::new();
 	// Batch paths to stay below Linux's argument length limit, even with long names.
 	for batch in files.chunks(256) {
-		let mut child = Command::new("lune")
+		// Run through the same interruptible child supervisor as Rojo. Using
+		// files avoids blocking on either pipe while the user stops a slow pass.
+		let mut input = tempfile::tempfile()?;
+		input.write_all(include_bytes!("syntax.luau"))?;
+		input.rewind()?;
+		let mut output = tempfile::tempfile()?;
+		let mut command = Command::new("lune");
+		command
 			.args(["run", "-"])
 			.args(batch)
-			.stdin(Stdio::piped())
-			.stdout(Stdio::piped())
-			.spawn()
-			.map_err(|e| format!("No se pudo iniciar Lune. Ejecuta lunarc setup. {e}"))?;
-		let sent = child
-			.stdin
-			.take()
-			.ok_or("Lune no acepta entrada")?
-			.write_all(include_bytes!("syntax.luau"));
-		let output = child.wait_with_output()?;
-		sent?;
-		if !output.status.success() {
-			return Err(format!("Lune terminó con {} al comprobar la sintaxis.", output.status).into());
+			.stdin(input)
+			.stdout(output.try_clone()?);
+		let code = run(&mut [command], false)?;
+		if INTERRUPTED.load(Ordering::Relaxed) {
+			break;
 		}
-		for line in std::str::from_utf8(&output.stdout)?.lines() {
-			diagnostics.push(serde_json::from_str::<Diagnostic>(line)?);
+		if code != 0 {
+			return Err(format!("Lune terminó con código {code} al comprobar la sintaxis.").into());
+		}
+		output.rewind()?;
+		for line in BufReader::new(output).lines() {
+			diagnostics.push(serde_json::from_str::<Diagnostic>(&line?)?);
 		}
 	}
 	Ok(diagnostics)
@@ -113,6 +117,9 @@ fn pass_at(
 	}
 	let files = scripts(source)?;
 	let mut diagnostics = compile(&files)?;
+	if INTERRUPTED.load(Ordering::Relaxed) {
+		return Ok(130);
+	}
 	if source != display {
 		for diagnostic in &mut diagnostics {
 			if let Ok(file) = Path::new(&diagnostic.file).strip_prefix(source) {
@@ -207,4 +214,39 @@ pub fn check(source: &Path, args: &[String], mut watch: bool) -> Result<u8> {
 		}
 	}
 	Ok(130)
+}
+
+// Keep Lune a direct child of dev. Killing a separate check --watch process
+// could otherwise orphan an active syntax check on Ctrl+C or SSH disconnect.
+pub struct Watch {
+	handle: Option<JoinHandle<std::result::Result<u8, String>>>,
+}
+
+impl Watch {
+	pub fn start(source: &Path) -> Result<Self> {
+		let root = source.to_owned();
+		let handle = thread::Builder::new()
+			.name("lunarc-syntax".into())
+			.spawn(move || check(&root, &[], true).map_err(|e| e.to_string()))?;
+		Ok(Self { handle: Some(handle) })
+	}
+
+	pub fn update(&mut self) -> Result<()> {
+		if self.handle.as_ref().is_some_and(JoinHandle::is_finished) {
+			let handle = self.handle.take().ok_or("Se detuvo el análisis de Luau.")?;
+			let _ = handle.join().map_err(|_| "Se interrumpió la vigilancia de Luau.")??;
+		}
+		Ok(())
+	}
+}
+
+impl Drop for Watch {
+	fn drop(&mut self) {
+		if let Some(handle) = self.handle.take() {
+			// The owning session is closing. Stop its current Lune child and
+			// wait until the worker has reaped it before leaving the project.
+			INTERRUPTED.store(true, Ordering::Relaxed);
+			let _ = handle.join();
+		}
+	}
 }

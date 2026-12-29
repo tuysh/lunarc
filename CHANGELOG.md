@@ -14,6 +14,10 @@ Para actualizar, ejecuta `git pull --ff-only` y repite `./lunarc setup` con tus 
 - Con `--patch` puedes revisar el código en un parche de texto de Git. Lunarc no modifica el juego. Si una ruta es ambigua, hay cambios incompatibles o se modifica una fuente durante la exportación, detiene el parche.
 - Al comparar lugares guardados en Windows y Linux, Lunarc reconoce la conversión de saltos de línea de Rojo y mantiene el formato local LF o CRLF. Los archivos con finales de línea mezclados requieren revisión manual.
 
+### Corregido
+
+- Si cierras `lunarc dev` durante el análisis de un script de Luau o se interrumpe el túnel SSH, Lunarc espera a que termine el proceso de Lune. La sesión de Studio permanece independiente.
+
 ## [v0.10.0] - 2026-12-29
 
 Para actualizar, ejecuta `git pull --ff-only` y repite `./lunarc setup` con tus opciones. Los proyectos actuales mantienen su comportamiento. En Luau con rutas en el TOML, añade `--with-types` o `--with-tests` a `lunarc dev --safe-sync` para activar las comprobaciones nuevas. Usa `--with-tests` solo si confías en el proyecto.

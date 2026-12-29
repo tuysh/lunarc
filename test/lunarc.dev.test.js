@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import fs from "node:fs";
+import path from "node:path";
 import test from "node:test";
 
 import { availablePair, eventually, launcher, reserve, sandbox } from "./lunarc.fixture.js";
@@ -63,8 +64,8 @@ const live = {
 	timeout: 30000,
 };
 
-function session(cwd, args, env = {}) {
-	const child = spawn(launcher, args, { cwd, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+function session(cwd, args, env = {}, executable = launcher) {
+	const child = spawn(executable, args, { cwd, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] });
 	const exited = once(child, "exit");
 	let log = "";
 	for (const stream of [child.stdout, child.stderr]) stream.on("data", (data) => { log += data.toString(); });
@@ -688,4 +689,43 @@ test("type protection follows .luaurc changes in nested projects and never runs 
 		await dev.stop();
 	}
 	(await reserve(port)).close();
+});
+
+test("unprotected Luau dev reaps a syntax check in flight on Ctrl+C and SSH loss", {
+	...live, timeout: 30000,
+}, async (t) => {
+	const { file, read, ok, write } = sandbox(t);
+	const port = await availablePair();
+	ok(["new", "game", "--yes", "--language", "luau", "--port", String(port)]);
+	const bin = "kit/target/lunarc/bin";
+	write(bin + "/lune", "#!/bin/sh\necho $$ > syntax.pid\nexec /bin/sleep 25\n", 0o755);
+	write(bin + "/ssh", `#!/usr/bin/env node
+const fs = require("node:fs");
+setInterval(() => { if (fs.existsSync("disconnect")) process.exit(41); }, 50);
+`, 0o755);
+	const kit = file("kit/lunarc");
+	const root = path.dirname(launcher);
+	fs.copyFileSync(launcher, kit);
+	fs.symlinkSync(path.join(root, "target/fastrel"), file("kit/target/fastrel"));
+	fs.symlinkSync(path.join(root, "target/lunarc/bin/rojo"), file(bin + "/rojo"));
+	for (const remote of [false, true]) {
+		const args = remote ? ["dev", "--tunnel", "--host", "estudio"] : ["dev"];
+		const dev = session(file("game"), args, {}, kit);
+		try {
+			await dev.wait(log => log.includes("Conecta el plugin") && fs.existsSync(file("game/syntax.pid")));
+			const pid = read("game/syntax.pid").trim();
+			if (remote) {
+				write("game/disconnect", "");
+				await eventually(() => dev.exitCode() !== null, dev.log);
+				assert.equal(dev.exitCode(), 41, dev.log());
+			} else {
+				await dev.stop();
+			}
+			assertHelperStopped(pid);
+			fs.unlinkSync(file("game/syntax.pid"));
+			(await reserve(port)).close();
+		} finally {
+			if (dev.exitCode() === null) await dev.stop();
+		}
+	}
 });

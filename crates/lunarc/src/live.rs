@@ -105,20 +105,7 @@ impl Session {
 			None
 		};
 
-		// Reserve all preferred ports first. An ephemeral port must never displace
-		// another map whose preferred port was available.
-		let sockets: Vec<_> = places
-			.iter()
-			.map(|p| doctor::reserve(p, port.unwrap_or(p.port), self.auto_port))
-			.collect::<Result<_>>()?;
-		let sockets: Vec<_> = sockets
-			.into_iter()
-			.map(|sock| sock.map_or_else(|| TcpListener::bind((Ipv4Addr::LOCALHOST, 0)), Ok))
-			.collect::<io::Result<_>>()?;
-		let ports: Vec<_> = sockets
-			.iter()
-			.map(|s| s.local_addr().map(|a| a.port()))
-			.collect::<io::Result<_>>()?;
+		let (sockets, ports) = reserve(&places, port, self.auto_port)?;
 		let tunnel = if self.tunnel {
 			Some(self.target.profile(&root)?.tunnel(&ports)?)
 		} else {
@@ -161,6 +148,12 @@ impl Session {
 		}
 
 		let mut children = Processes::default();
+		let mut syntax =
+			if !matches!(mode, Mode::Serve) && !protection.safe_sync && config.project.language == Language::Luau {
+				Some(luau::Watch::start(config.project.source())?)
+			} else {
+				None
+			};
 		let watch = if self.sourcemap && !protection.safe_sync {
 			Some(sourcemap::Watch::start(&config, places[0], &mut inputs, &mut children)?)
 		} else {
@@ -174,6 +167,9 @@ impl Session {
 			children.start(command)?;
 		}
 		let tick = || {
+			if let Some(checks) = &mut syntax {
+				checks.update()?;
+			}
 			if let Some(watch) = &watch {
 				watch.update(true)?;
 			}
@@ -186,31 +182,40 @@ impl Session {
 	}
 }
 
+fn reserve(places: &[&Place], port: Option<u16>, auto: bool) -> Result<(Vec<TcpListener>, Vec<u16>)> {
+	// Reserve all preferred ports first. An ephemeral port must never displace
+	// another map whose preferred port was available.
+	let sockets: Vec<_> = places
+		.iter()
+		.map(|p| doctor::reserve(p, port.unwrap_or(p.port), auto))
+		.collect::<Result<_>>()?;
+	let sockets: Vec<_> = sockets
+		.into_iter()
+		.map(|sock| sock.map_or_else(|| TcpListener::bind((Ipv4Addr::LOCALHOST, 0)), Ok))
+		.collect::<io::Result<_>>()?;
+	let ports: Vec<_> = sockets
+		.iter()
+		.map(|s| s.local_addr().map(|a| a.port()))
+		.collect::<io::Result<_>>()?;
+	Ok((sockets, ports))
+}
+
 // Reuse the settings and compiler for the initial build and the file watcher.
 fn prepare(config: &Config, inputs: &mut Inputs, commands: &mut Vec<Command>, build: bool) -> Result<u8> {
-	let watch = match config.project.language {
-		Language::Luau => {
-			if build {
-				let status = luau::check(config.project.source(), &[], false)?;
-				if status != 0 {
-					return Ok(status);
-				}
-			}
-			let mut watch = Command::new(env::current_exe()?);
-			watch.args(["check", "--watch"]);
-			watch
-		}
-		Language::Typescript => {
-			let mut compiler = inputs.compiler(config, &compiler_path())?;
-			let status = run(std::slice::from_mut(&mut compiler), false)?;
-			if status != 0 {
-				return Ok(status);
-			}
-			compiler.args(["--watch", "--no-clear"]);
-			compiler
-		}
-	};
-	commands.insert(0, watch);
+	if config.project.language == Language::Luau {
+		return if build {
+			luau::check(config.project.source(), &[], false)
+		} else {
+			Ok(0)
+		};
+	}
+	let mut compiler = inputs.compiler(config, &compiler_path())?;
+	let status = run(std::slice::from_mut(&mut compiler), false)?;
+	if status != 0 {
+		return Ok(status);
+	}
+	compiler.args(["--watch", "--no-clear"]);
+	commands.insert(0, compiler);
 	Ok(0)
 }
 
