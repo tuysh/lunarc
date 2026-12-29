@@ -155,7 +155,8 @@ test("dev packages only the selected map, updates editor paths, and tears down i
 	ok(["new", "isla", "--language", "luau", "--template", "multiplace", "--port", String(port), "--yes"]);
 	write("bin/ssh", `#!/usr/bin/env node
 const fs = require("node:fs");
-fs.writeFileSync("ssh.json", JSON.stringify([process.pid, ...process.argv.slice(2)]));
+fs.writeFileSync("ssh.json.part", JSON.stringify([process.pid, ...process.argv.slice(2)]));
+fs.renameSync("ssh.json.part", "ssh.json");
 setInterval(() => {}, 1000);
 `, 0o755);
 	const proc = session(file("isla"), ["dev", "game", "--build", "--sourcemap", "--tunnel", "--host", "estudio"], {
