@@ -301,7 +301,50 @@ test("a device sweep measures 3 or 4 layouts and never publishes partial output 
 		);
 		assert.equal(report.summary.sizes, 4);
 		assert(!JSON.stringify(report).includes(tablet));
+		const delayed = run(script, "late", api).trimEnd().split("\n");
+		const actual = check(delayed.join("\n"), 1);
+		assert.deepEqual(actual.views[3].screen, [1024, 768]);
+		assert.deepEqual(
+			actual.issues.map((v) => [v.screen, v.code]),
+			[[4, "text"]],
+		);
+		assert.equal(actual.minScreens, 4);
+		assert.deepEqual(
+			actual.views.map((v) => v.sweep.index),
+			[1, 2, 3, 4],
+		);
+		for (let n = 1; n < 4; n++) {
+			const partial = check(delayed.slice(0, n).join("\n"), 1, "--min-screens", "1");
+			assert.equal(partial.minScreens, 4);
+			assert.deepEqual(
+				partial.issues.map((v) => v.code),
+				["coverage"],
+			);
+		}
+		const next = structuredClone(actual.views[1]);
+		const mix = () => check(delayed[0] + "\nLunarcUI1 " + JSON.stringify(next), 2);
+		next.sweep.id = "a".repeat(32);
+		mix();
+		next.sweep.id = actual.views[0].sweep.id;
+		next.sweep.index = 1;
+		mix();
+		next.sweep.index = 6;
+		mix();
+		delete next.sweep;
+		mix();
 	}
+	ok(["new", "Juego", "--language", "luau", "--yes"]);
+	const first = run("Todo-return.luau", "late", "return").split("\n")[0];
+	const incomplete = check(first, 1, "-o", "Parcial");
+	const params = { _meta: meta, name: "lunarc_ui", arguments: { focus: "C1" } };
+	const input = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params }) + "\n";
+	const result = JSON.parse(ok(["agent", "Juego", "--ui", "Parcial"], { input })).result;
+	assert(!result.isError && !result.structuredContent.ok);
+	assert.match(result.structuredContent.items[0], /1 de 4/);
+	assert(!result.content[0].text.includes(incomplete.views[0].sweep.id));
+	incomplete.minScreens = 1;
+	const forged = cli(["context", "--from", "-"], { input: JSON.stringify(incomplete) });
+	assert.equal(forged.status, 2);
 	for (const mode of [
 		"live",
 		"server",
@@ -313,6 +356,7 @@ test("a device sweep measures 3 or 4 layouts and never publishes partial output 
 		"foreign",
 		"refused",
 		"unstable",
+		"stuck",
 		"restore",
 	]) {
 		assert.equal(run("Todo-output.luau", mode), "");

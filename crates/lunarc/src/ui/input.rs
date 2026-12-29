@@ -15,12 +15,24 @@ const INVALID: &str =
 
 pub(super) type Rect = [f64; 4];
 
+// A sweep is printed as separate lines so it can travel via Studio Output.
+// A log tail or truncated MCP response must not lower its coverage requirement.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Sweep {
+	pub id: String,
+	pub index: usize,
+	pub total: usize,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Capture {
 	schema: String,
 	#[serde(default)]
 	pub example: bool,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub sweep: Option<Sweep>,
 	pub label: String,
 	pub screen: [u32; 2],
 	pub safe: Rect,
@@ -99,6 +111,14 @@ fn normalize(rect: Rect) -> Rect {
 
 impl Capture {
 	pub fn validate(&mut self) -> Result<()> {
+		if let Some(run) = &self.sweep
+			&& (!matches!(run.total, 3 | 4)
+				|| !(1..=run.total).contains(&run.index)
+				|| run.id.len() != 32
+				|| !run.id.bytes().all(|ch| ch.is_ascii_hexdigit()))
+		{
+			return Err(INVALID.into());
+		}
 		let [w, h] = self.screen;
 		if !valid(self.safe) {
 			return Err(INVALID.into());

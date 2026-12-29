@@ -23,21 +23,41 @@ local function same(a, b)
 end
 
 local lines = {}
+local runId = game:GetService("HttpService"):GenerateGUID(false):gsub("-", "")
+local expected = if tablet then 4 else 3
+local lastWidth, lastHeight
+
+-- Studio can acknowledge SetDeviceAsync before the GUI has been laid out.
+-- Wait for a different viewport even if both devices are in landscape.
+-- Compare aspect ratios, as DPI may change physical pixels per UI unit.
+local function matchesDevice(w, h, orientation, resolution)
+	if not orientation then return true end
+	if w == lastWidth and h == lastHeight then return false end
+	local short = math.min(resolution.X, resolution.Y)
+	local long = math.max(resolution.X, resolution.Y)
+	if short <= 0 or long <= short then return false end
+	local portrait = orientation == Enum.ScreenOrientation.Portrait
+	if (portrait and h <= w) or (not portrait and w <= h) then return false end
+	return math.abs(math.max(w, h) * short / long - math.min(w, h)) <= 1
+end
+
 local function record(label, id, orientation)
 	task.wait(0.35)
 	local previous, matches = nil, 0
 	for _ = 1, 20 do
 		task.wait(0.1)
+		local resolution = if orientation then simulator:GetResolutionAsync() else nil
 		local view = measure(label)
 		local w, h = view.screen[1], view.screen[2]
-		local portrait = orientation == Enum.ScreenOrientation.Portrait
-		if not orientation or (portrait and h > w) or (not portrait and w > h) then
+		if matchesDevice(w, h, orientation, resolution) then
 			matches = if same(previous, view) then matches + 1 else 1
 			if matches >= 3 then
 				selected(id)
 				assert(not orientation or simulator:GetOrientationAsync() == orientation,
 					"Cambió la orientación. Repite la medición.")
+				view.sweep = {id = runId, index = #lines + 1, total = expected}
 				table.insert(lines, encode(view))
+				lastWidth, lastHeight = w, h
 				return
 			end
 			previous = view

@@ -126,8 +126,16 @@ pub(super) fn analyze(mut views: Vec<Capture>, required: usize, min_button: u16)
 	let mut names = BTreeSet::new();
 	let mut sizes = BTreeSet::new();
 	let mut issues = Vec::new();
+	let mut indices = BTreeSet::new();
+	let run = &views[0].sweep;
+	let required = required.max(run.as_ref().map_or(1, |s| s.total));
 	let first = &views[0].controls;
 	for (i, view) in views.iter().enumerate() {
+		match (run, &view.sweep) {
+			(None, None) => {}
+			(Some(a), Some(b)) if a.id == b.id && a.total == b.total && indices.insert(b.index) => {}
+			_ => return Err("Separa las consultas individuales y las líneas de cada recorrido de dispositivos. Comprueba que no haya posiciones repetidas.".into()),
+		}
 		if view.example != views[0].example {
 			return Err("Separa las medidas de ejemplo de las de Studio.".into());
 		}
@@ -143,7 +151,10 @@ pub(super) fn analyze(mut views: Vec<Capture>, required: usize, min_button: u16)
 		}
 	}
 	if sizes.len() < required {
-		issues.push(
+		// Lead with coverage so an agent with a small budget can tell
+		// whether it has enough measurements to diagnose a regression.
+		issues.insert(
+			0,
 			json!({"code":"coverage","message":format!("Faltan tamaños distintos. Se midieron {} de {required}.",sizes.len())}),
 		);
 	}
@@ -190,6 +201,7 @@ pub(super) fn describe(data: &Value, focus: Option<&str>) -> Result<(String, Vec
 	let min = serde_json::from_value(data["minButton"].clone()).map_err(|_| INVALID)?;
 	let report = analyze(views, required, min)?;
 	if report["ok"] != data["ok"]
+		|| report["minScreens"] != data["minScreens"]
 		|| report["state"] != data["state"]
 		|| report["example"] != data["example"]
 		|| report["summary"] != data["summary"]
