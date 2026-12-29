@@ -4,6 +4,7 @@ Esta rama distribuye la edición portátil para **Luau** en Linux. En [GitHub Re
 
 | Versión | Intel y AMD | ARM64 | Fuentes |
 | --- | --- | --- | --- |
+| [v0.31.0](https://github.com/tuysh/lunarc/releases/tag/v0.31.0) | [x86_64](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.31.0/lunarc-v0.31.0-linux-x86_64.tar.gz) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.31.0/lunarc-v0.31.0-linux-x86_64.tar.gz.sha256) | [aarch64](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.31.0/lunarc-v0.31.0-linux-aarch64.tar.gz) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.31.0/lunarc-v0.31.0-linux-aarch64.tar.gz.sha256) | [dbf7d148](https://github.com/tuysh/lunarc/tree/dbf7d1484b3a1819d7e075aacd682bd89f954ff2) |
 | [v0.30.0](https://github.com/tuysh/lunarc/releases/tag/v0.30.0) | [x86_64](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.30.0/lunarc-v0.30.0-linux-x86_64.tar.gz) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.30.0/lunarc-v0.30.0-linux-x86_64.tar.gz.sha256) | [aarch64](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.30.0/lunarc-v0.30.0-linux-aarch64.tar.gz) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.30.0/lunarc-v0.30.0-linux-aarch64.tar.gz.sha256) | [3d176d80](https://github.com/tuysh/lunarc/tree/3d176d809ba8f198046977e9287a181c43b504f9) |
 | [v0.29.0](https://github.com/tuysh/lunarc/releases/tag/v0.29.0) | [x86_64](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.29.0/lunarc-v0.29.0-linux-x86_64.tar.gz) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.29.0/lunarc-v0.29.0-linux-x86_64.tar.gz.sha256) | [aarch64](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.29.0/lunarc-v0.29.0-linux-aarch64.tar.gz) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.29.0/lunarc-v0.29.0-linux-aarch64.tar.gz.sha256) | [c650093e](https://github.com/tuysh/lunarc/tree/c650093ed927db16dc70d2d32bb7080ce7aba741) |
 | [v0.28.0](https://github.com/tuysh/lunarc/releases/tag/v0.28.0) | [x86_64](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.28.0/lunarc-v0.28.0-linux-x86_64.tar.gz) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.28.0/lunarc-v0.28.0-linux-x86_64.tar.gz.sha256) | [aarch64](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.28.0/lunarc-v0.28.0-linux-aarch64.tar.gz) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.28.0/lunarc-v0.28.0-linux-aarch64.tar.gz.sha256) | [0e25d92a](https://github.com/tuysh/lunarc/tree/0e25d92aac49a1f81121446bb3ad40a1769453cc) |
@@ -22,11 +23,11 @@ Comprueba `sha256sum --check Lunarc-Taller-IA-v0.27.0.zip.sha256` y extrae el ZI
 Ejecuta `uname -m`. Descarga el paquete `.tar.gz` de esa arquitectura y su archivo `.sha256`. Guarda ambos en una carpeta de confianza. Comprueba el archivo antes de extraerlo, por ejemplo con la versión siguiente.
 
 ```bash
-paquete="lunarc-v0.30.0-linux-$(uname -m)"
+paquete="lunarc-v0.31.0-linux-$(uname -m)"
 sha256sum --check "$paquete.tar.gz.sha256"
 ```
 
-Tras verificar la huella, sigue la [guía de instalación](https://github.com/tuysh/lunarc/blob/v0.30.0/docs/portatil.md). Cada paquete incluye el gestor, el lanzador de Lunarc, las guías para agentes y los avisos de licencia. El primer `setup` descarga herramientas verificadas de terceros o usa una copia local.
+Tras verificar la huella, sigue la [guía de instalación](https://github.com/tuysh/lunarc/blob/v0.31.0/docs/portatil.md). Cada paquete incluye el gestor, el lanzador de Lunarc, las guías para agentes y los avisos de licencia. El primer `setup` descarga herramientas verificadas de terceros o usa una copia local.
 
 ## Para herramientas y agentes
 
