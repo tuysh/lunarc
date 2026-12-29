@@ -1,0 +1,94 @@
+# Reducir el contexto de un asistente
+
+Si el agente solo necesita saber qué falló, puedes empezar por el resumen de Lunarc y volver al informe original cuando necesites el mensaje exacto. El comando funciona localmente. Resume archivos en el equipo sin iniciar Studio, consultar credenciales, ejecutar el código del juego ni enviar datos.
+
+## Orientarse en un proyecto
+
+```bash
+lunarc context
+lunarc context ../Archipielago --place lobby
+lunarc context --json --max-bytes 900
+```
+
+Lunarc comprueba el manifiesto, muestra el lenguaje y las rutas de Rojo, y deja fuera el código fuente y los datos de la conexión de Studio. Para buscar una instancia concreta puedes continuar con `lunarc why`. Si el mapa usa un archivo externo de Rojo, verás su ruta.
+
+## Resumir un informe
+
+```bash
+# En Bash, evita que un error anterior de la tubería pase inadvertido
+set -o pipefail
+lunarc doctor --json | lunarc context --from -
+lunarc model check Faro.blend --json | lunarc context --from -
+lunarc context --from informe.json --max-bytes 900
+```
+
+`--from` recibe un archivo normal o un solo JSON por la entrada estándar. No hace falta estar en un proyecto. Solo la parte izquierda de cada tubería ejecuta la tarea. Usa pruebas y modelos de confianza.
+
+| Informe de origen | Qué se conserva |
+| --- | --- |
+| `doctor --json` o `doctor --share` | Controles, errores y avisos. Los errores aparecen primero. |
+| `test --json` | Resultados, parada anticipada, pruebas fallidas, código, semilla e intento. |
+| `verify --json` | Código, pasos, pruebas omitidas o ejecutadas, mapas construidos, fallos y métricas de scripts. |
+| `contract --json` | Reglas, incumplimientos y rutas de instancias afectadas. |
+| `inspect --json` | Scripts, errores de sintaxis y tamaños. |
+| `model check --json` o `model export --json` | Mallas, triángulos, incidencias y malla de mayor coste. |
+| `mcp upload --json` | Si se intentó un envío, sus permisos cuando se conocen y si queda pendiente. Nunca inicia ni repite una subida. |
+
+### Conservar el original para investigar
+
+Un ejemplo para Bash en un proyecto de confianza. `mktemp` elige un archivo privado nuevo. Conserva el informe mientras lo necesites. Puede incluir mensajes, código o rutas privadas.
+
+```bash
+informe=$(mktemp) || exit 1
+estado=0
+lunarc test --seed 71 --repeat 10 --json > "$informe" || estado=$?
+printf 'Informe en %s · estado de las pruebas %s\n' "$informe" "$estado"
+lunarc context --from "$informe"
+```
+
+Una prueba que falla en el segundo intento puede producir esta salida.
+
+```text
+test · FALLO · correctas=5 fallos=1 · parada anticipada
+código=1 seed=72 intento=2 · tests/route.test.luau
+```
+
+Repite el caso con `lunarc test --filter route --seed 72`. Para leer solo el fallo almacenado, si tienes `jq` usa `jq '.tests[] | select(.ok == false and .seed == 72)' "$informe"`. Revisa el contenido antes de compartirlo. El resumen puede incluir nombres del proyecto, rutas relativas, identificadores de controles y nombres de piezas. Para un diagnóstico sin esos nombres usa `lunarc doctor --share`.
+
+### Límites y estados
+
+- `--max-bytes` ajusta la salida entre 256 y 65 536 bytes UTF-8. El valor habitual es 1 600. El límite incluye el salto de línea final. Se omiten registros completos y se marca con `…` un nombre largo. La entrada está limitada a 16 MiB.
+- `--json` devuelve `kind`, `ok`, `inputBytes`, `summary`, `items` y `omitted`. Este último cuenta registros de detalle que no caben y las infracciones ya omitidas por `contract`. La selección de campos siempre deja fuera los mensajes y registros crudos. Si necesitas más detalles, usa el original.
+- La salida del comando vale `0` para un informe correcto, `1` para un informe de fallo reconocido y `2` si la entrada no se pudo resumir. Guarda el estado del comando original si necesitas distinguir un tiempo de espera de otro fallo.
+
+## Medición de referencia
+
+Esta medición cuenta el texto de cuatro ejecuciones locales correctas. Usamos `o200k_base` de `js-tiktoken` 1.0.21, incluido el salto final del JSON y del resumen. Los dos formatos se calcularon sobre el mismo archivo de entrada. El juego de ejemplo Islas tiene tres pruebas y tres scripts.
+
+| Entrada | Tokens del JSON original | Resumen de texto | Resumen con `--json` |
+| --- | ---: | ---: | ---: |
+| `doctor --json` | 188 | 15 | 36 |
+| `test --seed 71 --repeat 10 --json` | 1 323 | 13 | 34 |
+| `verify --json` | 438 | 31 | 53 |
+| `model check Faro.blend --json` | 1 441 | 36 | 57 |
+| **Total** | **3 390** | **95** | **180** |
+
+Con una lectura completa de [lunarc-context](../crates/lunarc/templates/skills/lunarc-context/SKILL.md) se suman 358 tokens, para un total de 453 con las cuatro salidas de texto. Las cifras dependen de las rutas, duración, fallos y tokenizador. Excluyen el resto de la conversación, las herramientas y cualquier consulta posterior del informe original. En una entrada muy pequeña, resumir puede aumentar el consumo.
+
+Para repetir la medición si ya dispones de `js-tiktoken`, usa este ejemplo en un archivo `medir.cjs` junto al módulo y ejecuta `node medir.cjs informe.json`.
+
+```js
+const { readFileSync } = require("node:fs")
+const { spawnSync } = require("node:child_process")
+const codec = require("js-tiktoken").getEncoding("o200k_base")
+const input = readFileSync(process.argv[2], "utf8")
+const tokens = text => codec.encode(text, [], []).length
+console.log("Original", tokens(input))
+for (const flags of [[], ["--json"]]) {
+  const run = spawnSync("lunarc", ["context", "--from", "-", ...flags], { input, encoding: "utf8" })
+  if (![0, 1].includes(run.status)) throw run.error ?? new Error(run.stderr)
+  console.log(flags.length ? "JSON" : "Texto", tokens(run.stdout))
+}
+```
+
+Para añadir solo las [skills de ahorro de contexto](skills.md) al juego usa `lunarc skills install --pack lean`.

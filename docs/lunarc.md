@@ -100,6 +100,20 @@ Abre `dist/lobby.rbxlx` o `dist/game.rbxlx` en Studio. Conecta el plugin de Rojo
 
 La plantilla predeterminada `game` crea el mapa `main` en `dist/main.rbxlx`. `--port` selecciona el primer puerto y `--profile` ajusta el compilador. El asistente admite `--interactive` con entrada redirigida. Con `--yes` o sin terminal, Lunarc solo instala paquetes si indicas `--install`. Para crear los archivos sin acceso a la red usa `--no-install`. La carpeta de destino debe estar vacía, salvo por un posible `.git`.
 
+### Elegir guías para el asistente
+
+Las [skills](skills.md) son opcionales y funcionan con o sin MCP. Prueba `lunarc skills search "primer minuto"` o `lunarc skills list --pack quality` para descubrir guías. En el asistente puedes pulsar Intro para omitirlas, responder «sí» para añadir las tres básicas o escribir el nombre de un grupo.
+
+```bash
+lunarc new bahia --language luau --skills-pack design --yes
+cd bahia
+lunarc skills install --pack systems --dry-run
+lunarc skills install --only lunarc-network
+lunarc context
+```
+
+Para [reducir el contexto](contexto.md) de una sesión, consulta primero el mapa con `lunarc context --place main`. También puedes resumir un informe existente con `lunarc context --from pruebas.json` sin ejecutar el proyecto.
+
 ### Revisar el proyecto antes de crearlo
 
 `lunarc new --dry-run` muestra el asistente y permite probar una configuración sin instalar dependencias, crear el proyecto ni cambiar las preferencias de Studio. Puedes probarlo con opciones explícitas.
