@@ -74,6 +74,13 @@ fn lookup(value: &Value, scope: &str) -> Scope {
 }
 
 fn section(value: &Value, scope: &str) -> Scope {
+	if value["open_cloud_enabled"] == false
+		|| value["openCloudEnabled"] == false
+		|| value["allowed"] == false
+		|| value["enabled"] == false
+	{
+		return Scope::Denied;
+	}
 	for key in ["disabled_scopes", "denied_scopes", "deniedScopes", "disabledScopes"] {
 		if lookup(&value[key], scope) == Scope::Allowed {
 			return Scope::Denied;
@@ -85,6 +92,10 @@ fn section(value: &Value, scope: &str) -> Scope {
 		"openCloudScopes",
 		"allowed_scopes",
 		"allowedScopes",
+		"allowed_open_cloud_scopes",
+		"allowedOpenCloudScopes",
+		"granted_scopes",
+		"grantedScopes",
 		"enabled_scopes",
 		"enabledScopes",
 	];
@@ -142,6 +153,7 @@ impl Permissions {
 			&data["open_cloud"],
 			&data["openCloud"],
 			&data["permissions"]["open_cloud"],
+			&data["permissions"]["openCloud"],
 		];
 		let scope = |name| combine(entries.iter().map(|value| section(value, name)));
 		let directories = entries.iter().find_map(|value| {
@@ -191,6 +203,8 @@ mod tests {
 			json!({"open_cloud_scopes": ["asset:read"]}),
 			json!({"allowed_scopes": [], "upload_directories":["folder"]}),
 			json!({"permissions": {"asset:read":"disabled"}}),
+			json!({"permissions": {"openCloud": {"enabled":false}}}),
+			json!({"allowed_open_cloud_scopes": ["asset:read"]}),
 			json!({"permissions": {"denied_scopes": ["asset:read"]}, "scopes":["asset:*"]}),
 		] {
 			assert!(Permissions::parse(&example).denied(), "{example}");

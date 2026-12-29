@@ -56,6 +56,9 @@ pub struct Upload {
 	/// Descripción del recurso en Roblox.
 	#[usage(long)]
 	description: Option<String>,
+	/// Exige que la copia local conserve la huella SHA-256 de la vista previa.
+	#[usage(long, value_name = "HUELLA")]
+	sha256: Option<String>,
 	/// Consulta las ventanas y los permisos de Studio sin publicar nada.
 	#[usage(long, conflicts = "--apply")]
 	check: bool,
@@ -310,7 +313,20 @@ impl Upload {
 					.into(),
 			);
 		}
-		let model = Model::inspect(&self.file, self.studio_path, self.name, self.description, self.owner)?;
+		let model = match Model::inspect(&self.file, self.studio_path, self.name, self.description, self.owner) {
+			Ok(model) => model,
+			Err(error) => return self.connection.failure(&error.to_string(), false),
+		};
+		if self
+			.sha256
+			.as_ref()
+			.is_some_and(|hash| !model.sha256.eq_ignore_ascii_case(hash))
+		{
+			return self.connection.failure(
+				"La huella SHA-256 del modelo local no coincide con --sha256. Revisa la exportación.",
+				false,
+			);
+		}
 		let review = Review::local(model);
 		if !self.check && !apply {
 			return review.print(self.connection.json);

@@ -4,10 +4,16 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.12.0] - 2026-12-29
+
+Para actualizar, ejecuta `git pull --ff-only` y `./lunarc setup` con tus opciones habituales. Las skills son opcionales y puedes instalarlas en un juego existente. La publicación de un modelo requiere `--apply` y crea un recurso permanente si Studio acepta la solicitud.
+
 ### Añadido
 
 - Guías opcionales de desarrollo, Studio y modelado para Codex, Claude Code, VS Code y Cursor. Los asistentes de `new`, `init` y `mcp setup` permiten elegir si se instalan. También puedes usar `lunarc skills list`, `show`, `install` y `status` sin cambiar la conexión MCP.
 - Guía para tratar una lista `upload_directories` vacía como información incompleta y distinguirla de una denegación real de Studio. Incluye el caso de subcarpetas y las rutas de equipos remotos.
+- `lunarc mcp studios` identifica la ventana de Studio. `lunarc mcp upload` revisa un FBX o GLB local y con `--check` consulta los permisos del juego sin crear recursos. El modo de envío con `--apply` exige ventana, propietario y ruta de Studio. Se puede fijar la huella local con `--sha256`.
+- `lunarc mcp operation` consulta recibos de Open Cloud. Una respuesta incompleta o un tiempo de espera nunca disparan otra subida.
 
 ## [v0.11.0] - 2026-12-29
 
@@ -169,7 +175,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.11.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.12.0...dev
+[v0.12.0]: https://github.com/tuysh/lunarc/compare/v0.11.0...v0.12.0
 [v0.11.0]: https://github.com/tuysh/lunarc/compare/v0.10.0...v0.11.0
 [v0.10.0]: https://github.com/tuysh/lunarc/compare/v0.9.0...v0.10.0
 [v0.9.0]: https://github.com/tuysh/lunarc/compare/v0.8.0...v0.9.0

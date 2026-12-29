@@ -55,7 +55,6 @@ pub fn call(session: &mut Session, name: &str, args: &Value) -> Result<Value> {
 			serde_json::from_str(result.as_str().unwrap_or_default()).map_err(|_| failure(&result.to_string()))?;
 	}
 	if let Some(result) = value.get("result")
-		&& !value["error"].is_object()
 		&& value.as_object().is_some_and(|object| object.len() == 1)
 	{
 		value = result.clone();
@@ -69,6 +68,9 @@ pub fn reject_error(value: &Value) -> Result<()> {
 		.iter()
 		.find_map(|key| value[key].as_u64());
 	if matches!(code, Some(401 | 403)) {
+		if failure(&value.to_string()) == SHARING {
+			return Err(SHARING.into());
+		}
 		return Err(DENIED.into());
 	}
 	if !value["error"].is_null()
@@ -140,7 +142,7 @@ fn parse_studios(value: &Value) -> Result<Vec<Studio>> {
 	Ok(studios)
 }
 
-pub fn owner(entry: &Value) -> Option<String> {
+fn owner(entry: &Value) -> Option<String> {
 	for source in [&entry["creator"], &entry["owner"]] {
 		for (field, kind) in [("groupId", "group"), ("userId", "user")] {
 			if let Some(id) = identifier(&source[field]) {

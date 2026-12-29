@@ -185,6 +185,7 @@ test("one explicit POST is allowed after empty upload_directories and a separate
 test("ambiguous, local, mismatched or unapproved targets and changed files cannot cause a POST", (t) => {
 	const { run, events } = mock(t);
 	for (const [argv, mode, reason] of [
+		[[...apply, "--sha256", "0".repeat(64)], "", /SHA-256/],
 		[[...args, "--check"], "multiple", /varias ventanas/],
 		[apply, "denied", /asset:write/],
 		[apply, "local", /publicada/],

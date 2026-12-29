@@ -146,6 +146,52 @@ Antes de abrir el túnel, Lunarc consulta `/api/rojo` en la interfaz local y cot
 
 Si solo puedes abrir SSH **desde Windows hacia Linux**, usa el [reenvío local de Rojo desde PowerShell](lunarc.md#conectar-studio-desde-windows).
 
+## Revisar y subir un modelo desde Linux
+
+Desde el proyecto, separa la inspección local, la consulta de permisos y la subida. El archivo se interpreta desde el directorio de la terminal. Puedes indicar el proyecto después del archivo. Las consultas usan el mismo transporte configurado para Vinegar, TuxBlox o SSH.
+
+```bash
+# Funciona incluso sin un proyecto o una conexión
+lunarc mcp upload "modelos/Faro.glb"
+
+# Solo lecturas en Studio
+lunarc mcp studios
+lunarc mcp upload "modelos/Faro.glb" --check --studio-id "$VENTANA"
+```
+
+El primer comando revisa la extensión FBX o GLB, la cabecera y el tamaño local de hasta 20 MB. Muestra la huella SHA-256 del archivo. Los otros dos comandos enumeran ventanas y consultan los permisos de la experiencia. Reemplaza `$VENTANA` por el ID actual de Studio, no por el ID del lugar. Con una sola ventana, `--check` puede seleccionarla por ti. Abre primero un lugar de la experiencia publicada. Si hay varias ventanas con el mismo nombre, comprueba también el ID del lugar.
+
+Para ver la petición propuesta sin enviarla, da el propietario correcto del juego y la ruta absoluta del modelo en el equipo de Studio. Por ejemplo, si el propietario es un grupo y Studio se ejecuta en Windows, sustituye los valores del ejemplo antes de continuar.
+
+```bash
+VENTANA='ID de la ventana'
+PROPIETARIO='group:123456'
+RUTA_STUDIO='C:\Modelos\Puerto\Faro.glb'
+lunarc mcp upload "modelos/Faro.glb" --check --json \
+  --studio-id "$VENTANA" --owner "$PROPIETARIO" --studio-path "$RUTA_STUDIO"
+```
+
+Con una cuenta personal usa `user:ID`. La vista JSON indica `mode` (`preview`, `check` o `upload`), `model.sha256`, `permissions`, `request`, `uploadAttempted` y `receipt`. Las rutas locales y el destino son privados. Evita pegar esta salida en un informe público. `permissions.uploadDirectories` puede indicar `empty`, `listed` o `unknown`. En modo `check`, `ok` indica que terminó la revisión sin detectar una denegación. Solo Studio puede confirmar el acceso a un archivo durante una subida.
+
+La ruta de Studio debe tener el mismo nombre de archivo y la misma extensión. Lunarc no envía bytes por SSH, no mueve modelos a carpetas aprobadas ni puede comprobar que la copia en otro equipo coincida con el original. Si trabajas con dos archivos, compara ambas huellas con `sha256sum` en Linux o `Get-FileHash` en PowerShell. Con `--sha256 HUELLA`, Lunarc comprueba que la copia **local** coincide con la revisión que aprobaste. También vuelve a leerla justo antes de enviar la petición.
+
+**El siguiente paso puede crear un recurso permanente.** Verifica el propietario, el nombre y la experiencia. Solo cuando quieras publicar ese modelo, usa `--apply` en lugar de `--check`. Indica el ID de ventana, el propietario y la ruta completa incluso con una sola ventana. Sustituye `HUELLA` por la huella revisada.
+
+```bash
+lunarc mcp upload "modelos/Faro.glb" --apply --sha256 HUELLA \
+  --studio-id "$VENTANA" --owner "$PROPIETARIO" --studio-path "$RUTA_STUDIO"
+```
+
+La herramienta intenta un solo `POST` mediante `open_cloud_invoke`. Studio gestiona las credenciales. Lunarc admite el campo de archivos como mapa o como lista de descriptores según el esquema MCP. Si no lo reconoce, detiene el envío y puedes consultar `rbx-open-cloud-usage` en tu cliente. El nombre predeterminado es el del archivo sin extensión. Puedes usar `--name` y `--description` al revisar y al enviar.
+
+Un recibo `operations/ID` indica que la [API de recursos](https://create.roblox.com/docs/cloud/guides/usage-assets) está procesando la solicitud. Consulta el estado sin volver a subir el archivo.
+
+```bash
+lunarc mcp operation operations/ID --studio-id "$VENTANA" --json
+```
+
+Comprueba `receipt.done` y `receipt.assetId`. La moderación y la inserción en el lugar son pasos independientes. Si se interrumpe la conexión durante la subida, revisa Creator Dashboard antes de iniciar otra. El tiempo de espera es de 30 segundos por sesión. Puedes ajustarlo con `--timeout` entre 1 y 120.
+
 ## Si Studio devuelve una lista de carpetas vacía
 
 En algunos equipos, `get_permissions` devuelve `"upload_directories": []` incluso con carpetas compartidas. La [respuesta del DevForum](https://devforum.roblox.com/t/studio-mcp-returns-empty-uploaddirectories-even-after-i-add-my-fbx-folders/5040645/2) documenta casos de subida correcta con la lista vacía. La lista sola no confirma ni descarta el acceso.

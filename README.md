@@ -55,6 +55,8 @@ Puedes [comprobar tipos y pruebas antes de sincronizar](docs/lunarc.md#comprobar
 
 **Skills opcionales.** Con [`lunarc skills list`](docs/skills.md) puedes explorar las guías para desarrollo, Studio y modelado. Usa `lunarc new --skills` o instala solo una en un juego existente con `lunarc skills install --only lunarc-studio`. Hay opciones para Codex, Claude Code, VS Code y Cursor.
 
+**Carpetas de Studio.** Si MCP muestra `upload_directories: []`, [revisa el modelo y los permisos](docs/studio.md#revisar-y-subir-un-modelo-desde-linux) con `lunarc mcp upload Faro.fbx --check`. Puedes comprobarlo sin subir el archivo.
+
 ## Usar un proyecto existente
 
 Mantén `rbxtsc` disponible mientras validas tu juego en Studio. Desde el repositorio ejecuta lo siguiente.
