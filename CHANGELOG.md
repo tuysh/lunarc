@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.32.0] - 2026-12-29
+
+Actualiza el [paquete para Linux](docs/portatil.md) o ejecuta `git pull --ff-only` y `./lunarc setup`. Puedes usar una maqueta exportada en una versión anterior. Revisa los [grupos vinculados](docs/escenas.md#mover-también-las-colisiones-de-blender) antes de mover una zona.
+
 ### Añadido
 
 - [Colocación conjunta de dos grupos](docs/escenas.md#mover-también-las-colisiones-de-blender) con `scene place --with` y el campo `with` de `lunarc_place`. Las maquetas de Blender indican las zonas que requieren mover la parte visual y las colisiones juntas.
@@ -421,7 +425,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.31.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.32.0...dev
+[v0.32.0]: https://github.com/tuysh/lunarc/compare/v0.31.0...v0.32.0
 [v0.31.0]: https://github.com/tuysh/lunarc/compare/v0.30.0...v0.31.0
 [v0.30.0]: https://github.com/tuysh/lunarc/compare/v0.29.0...v0.30.0
 [v0.29.0]: https://github.com/tuysh/lunarc/compare/v0.28.0...v0.29.0
