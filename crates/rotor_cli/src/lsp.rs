@@ -32,15 +32,25 @@ const NOT_ROBLOX_TS: &str = "not a roblox-ts project";
 /// # Errors
 ///
 /// A transport failure.
-pub fn run(_command: LspCommand, _streams: &mut Streams) -> Result<(), Failure> {
+pub fn run(command: LspCommand, _streams: &mut Streams) -> Result<(), Failure> {
+	let project = command
+		.project
+		.as_deref()
+		.map(find_ts_config_path)
+		.transpose()
+		.map_err(Failure::Runtime)?;
+	let rojo = command.rojo;
 	rotor_tsrs::project::set_long_lived(true);
 	// stdout carries the protocol, so everything else goes to stderr.
 	let previous = logservice::set_output_stderr(true);
-	let (jobs, worker) = start_census_thread(census)
+	let (jobs, worker) = start_census_thread(move |config, overlays| census(config, overlays, rojo.as_deref()))
 		.map_err(|error| Failure::Runtime(format!("lsp: start the census thread: {error}")))?;
 	let jobs = Mutex::new(jobs);
 	let options = rotor_lsp::Options {
-		find_ts_config: Arc::new(|file_name: &str| {
+		find_ts_config: Arc::new(move |file_name: &str| {
+			if let Some(path) = &project {
+				return Ok(path.clone());
+			}
 			let ts_config_path = find_ts_config_path(&gopath::dir(file_name))?;
 			if !has_rbxts_types(&gopath::dir(&ts_config_path)) {
 				return Err(NOT_ROBLOX_TS.to_owned());
@@ -102,7 +112,11 @@ fn start_census_thread(
 }
 
 /// One census, admitted like `sloptor build`, in its own program scope.
-fn census(config: &str, overlays: BTreeMap<String, String>) -> (Option<ProjectDiagnostics>, Option<String>) {
+fn census(
+	config: &str,
+	overlays: BTreeMap<String, String>,
+	rojo: Option<&str>,
+) -> (Option<ProjectDiagnostics>, Option<String>) {
 	let _lease = crate::runtime::admit(&mut |message| {
 		let _ = std::io::Write::write_all(&mut std::io::stderr(), format!("{message}\n").as_bytes());
 	});
@@ -117,6 +131,9 @@ fn census(config: &str, overlays: BTreeMap<String, String>) -> (Option<ProjectDi
 		Err(error) => return (None, Some(error)),
 	};
 	options.overlays = overlays;
+	if let Some(rojo) = rojo {
+		rojo.clone_into(&mut options.rojo_config_path);
+	}
 	// An editor's open buffers include files this project does not hold; they are not a failure.
 	options.ignore_unmatched_overlays = true;
 	let (result, error) = compile_project_diagnostics(&gopath::dir(config), &options);

@@ -611,6 +611,12 @@ pub struct LspCommand {
 	/// Use stdio for transport (the only transport; accepted for editor compatibility)
 	#[usage(long, bool_value)]
 	pub stdio: bool,
+	/// Use this tsconfig or project directory for all buffers instead of discovering one per file
+	#[usage(long, value_name = "PATH", value_hint = ValueHint::AnyPath)]
+	pub project: Option<String>,
+	/// Resolve transformer imports against this Rojo project
+	#[usage(long, value_name = "PATH", value_hint = ValueHint::FilePath)]
+	pub rojo: Option<String>,
 }
 
 /// `sloptor schema`

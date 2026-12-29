@@ -136,7 +136,7 @@ impl Inputs {
 
 	// Sloptor needs strict JSON. Keep relative $path entries valid by creating the
 	// compiler-only copy next to the original. Rojo always reads the original.
-	fn compiler_project(&mut self, path: &Path) -> Result<PathBuf> {
+	fn compiler_project(&mut self, path: &Path, editor: bool) -> Result<PathBuf> {
 		let text = fs::read_to_string(path).map_err(|err| format!("{}: {err}", path.display()))?;
 		if path.extension().is_none_or(|ext| ext != "jsonc") && serde_json::from_str::<Value>(&text).is_ok() {
 			return Ok(path.to_owned());
@@ -150,17 +150,37 @@ impl Inputs {
 		if !parent.starts_with(std::env::current_dir()?) {
 			return Err("El proyecto JSONC de Rojo debe estar dentro del juego.".into());
 		}
+		if editor {
+			return self.temporary_json_in(&parent, ".lunarc-lsp-", ".json", &value);
+		}
 		self.compiler_file(&name, &value)
 	}
 
 	pub fn compiler(&mut self, config: &Config, binary: &Path) -> Result<Command> {
 		let mut command = self.typescript(config, binary, "build")?;
+		self.compiler_map(config, &mut command, false)?;
+		Ok(command)
+	}
+
+	/// Like check, an editor must coexist with the active compiler. Private
+	/// inputs are removed with this session and never match *.project.json.
+	pub fn lsp(&mut self, config: &Config, binary: &Path) -> Result<Command> {
+		let mut command = Command::new(binary);
+		command.arg("lsp").arg("--project").arg(self.tsconfig(config, true)?);
+		self.compiler_map(config, &mut command, true)?;
+		if let Some(workers) = config.compiler.workers() {
+			command.env("RAYON_NUM_THREADS", workers.to_string());
+		}
+		Ok(command)
+	}
+
+	fn compiler_map(&mut self, config: &Config, command: &mut Command, editor: bool) -> Result<()> {
 		let default = project_file("default");
 		if let Some(path) = &config.compiler.rojo {
-			command.arg("--rojo").arg(self.compiler_project(path)?);
+			command.arg("--rojo").arg(self.compiler_project(path, editor)?);
 		} else if default.is_file() {
-			let path = self.compiler_project(&default)?;
-			if path != default {
+			let path = self.compiler_project(&default, editor)?;
+			if path != default || editor {
 				command.arg("--rojo").arg(path);
 			}
 		} else if !config.places.is_empty() {
@@ -172,14 +192,18 @@ impl Inputs {
 				},
 			] = config.places.as_slice()
 			{
-				self.compiler_project(path)?
+				self.compiler_project(path, editor)?
 			} else {
 				let value = tree(config, &config.places, config.project.mount_root())?;
-				self.compiler_file(Path::new(".lunarc-compiler.project.json"), &value)?
+				if editor {
+					self.temporary_json(".lunarc-lsp-", ".json", &value)?
+				} else {
+					self.compiler_file(Path::new(".lunarc-compiler.project.json"), &value)?
+				}
 			};
 			command.arg("--rojo").arg(project);
 		}
-		Ok(command)
+		Ok(())
 	}
 
 	pub fn rojo_task(&mut self, config: &Config, place: &Place, task: RojoTask<'_>) -> Result<Command> {
@@ -196,7 +220,11 @@ impl Inputs {
 	}
 
 	fn temporary_json(&mut self, prefix: &str, suffix: &str, value: &Value) -> Result<PathBuf> {
-		let mut file = Builder::new().prefix(prefix).suffix(suffix).tempfile_in(".")?;
+		self.temporary_json_in(Path::new("."), prefix, suffix, value)
+	}
+
+	fn temporary_json_in(&mut self, directory: &Path, prefix: &str, suffix: &str, value: &Value) -> Result<PathBuf> {
+		let mut file = Builder::new().prefix(prefix).suffix(suffix).tempfile_in(directory)?;
 		file.write_all(&serde_json::to_vec_pretty(value)?)?;
 		let name = file.path().to_owned();
 		self.files.push(file.into_temp_path());
