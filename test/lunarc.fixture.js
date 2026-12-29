@@ -52,8 +52,8 @@ export async function availablePair() {
 	throw new Error("No consecutive ports available");
 }
 
-export async function eventually(check, reason) {
-	const deadline = Date.now() + 10000;
+export async function eventually(check, reason, timeout = 10000) {
+	const deadline = Date.now() + timeout;
 	while (Date.now() < deadline) {
 		if (await check()) return;
 		await delay(60);

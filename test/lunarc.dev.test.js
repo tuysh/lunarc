@@ -73,10 +73,10 @@ function session(cwd, args, env = {}, executable = launcher) {
 	let log = "";
 	for (const stream of [child.stdout, child.stderr]) stream.on("data", (data) => { log += data.toString(); });
 	return {
-		wait: (check) => eventually(async () => {
+		wait: (check, timeout) => eventually(async () => {
 			assert.equal(child.exitCode, null, log);
 			return check(log);
-		}, () => log),
+		}, () => log, timeout),
 		exitCode: () => child.exitCode,
 		async stop() {
 			if (child.exitCode === null) child.kill("SIGINT");
@@ -669,16 +669,19 @@ test("type protection reports actual source paths and validates every selected D
 	write(game, original);
 	const dev = session(cwd, [...options, "--with-tests"]);
 	try {
-		await dev.wait(log => log.includes("Conecta el plugin"));
+		// Each revision runs two LSP analyses before the tests. Give each gate
+		// the same time as initial validation, including on a busy CI machine.
+		const gate = check => dev.wait(check, 20000);
+		await gate(log => log.includes("Conecta el plugin"));
 		const trees = await Promise.all([port, port + 1].map(rojoReader));
 		write(game, broken);
 		write("islas/src/shared/echo.luau", 'return "VALID_AFTER_FIX"');
-		await dev.wait(log => log.includes("Rojo conserva la revisión 1"));
+		await gate(log => log.includes("Rojo conserva la revisión 1"));
 		assert.match(dev.log(), /TypeError/);
 		assert.equal(dev.log().match(/Pruebas de la revisión/g).length, 1);
 		for (const state of trees) assert.doesNotMatch(await state(), /VALID_AFTER_FIX/);
 		write(game, original);
-		for (const state of trees) await dev.wait(async () => (await state()).includes("VALID_AFTER_FIX"));
+		for (const state of trees) await gate(async () => (await state()).includes("VALID_AFTER_FIX"));
 		assert.equal(dev.log().match(/Pruebas de la revisión/g).length, 2);
 	} finally {
 		await dev.stop();
