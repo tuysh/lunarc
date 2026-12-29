@@ -3,18 +3,46 @@
 import base64
 import html
 import json
+from math import isfinite
 from pathlib import Path
 
 import bpy
 import numpy as np
+from mathutils import Euler, Vector
 
 import audit
+import map_place
 import studio_light
 
 VIEWS = ("iso", "reverse", "top")
 SIZE = 640
 SAMPLES = 12
 WINDOW = 48
+
+
+def studio_camera(frame):
+    """Map a Blender camera in meters to a Studio camera in studs."""
+    # Both cameras look down local -Z with +Y up. Only the world basis changes.
+    basis = map_place.AXES @ Euler(frame["rotation"]).to_matrix()
+    camera = Vector(map_place.position(frame["camera"], 1 / 0.28))
+    center = Vector(map_place.position(frame["center"], 1 / 0.28))
+    depth = (camera - center).dot(basis.col[2])
+    focus = camera - basis.col[2] * depth
+    return {"cframe": list(camera) + [v for row in basis for v in row],
+            "focus": list(focus), "span": frame["scale"] / 0.28}
+
+
+def camera_command(camera):
+    # Never interpolate names, paths, or strings from Blender into executable code.
+    if not 0.001 <= camera["span"] <= 100000:
+        return None
+    command = Path(__file__).with_name("studio_camera.luau").read_text(encoding="utf-8")
+    for key, width in (("cframe", 12), ("focus", 3), ("span", 1)):
+        values = camera[key] if width > 1 else [camera[key]]
+        if len(values) != width or not all(isfinite(v) and abs(v) < 3e38 for v in values):
+            return None
+        command = command.replace("__" + key.upper() + "__", ", ".join(f"{v:.9g}" for v in values))
+    return command
 
 
 def reference(directory, objects, meters):
@@ -88,11 +116,13 @@ def compare(directory, frames, separate, focus=None):
         original = directory.parent / f"source-{view}.png"
         returned = directory.parent / f"returned-{view}.png"
         studio_light.render(objects, returned, view, SIZE, True, SAMPLES, frame=frames[view])
-        numbers = {"view": view, **metrics(original, returned)}
-        data.append(dict(numbers, original=encoded(original), returned=encoded(returned)))
+        camera = studio_camera(frames[view])
+        numbers = {"view": view, "studioCamera": camera, **metrics(original, returned)}
+        data.append(dict(numbers, command=camera_command(camera), original=encoded(original), returned=encoded(returned)))
         report.append(numbers)
     template = Path(__file__).with_name("compare.html").read_text(encoding="utf-8")
-    text = template.replace("<!-- LUNARC_FRAMES -->", json.dumps(data, separators=(",", ":"), allow_nan=False))
+    payload = json.dumps(data, separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
+    text = template.replace("<!-- LUNARC_FRAMES -->", payload)
     if focus:
         label = html.escape(f'{focus["id"]} · {focus["name"]}')
         text = text.replace("<!-- LUNARC_FOCUS -->", f"<strong>{label}</strong><br>")

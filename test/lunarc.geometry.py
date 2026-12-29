@@ -11,6 +11,17 @@ import map_geometry as geom
 import map_compare
 import studio_light
 
+# Blender local +Y is camera up. Global +Y becomes -Z in Studio. The optical
+# target keeps the camera's lateral offset, even for an asymmetric bounding box.
+camera = map_compare.studio_camera({
+    "camera": [0.28, -0.56, 2.8], "rotation": [0, 0, 0], "center": [0, 0, 0.84], "scale": 2.24,
+})
+assert np.allclose(camera["cframe"], [1, 10, 2, 1, 0, 0, 0, 0, 1, 0, -1, 0])
+assert np.allclose(camera["focus"], [1, 3, 2])
+assert abs(camera["span"] - 8) < 1e-6
+assert map_compare.camera_command({**camera, "span": 1e6}) is None
+assert map_compare.camera_command({**camera, "focus": [0, 0, float("nan")]}) is None
+
 # Blender 4.0 has the API, but the array starts empty on a fresh mesh.
 cube = bpy.context.object
 corners = geom.corner_normals(cube.data)

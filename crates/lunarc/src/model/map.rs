@@ -63,7 +63,7 @@ struct Conversion {
 	/// Convierte instancias de Geometry Nodes en geometría real en la copia temporal.
 	#[usage(long)]
 	realize_instances: bool,
-	/// Compara el original y los GLB en tres vistas de Cycles con la misma cámara y luz.
+	/// Compara tres vistas de Cycles y permite añadir capturas de Studio al visor local.
 	#[usage(long)]
 	compare: bool,
 	/// Compara una sola malla aislada por nombre exacto o ID. Se exporta todo el mapa.
@@ -195,7 +195,7 @@ pub(super) fn summary(report: &Value, out: &mut impl Write) -> Result<()> {
 			visual::measurements(&report["visual"], out)?;
 			writeln!(
 				out,
-				"Abre Comparar.html y usa «Ampliar el detalle» para revisar la zona con mayor diferencia."
+				"Abre Comparar.html y usa «Ampliar el detalle» para revisar la zona con mayor diferencia. Puedes añadir una captura de Studio."
 			)?;
 		}
 	}
@@ -221,7 +221,7 @@ fn guide(report: &Value) -> Result<String> {
 		);
 	}
 	if report["visual"].is_array() {
-		files.push_str("\nEn `Comparar.html` pulsa **Ampliar el detalle** para localizar la región de mayor cambio en las tres vistas de Cycles. Compara las costuras, la silueta y los recortes transparentes. Repite la revisión en Studio.\n");
+		files.push_str("\nEn `Comparar.html` pulsa **Ampliar el detalle** para localizar la región de mayor cambio en las tres vistas de Cycles. Compara las costuras, la silueta y los recortes transparentes. En una copia de Studio, captura la misma vista y usa **Añadir captura de Studio**. El ajuste de cámara es opcional. Revisa el comando y conserva la orden de restauración de Output. Las métricas corresponden a Blender.\n");
 	}
 	let markers = if report["collisions"] != 0 {
 		"Las cajas de la maqueta son visuales. Las piezas azules de `Colisiones` definen las superficies sólidas. Para usar estos mismos volúmenes en el lugar final, copia `Colisiones` desde la maqueta conservando sus coordenadas o inserta `Colisiones.rbxmx` una sola vez. Verifica su posición tras insertarlo. Revisa antes qué superficies cubren y evita duplicar la colisión de las mallas decorativas."

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-8jpotaVlZWSUbjan+o38c1/vgyHnCoIOQY8ZxahDyB4='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-MzOLr9ja6jVG9p2bjSmDMlM6eRXNnH3vcdrDCezjLmU='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Lunarc · Comparar Blender y GLB</title>
 <style>
 :root{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#162239;background:#f2f4fa;--muted:#5f6d85;--edge:#d8dfeb;--accent:#5341c5;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;font-variant-numeric:tabular-nums}
@@ -66,6 +66,36 @@ aside h3{font-size:14px;margin:0 0 8px}
 #focusChange:hover:not(:disabled),#focusChange[aria-pressed=true]{background:#e6e0ff}
 hr{height:1px;background:var(--edge);border:0;margin:20px 0}
 .note{background:#f2f0ff;color:#413887;padding:13px;margin-top:16px;border-radius:9px;font-size:12px}
+#compareShot{width:100%;min-height:40px;font-size:13px;gap:8px;border-color:#d6cffd;color:var(--accent);margin-top:12px}
+#compareShot:hover{background:#f4f2ff}
+#camera{border:1px solid var(--edge);border-radius:16px;width:min(610px,94vw);max-height:91dvh;box-shadow:0 18px 82px #15172b35;padding:22px;color:inherit}
+#camera::backdrop{background:#10183288}
+#camera h2{font-size:21px;line-height:1.1;margin:0}
+#camera .readout{align-items:center;gap:14px}
+#camera ol{padding-left:20px;font-size:13px;line-height:1.5;color:#384660}
+#camera li+li{margin-top:6px}
+#camera textarea{font:12px/1.5 var(--mono);width:100%;height:23dvh;min-height:95px;resize:vertical;border:1px solid var(--edge);padding:12px;border-radius:10px;background:#f6f7fb;color:#1a284d}
+#camera .note{margin:12px 0}
+#copyCamera{color:white;background:var(--accent);flex-shrink:0}
+#closeCamera{padding:6px 8px;border-color:var(--edge)}
+#camera .controls{display:flex;gap:12px;align-items:center;margin-top:10px;flex-wrap:wrap}
+#copied{font-size:12px;color:var(--muted)}
+.framing{color:var(--accent);font-size:13px;padding:4px 2px;min-height:32px;margin-top:4px;width:100%}
+#review .note,#shotPanel .note{margin-top:9px}
+#shotPanel button{font-size:13px;padding:5px 9px}
+#shotPanel label{font-size:13px;font-weight:600}
+#shotPanel input{width:100%;margin:4px 0 12px;accent-color:var(--accent)}
+#shotPanel output{font:13px var(--mono);color:var(--accent)}
+#reference{margin:8px 0 15px;display:flex}
+#reference button{flex:1}
+#fileError{margin:10px 0;color:#a12a38;font-size:13px}
+#shotPanel .actions{display:flex;gap:4px;justify-content:space-between;margin-top:10px}
+#shotPanel .actions button{border-color:var(--edge)}
+#originals{width:100%;color:var(--accent);background:#f0edff;margin-top:12px}
+#shotPanel p+p{margin-top:8px}
+#stage.align{touch-action:none;cursor:move}
+#stage:focus-visible{outline:3px solid #9482ff;outline-offset:-3px}
+.group button.ready:after{content:"";display:inline-block;width:6px;height:6px;background:#187968;border-radius:50%;vertical-align:middle;margin-left:4px}
 details{margin:14px 0 0}
 summary{cursor:pointer;font-weight:600;color:var(--accent);font-size:13px}
 details p{margin-top:8px;font-size:12px}
@@ -73,6 +103,7 @@ details p{margin-top:8px;font-size:12px}
 @media(max-width:1000px){
  .layout{grid-template-columns:1fr;gap:14px}
  aside{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+ #shotPanel,#fileError{grid-column:1/-1}
  hr{display:none}
  .row{align-items:flex-start;flex-direction:column}
  #stage{height:55dvh;min-height:310px}
@@ -84,10 +115,15 @@ details p{margin-top:8px;font-size:12px}
  .tools{padding:9px;gap:4px}
  .zoom,.modes,.group{width:100%;justify-content:center}
  .modes button,.group button{padding-inline:5px;flex:1}
+ .tools .modes button{font-size:12px;padding-inline:2px}
  #stage{height:83vw;min-height:256px}
  .layout{margin-top:12px}
  aside{padding:16px;display:block}
  hr{display:block}
+ #camera{padding:14px}
+ #camera h2{font-size:18px}
+ #camera textarea{height:16dvh}
+ #camera ol{font-size:12px;line-height:1.4;margin:10px 0}
  .tag{font-size:11px;padding:7px 9px;top:12px}
  #left{left:10px}#right{right:10px}
  footer{padding:10px 13px;flex-wrap:wrap;gap:5px}
@@ -102,9 +138,9 @@ details p{margin-top:8px;font-size:12px}
 </header>
 <main>
   <div class="row">
-    <div class="intro" style="overflow-wrap:anywhere"><h1>Blender y GLB reimportado</h1><p><!-- LUNARC_FOCUS -->Compara la forma, el sombreado y las texturas con la misma luz y cámara.</p></div>
+    <div class="intro" style="overflow-wrap:anywhere"><h1 id="headline">Blender y GLB reimportado</h1><p><!-- LUNARC_FOCUS --><span id="intro">Compara la forma, el sombreado y las texturas con la misma luz y cámara.</span></p></div>
     <div class="group" aria-label="Ángulo de cámara" role="group">
-      <button data-view="0" aria-pressed="true">Perspectiva</button>
+      <button data-view="0" aria-pressed="true">Oblicua</button>
       <button data-view="1" aria-pressed="false">Reverso</button>
       <button data-view="2" aria-pressed="false">Planta</button>
     </div>
@@ -125,17 +161,17 @@ details p{margin-top:8px;font-size:12px}
           <button id="bg" class="last" aria-label="Fondo oscuro" aria-pressed="false" title="Alternar fondo"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path fill="currentColor" d="M10 3a7 7 0 0 0 0 14Z"/></svg></button>
         </div>
       </div>
-      <div id="stage">
+      <div id="stage" role="group" aria-label="Área de comparación">
         <canvas aria-label="Renders del original de Blender y del GLB">Activa JavaScript para comparar las imágenes.</canvas>
-        <div id="split" role="slider" aria-label="Porcentaje del original visible" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100" tabindex="0">
+        <div id="split" role="slider" aria-label="Porcentaje de referencia visible" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100" tabindex="0">
           <b><svg viewBox="0 0 20 20"><path d="m7 6-4 4 4 4M13 6l4 4-4 4"/></svg></b>
         </div>
         <div class="tag" id="left">Blender</div><div class="tag" id="right">GLB</div>
       </div>
-      <footer><span id="hint">Arrastra la línea blanca para comparar.</span><span>Cycles · 640 × 640 px</span></footer>
+      <footer><span id="hint">Arrastra la línea blanca para comparar.</span><span id="size">Cycles · 640 × 640 px</span></footer>
     </figure>
     <aside>
-      <section aria-live="polite">
+      <section id="metrics" aria-live="polite">
         <div id="angle" class="kicker">Vista 01 / 03</div>
         <h2>Diferencia media</h2>
         <p id="scope">Calculando…</p>
@@ -156,15 +192,55 @@ details p{margin-top:8px;font-size:12px}
         </div>
         <details><summary>Cómo leer los valores</summary><p>Color y opacidad son medias de los píxeles visibles en alguna imagen. Las barras van de 0 a 100 %. Para el cambio local se busca el cuadrado de 48 × 48 píxeles con mayor diferencia media. Se toma el mayor cambio de color u opacidad por píxel y se incluye el fondo del cuadrado. Los reflejos y el ruido del render también influyen.</p></details>
       </section>
-      <hr>
-      <section>
+      <hr id="rule">
+      <section id="review">
         <h3>Qué revisar</h3>
-        <p>Alterna los ángulos y amplía las esquinas, los bordes transparentes y las costuras de las texturas. Busca caras que falten o estén invertidas.</p>
-        <div class="note"><strong>Queda la prueba en Studio</strong><br>Estas vistas proceden de Blender. Comprueba los mapas de SurfaceAppearance, la iluminación y la escala en el juego.</div>
+        <p>Amplía las esquinas, los recortes y las costuras. Busca caras que falten o estén invertidas.</p>
+        <button id="compareShot"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h4l2-2h4l2 2h4v12H2z"/><circle cx="10" cy="11" r="3.3"/></svg><span id="compareLabel">Añadir captura de Studio</span></button>
+        <button class="framing" aria-haspopup="dialog" hidden>Encuadrar en Studio</button>
+        <p class="note">Las medidas corresponden a Blender. Para revisar el juego, elige un ángulo y abre una captura PNG o JPEG. Solo se usa en esta pestaña.</p>
       </section>
+      <section id="shotPanel" hidden>
+        <div class="kicker" id="shotAngle"></div>
+        <h2>Alinear la captura</h2>
+        <p>Compara con el mismo ángulo. Usa dos referencias, por ejemplo las esquinas de una puerta.</p>
+        <div class="group" role="group" aria-label="Referencia para Studio" id="reference">
+          <button data-ref="0" aria-pressed="true">Blender</button>
+          <button data-ref="1" aria-pressed="false">GLB</button>
+        </div>
+        <label for="scale" class="readout">Tamaño de la captura<output id="scaleValue"></output></label>
+        <input type="range" id="scale" min="25" max="500" value="100">
+        <label for="mix" class="readout">Opacidad al superponer<output id="mixValue"></output></label>
+        <input type="range" id="mix" min="0" max="100" value="50">
+        <p>En <strong>Superponer</strong>, arrastra la captura o usa las flechas sobre la imagen. Mayús acelera el movimiento.</p>
+        <div class="actions">
+          <button id="recenter">Centrar</button><button id="changeShot">Cambiar</button><button id="clearShot">Quitar</button>
+        </div>
+        <button id="originals">Volver a las mediciones</button>
+        <button class="framing" aria-haspopup="dialog" hidden>Encuadrar en Studio</button>
+        <p class="note">La perspectiva y la iluminación de Studio pueden variar. Compara a simple vista. La captura se descarta al cerrar esta pestaña.</p>
+      </section>
+      <input type="file" id="shotFile" accept="image/png,image/jpeg" hidden>
+      <p id="fileError" role="alert" hidden></p>
     </aside>
   </div>
 </main>
+<dialog id="camera" aria-labelledby="cameraTitle">
+  <div class="readout">
+    <h2 id="cameraTitle">Encuadrar en Studio</h2>
+    <button id="closeCamera" aria-label="Cerrar"><svg viewBox="0 0 20 20"><path d="m5 5 10 10M5 15 15 5"/></svg></button>
+  </div>
+  <p id="cameraSize"></p>
+  <ol>
+    <li>Usa una copia en modo edición con la posición y la escala originales. Para una pieza aislada, oculta lo que tape la vista en esa copia.</li>
+    <li>Si está disponible, activa <strong>File → Beta Features → Orthographic Camera</strong> y reinicia Studio si lo pide.</li>
+    <li>Usa solo entregas de confianza. Revisa el código antes de pegarlo en la barra de comandos. Solo ajusta la cámara de esta vista. Guarda la primera orden de restauración que verás en <strong>Output</strong>.</li>
+    <li>Captura solo el área 3D, sin paneles. Vuelve aquí y añade el PNG o JPEG. Para regresar a la vista inicial, ejecuta la orden de restauración en la misma ventana.</li>
+  </ol>
+  <p class="note">El comando es opcional. Si no usas la cámara ortográfica, aproxima el ángulo manualmente. Los efectos de perspectiva pueden cambiar la silueta.</p>
+  <textarea id="command" aria-label="Comando de cámara para Studio" readonly spellcheck="false"></textarea>
+  <div class="controls"><button id="copyCamera">Copiar comando</button><span role="status" id="copied">Puedes seleccionar el texto y copiarlo.</span></div>
+</dialog>
 <script>
 "use strict";
 const el = id => document.getElementById(id);
@@ -174,6 +250,125 @@ const ctx = canvas.getContext("2d");
 let current = 0, mode = "split", ratio = 50, zoom = 1, pan = [0,0], drag, images, request = 0;
 let focused = false;
 const find = el("focusChange");
+const shots = [null,null,null], input = el("shotFile");
+let shot = null, upload = 0;
+const camera=el("camera");
+for(const button of document.querySelectorAll(".framing"))button.onclick=()=>{
+  const data=source[current];
+  el("command").value=data.command;
+  el("command").scrollTop=0;
+  const view=document.querySelector('[data-view="'+current+'"]').textContent;
+  el("cameraSize").textContent=view+" · "+data.studioCamera.span.toLocaleString("es-ES",{maximumFractionDigits:3})+" studs en el lado corto";
+  el("copied").textContent="Puedes seleccionar el texto y copiarlo.";
+  camera.showModal();
+};
+el("closeCamera").onclick=()=>camera.close();
+el("copyCamera").onclick=async()=>{
+  const text=el("command");
+  try{
+    await navigator.clipboard.writeText(text.value);
+    el("copied").textContent="Copiado. Revisa el comando antes de usarlo.";
+  }catch{
+    text.focus();text.select();text.scrollTop=0;el("copied").textContent="Texto seleccionado. Usa Ctrl+C o ⌘C.";
+  }
+};
+function setMode(value){
+  drag=null;mode=value;
+  document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===mode)));
+  paint();
+}
+function switchPair(show){
+  shot=show?shots[current]:null;
+  drag=null;focused=false;pan=[0,0];zoom=1;ratio=50;
+  el("metrics").hidden=el("rule").hidden=el("review").hidden=!!shot;
+  el("shotPanel").hidden=!shot;
+  el("headline").textContent=shot?"Comparar con Studio":"Blender y GLB reimportado";
+  el("intro").textContent=shot?"Ajusta el encuadre y revisa los mismos detalles en ambas imágenes.":"Compara la forma, el sombreado y las texturas con la misma luz y cámara.";
+  el("size").textContent=shot?("Captura · "+shot.image.width+" × "+shot.image.height+" px"):"Cycles · 640 × 640 px";
+  el("compareLabel").textContent=shots[current]?"Volver a la captura":"Añadir captura de Studio";
+  el("shotAngle").textContent="Studio · Vista 0"+(current+1)+" / 03";
+  document.querySelector('[data-mode="delta"]').textContent=shot?"Superponer":"Diferencias";
+  document.querySelectorAll("[data-view]").forEach((button,i)=>{
+    button.classList.toggle("ready",!!shots[i]);
+    button.setAttribute("aria-label",button.textContent+(shots[i]?" · con captura":""));
+  });
+  if(shot) {
+    el("scale").value=shot.scale;
+    el("mix").value=shot.mix;
+    refreshShot();
+  }
+  el("fileError").hidden=true;
+  setMode(shot?"delta":"split");
+}
+function refreshShot(){
+  el("scaleValue").textContent=shot.scale+" %";
+  el("mixValue").textContent=shot.mix+" %";
+  document.querySelectorAll("[data-ref]").forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.ref)===shot.ref)));
+}
+// Read only bounded still PNG/JPEG images. Inspect sizes before allocating
+// decoded pixels. Never insert the user's name or image data into the page.
+function dimensions(bytes){
+  const data=new DataView(bytes);
+  const u8=i=>data.getUint8(i), u16=i=>data.getUint16(i), u32=i=>data.getUint32(i);
+  if(u32(0)===0x89504e47 && u32(4)===0x0d0a1a0a && u32(8)===13 && u32(12)===0x49484452){
+    return ["image/png",u32(16),u32(20)];
+  }
+  if(u16(0)===0xffd8){
+    let pos=2;
+    while(pos<bytes.byteLength && u8(pos++)===255){
+      while(u8(pos)===255)pos++;
+      const type=u8(pos++);
+      if(type===0xda || type===0xd9) break;
+      if(type===0x01 || (type>=0xd0 && type<=0xd7))continue;
+      const len=u16(pos);
+      if(len<2 || pos+len>bytes.byteLength) break;
+      if([0xc0,0xc1,0xc2].includes(type) && len>=8) return ["image/jpeg",u16(pos+5),u16(pos+3)];
+      pos+=len;
+    }
+  }
+  throw new Error();
+}
+input.onchange=async()=>{
+  const file=input.files[0];
+  input.value="";
+  if(!file) return;
+  const ticket=++upload;
+  try {
+    if(file.size>16*1024*1024) throw new Error();
+    const bytes=await file.arrayBuffer();
+    if(ticket!==upload) return;
+    const [type,w,h]=dimensions(bytes);
+    if(!w||!h||Math.max(w,h)>8192||w*h>16777216)throw new Error();
+    const image=await createImageBitmap(new Blob([bytes],{type}));
+    if(image.width*image.height!==w*h){image.close();throw new Error()}
+    if(ticket!==upload){image.close();return}
+    shots[current]?.image.close();
+    shots[current]={image,offset:[0,0],scale:100,mix:50,ref:0};
+    switchPair(true);
+    stage.scrollIntoView({block:"nearest"});
+  }catch{
+    if(ticket!==upload) return;
+    el("fileError").textContent="Elige una captura PNG o JPEG de hasta 16 MiB y 16 megapíxeles, con un máximo de 8192 px por lado.";
+    el("fileError").hidden=false;
+  }
+};
+el("compareShot").onclick=()=>shots[current]?switchPair(true):input.click();
+el("changeShot").onclick=()=>input.click();
+el("clearShot").onclick=()=>{
+  ++upload;shot.image.close();shots[current]=null;switchPair(false);
+};
+el("originals").onclick=()=>{++upload;switchPair(false)};
+el("recenter").onclick=()=>{
+  shot.offset=[0,0];shot.scale=100;el("scale").value=100;
+  refreshShot();paint();
+};
+for(const name of ["scale","mix"]) el(name).oninput=()=>{
+  shot[name]=Number(el(name).value);
+  refreshShot();setMode("delta");
+};
+document.querySelectorAll("[data-ref]").forEach(b=>b.onclick=()=>{
+  shot.ref=Number(b.dataset.ref);refreshShot();paint();
+});
 const pct = n => n == null ? "—" : n.toLocaleString("es-ES",{style:"percent",minimumFractionDigits:2,maximumFractionDigits:2});
 function img(base64){
   const image = new Image();
@@ -202,7 +397,7 @@ function paint(){
   const w=stage.clientWidth,h=stage.clientHeight,r=Math.min(2,devicePixelRatio||1),both=mode==="pair";
   const cols=both?2:1, panel=w/cols;
   const size=Math.min(panel,h)*zoom;
-  const detail=source[current].detail;
+  const detail=source[current].detail,align=!!shot&&mode==="delta";
   find.setAttribute("aria-pressed",String(focused));
   el("focusLabel").textContent=focused?"Volver al encuadre":"Ampliar el detalle";
   if(focused) pan=[detail.x,detail.y].map(v=>size*(.5-(v+detail.size/2)/640));
@@ -213,25 +408,42 @@ function paint(){
   slider.style.left=ratio+"%";
   slider.setAttribute("aria-valuenow",String(Math.round(ratio)));
   slider.hidden=mode!=="split";
-  el("left").textContent=mode==="delta"?"Diferencias ×4":"Blender";
-  el("right").hidden=mode==="delta" || (mode==="split" && ratio>90);
+  el("left").textContent=shot?(shot.ref?"GLB":"Blender"):(mode==="delta"?"Diferencias ×4":"Blender");
+  el("right").textContent=shot?"Studio":"GLB";
+  el("right").hidden=(!shot&&mode==="delta") || (mode==="split" && ratio>90);
+  canvas.setAttribute("aria-label",shot?"Referencia y captura de Studio":"Renders del original de Blender y del GLB");
   el("left").hidden=mode==="split" && ratio<10;
   el("amount").textContent=Math.round(zoom*100)+" %";
   el("in").disabled=zoom>=4; el("out").disabled=zoom<=1;
   stage.classList.toggle("drag",zoom>1);
-  el("hint").textContent=mode==="delta"?"De azul oscuro a amarillo según aumenta la diferencia.":zoom>1?"Arrastra el modelo para recorrerlo.":both?"Amplía para inspeccionar ambas imágenes a la vez.":"Arrastra la línea blanca o usa las flechas.";
+  stage.classList.toggle("align",align);
+  stage.tabIndex=align?0:-1;
+  el("hint").textContent=align?"Arrastra la captura para alinear las imágenes.":mode==="delta"?"De azul oscuro a amarillo según aumenta la diferencia.":zoom>1?"Arrastra el modelo para recorrerlo.":both?"Amplía para inspeccionar ambas imágenes a la vez.":"Arrastra la línea blanca o usa las flechas.";
   if(!images) return;
-  function draw(image,start,end,center){
+  function draw(image,start,end,center,opacity=1){
     ctx.save();ctx.beginPath();ctx.rect(start,0,end-start,h);ctx.clip();
-    ctx.drawImage(image,center-size/2+pan[0],(h-size)/2+pan[1],size,size);
+    const x=center+pan[0],y=h/2+pan[1];
+    ctx.globalAlpha=opacity;
+    if(shot && image===shot.image){
+      // Studio frames the short side with the same span as the square render.
+      const k=size*shot.scale/100/Math.min(image.width,image.height);
+      const sw=image.width*k,sh=image.height*k;
+      if(align&&opacity<1)ctx.globalCompositeOperation="lighter";
+      ctx.drawImage(image,x-sw/2+shot.offset[0]*size,y-sh/2+shot.offset[1]*size,sw,sh);
+    }else ctx.drawImage(image,x-size/2,y-size/2,size,size);
     ctx.restore();
   }
-  if(mode==="delta") draw(images[2],0,w,w/2);
+  const left=images[shot?.ref??0],right=shot?.image??images[1];
+  if(align){
+    // Crossfade both premultiplied layers, including the edges of transparent captures.
+    if(shot.mix<100)draw(left,0,w,w/2,1-shot.mix/100);
+    if(shot.mix>0)draw(right,0,w,w/2,shot.mix/100);
+  }else if(mode==="delta") draw(images[2],0,w,w/2);
   else if(both){
-    draw(images[0],0,panel,panel/2);draw(images[1],panel,w,panel*1.5);
+    draw(left,0,panel,panel/2);draw(right,panel,w,panel*1.5);
     ctx.fillStyle="#909db961";ctx.fillRect(panel,0,1,h);
   }else{
-    draw(images[0],0,split,w/2);draw(images[1],split,w,w/2);
+    draw(left,0,split,w/2);draw(right,split,w,w/2);
   }
   if(focused) {
     ctx.save();
@@ -246,14 +458,19 @@ function paint(){
   }
 }
 async function load(index){
+  ++upload;
+  const change=shots[current]||shots[index];
   if(focused)zoom=1;
   focused=false;
   current=index;
   const data=source[index], ticket=++request;
+  for(const button of document.querySelectorAll(".framing"))button.hidden=!data.command;
   find.disabled=true;
   el("detail").hidden=!data.detail;
   el("score").textContent=pct(data.detail?.error);
-  images=null;paint();
+  images=null;
+  el("fileError").hidden=true;
+  if(change)switchPair(!!shots[index]);else paint();
   document.querySelectorAll("[data-view]").forEach((b,i)=>b.setAttribute("aria-pressed",String(i===index)));
   el("angle").textContent="Vista 0"+(index+1)+" / 03";
   el("scope").textContent=data.pixels?data.pixels.toLocaleString("es-ES")+" píxeles visibles":"Sin píxeles visibles en este ángulo.";
@@ -267,11 +484,7 @@ async function load(index){
   images=[a,b,difference(a,b)];paint();
 }
 document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{pan=[0,0];load(Number(b.dataset.view))});
-document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{
-  mode=b.dataset.mode;
-  document.querySelectorAll("[data-mode]").forEach(v=>v.setAttribute("aria-pressed",String(v===b)));
-  paint();
-});
+document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
 find.onclick=()=>{
   focused=!focused; ratio=50; zoom=focused?4:1; pan=[0,0]; paint();
   stage.scrollIntoView({block:"nearest"});
@@ -288,14 +501,33 @@ slider.onkeydown=e=>{
 };
 stage.onpointerdown=e=>{
   if(e.button!==0)return;
+  if(shot&&mode==="delta"){
+    drag={align:true,x:e.clientX,y:e.clientY,pos:shot.offset,id:e.pointerId};
+    stage.setPointerCapture(e.pointerId);return;
+  }
   const adjust=mode==="split"&&(slider.contains(e.target)||zoom===1);
   if(!adjust && zoom===1)return;
   drag={adjust,x:e.clientX,y:e.clientY,pos:pan,id:e.pointerId};
   stage.setPointerCapture(e.pointerId); move(e);
 };
+function position(x,y){
+  shot.offset=[x,y].map(n=>Math.max(-2.5,Math.min(2.5,n)));
+  paint();
+}
+stage.onkeydown=e=>{
+  if(!shot||mode!=="delta")return;
+  const v={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowDown:[0,1],ArrowUp:[0,-1]}[e.key];
+  if(!v)return;
+  e.preventDefault();
+  const k=(e.shiftKey?10:1)/640;
+  position(shot.offset[0]+v[0]*k,shot.offset[1]+v[1]*k);
+};
 function move(e){
   if(!drag||drag.id!==e.pointerId)return;
-  if(drag.adjust) setRatio(100*(e.clientX-stage.getBoundingClientRect().left)/stage.clientWidth);
+  if(drag.align){
+    const size=Math.min(stage.clientWidth,stage.clientHeight)*zoom;
+    position(drag.pos[0]+(e.clientX-drag.x)/size,drag.pos[1]+(e.clientY-drag.y)/size);
+  }else if(drag.adjust) setRatio(100*(e.clientX-stage.getBoundingClientRect().left)/stage.clientWidth);
   else{focused=false;pan=[drag.pos[0]+e.clientX-drag.x,drag.pos[1]+e.clientY-drag.y];paint()}
 }
 stage.onpointermove=move;

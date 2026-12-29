@@ -428,6 +428,15 @@ test("map catches procedural channels, extra UVs and several materials before wr
 			const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 			assert.ok(html.includes("script-src 'sha256-" + createHash("sha256").update(script).digest("base64") + "'"));
 			assert.equal((html.match(/iVBORw0KGgo/g) || []).length, 6);
+			assert.match(html, /Añadir captura de Studio/);
+			assert.match(html, /Encuadrar en Studio/);
+			assert.ok(data.visual.every(({ studioCamera }) =>
+				studioCamera.span > 0 && studioCamera.cframe.length === 12 && studioCamera.focus.length === 3));
+			const lune = path.resolve(import.meta.dirname, "../target/lunarc/bin/lune");
+			const camera = spawnSync(fs.existsSync(lune) ? lune : "lune",
+				["run", path.join(import.meta.dirname, "lunarc.camera.luau"), file(model, "Comparar.html")],
+				{ encoding: "utf8", ...options });
+			assert.equal(camera.status, 0, camera.stderr + camera.stdout);
 			ok(["model", "verify", model]);
 		}
 		if (model === "two") {

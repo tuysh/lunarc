@@ -31,7 +31,7 @@ Uso desde Linux
   lunarc model new MODELO.blend           Crea un faro, puente, caja o mapa de islas
     --textured                            Añade materiales procedurales editables
   lunarc model map MAPA.blend -o CARPETA  Prepara zonas GLB y una maqueta para Studio
-    --bake 1024 --compare                 Hornea materiales y compara tres vistas
+    --bake 1024 --compare                 Hornea materiales y compara tres vistas con capturas opcionales
     --compare-mesh PIEZA                  Compara una malla en primer plano por nombre o ID
   lunarc model verify CARPETA             Revisa la entrega y, con --input, la copia de Studio
     --input COPIA.rbxlx --check-textures  Detecta canales de textura sin asignar
