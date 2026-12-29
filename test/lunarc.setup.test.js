@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -66,7 +67,17 @@ test("new defaults to Luau on lightweight installs while TypeScript projects kee
 	const env = { LUNARC_BIN: file("missing"), LUNARC_LUAU_ONLY: "1" };
 	ok(["new", "isla", "--yes"], { env });
 	assert.match(read("isla/lunarc.toml"), /language = "luau"/);
-	assert.equal(JSON.parse(ok(["doctor", "--json"], { env })).ok, true);
+	const system = JSON.parse(ok(["doctor", "--json"], { env }));
+	assert.equal(system.ok, true);
+	assert.equal(system.installation.portable, false);
+	assert.equal(system.installation.luauDefault, true);
+	fs.mkdirSync(file("copia"));
+	ok(["init", "copia", "--yes"], { env });
+	assert.match(read("copia/lunarc.toml"), /language = "luau"/);
+	fs.mkdirSync(file("importado"));
+	fs.writeFileSync(file("importado/tsconfig.json"), "{}");
+	ok(["init", "importado", "--yes"], { env });
+	assert.doesNotMatch(read("importado/lunarc.toml"), /language = "luau"/);
 	ok(["new", "typescript", "--language", "typescript", "--yes"], { env });
 	const report = JSON.parse(cli(["doctor", "typescript", "--json"], { env }).stdout);
 	assert.match(report.checks.find((c) => c.id === "sloptor").message, /sin --luau-only/);
@@ -145,4 +156,35 @@ test("a verified tools directory can populate another installation offline, incl
 	assert.equal(execute(...options).status, 0);
 	assert.equal(execute("--verify").status, 0);
 	assert(!fs.existsSync(file("EXECUTED")));
+});
+
+test("a portable manager checks its own architecture and hash before a download or execution", (t) => {
+	const { file, setup, stub, write, read } = installer(t);
+	const original = read("scripts/lunarc/setup.sh");
+	const manager = "#!/bin/sh\necho started > EXECUTED\necho lunarc-test\n";
+	const digest = createHash("sha256").update(manager).digest("hex");
+	const arch = process.arch === "arm64" ? "aarch64" : "x86_64";
+	const prepare = value => write("scripts/lunarc/setup.sh", original.replace("\nportable=\n",
+		"\nportable=" + value + ":v0.0.0:" + digest + "\n"));
+	for (const name of ["curl", "unzip"]) stub(name, "echo " + name + " > EXECUTED; exit 13");
+	write("target/fastrel/lunarc", manager, 0o755);
+	prepare("unknown");
+	assert.match(setup().stderr, /variante para Linux/);
+	prepare(arch);
+	const check = setup("--check", "--link");
+	assert.equal(check.status, 0, check.stderr);
+	assert.match(check.stdout, /Luau portátil/);
+	assert.doesNotMatch(check.stdout, /cargo|rustc|npm/i);
+	assert.equal(setup("--distrobox", "dev").status, 2);
+	assert(!fs.existsSync(file("home")));
+	fs.renameSync(file("target/fastrel/lunarc"), file("saved"));
+	fs.symlinkSync(file("saved"), file("target/fastrel/lunarc"));
+	assert.match(setup().stderr, /huella del paquete/);
+	fs.unlinkSync(file("target/fastrel/lunarc"));
+	write("target/fastrel/lunarc", manager + "# altered", 0o755);
+	for (const flags of [[], ["--verify"], ["--check"], ["--offline", "--link"]]) {
+		assert.match(setup(...flags).stderr, /huella del paquete/);
+	}
+	assert(!fs.existsSync(file("EXECUTED")));
+	assert(!fs.existsSync(file("target/lunarc")));
 });

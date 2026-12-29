@@ -4,6 +4,11 @@ set -euo pipefail
 
 launcher=$(realpath -- "${BASH_SOURCE[0]}")
 root=$(dirname -- "$launcher")
+if [[ -f "$root/PORTABLE.json" && ! -f "$root/Cargo.toml" ]]; then
+	export LUNARC_PORTABLE=1 LUNARC_LUAU_ONLY=1
+else
+	unset LUNARC_PORTABLE
+fi
 
 usage() {
 	cat <<'EOF'
@@ -185,7 +190,11 @@ if [[ "$command" == compile && $# != 0 ]]; then usage >&2; exit 2; fi
 
 if [[ "$command" != serve ]]; then
 	if [[ ! -x "$LUNARC_BIN" ]]; then
-		echo "Falta $LUNARC_BIN. Ejecuta ./lunarc setup desde $root." >&2
+		if [[ -n "${LUNARC_PORTABLE:-}" ]]; then
+			echo "La edición portátil incluye Luau. Para usar TypeScript instala la edición completa desde el repositorio." >&2
+		else
+			echo "Falta $LUNARC_BIN. Ejecuta ./lunarc setup desde $root." >&2
+		fi
 		exit 1
 	fi
 fi

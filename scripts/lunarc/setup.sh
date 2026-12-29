@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Called by ./lunarc setup in the repository root. No system-wide installation.
+# Called by ./lunarc setup in the repository or in a verified portable build.
 set -euo pipefail
 
 box=
@@ -9,6 +9,8 @@ light=false
 verify=false
 offline=false
 from=
+# The portable packager fills this constant. Never source a local manifest.
+portable=
 usage() {
 	cat <<'EOF'
 Uso: ./lunarc setup [--check] [--luau-only] [--link] [--distrobox NOMBRE] [--offline] [--tools-from CARPETA]
@@ -96,6 +98,24 @@ matches_digest() {
 	[[ "${hash%% *}" == "$digest" ]]
 }
 
+if [[ -n "$portable" ]]; then
+	IFS=: read -r machine version expected <<<"$portable"
+	if [[ "$arch" != "$machine" ]]; then
+		echo "Este paquete es para Linux $machine. Descarga la variante para Linux $arch." >&2
+		exit 1
+	fi
+	if [[ -n "$box" ]]; then
+		echo "El paquete portátil de Luau ya está compilado. Omite --distrobox." >&2
+		exit 2
+	fi
+	if [[ -L target || -L target/fastrel || ! -x target/fastrel/lunarc ]] ||
+		! matches_digest target/fastrel/lunarc "$expected"; then
+		echo "Revisa la huella del paquete de Lunarc y extráelo en una carpeta nueva." >&2
+		exit 1
+	fi
+	light=true
+fi
+
 verify_assets() {
 	local dir=$1 failed=0 asset
 	if [[ -L "$dir" || -L "$dir/bin" ]]; then
@@ -139,7 +159,9 @@ fi
 for tool in "${required[@]}"; do
 	command -v "$tool" >/dev/null || missing+=("$tool")
 done
-if [[ -n "$box" ]]; then
+if [[ -n "$portable" ]]; then
+	rust="Lunarc $version · Luau portátil"
+elif [[ -n "$box" ]]; then
 	command -v distrobox >/dev/null || missing+=(distrobox)
 else
 	for tool in cargo rustc cc; do
@@ -162,7 +184,11 @@ if "$link"; then
 fi
 if (( ${#missing[@]} )); then
 	printf 'Falta %s\n' "${missing[@]}" >&2
-	echo "Revisa los requisitos de docs/lunarc.md. Para usar Rust en Distrobox añade --distrobox NOMBRE." >&2
+	if [[ -n "$portable" ]]; then
+		echo "Consulta los requisitos del paquete de Luau en LEEME.md." >&2
+	else
+		echo "Revisa los requisitos de docs/lunarc.md. Para usar Rust en Distrobox añade --distrobox NOMBRE." >&2
+	fi
 	exit 1
 fi
 if "$check"; then
@@ -202,21 +228,23 @@ stage_asset() {
 	matches_digest "$dest" "${digests[$asset]}" || { echo "SHA-256 de $asset incorrecto." >&2; exit 1; }
 }
 
-build=(cargo build --locked -p lunarc --profile fastrel --target-dir target --jobs "${CARGO_BUILD_JOBS:-3}")
-if "$offline"; then
-	export RUSTUP_AUTO_INSTALL=0 CARGO_NET_OFFLINE=true
-	build+=(--offline)
-fi
-if ! "$light"; then
-	build+=(-p rotor_cli)
-elif [[ ! -x target/fastrel/sloptor ]]; then
-	build+=(--no-default-features)
-fi
-if [[ -n "$box" ]]; then
-	if "$offline"; then build=(env RUSTUP_AUTO_INSTALL=0 CARGO_NET_OFFLINE=true "${build[@]}"); fi
-	distrobox enter --no-tty -n "$box" -- bash -lc "$(printf '%q ' "${build[@]}")"
-else
-	"${build[@]}"
+if [[ -z "$portable" ]]; then
+	build=(cargo build --locked -p lunarc --profile fastrel --target-dir target --jobs "${CARGO_BUILD_JOBS:-3}")
+	if "$offline"; then
+		export RUSTUP_AUTO_INSTALL=0 CARGO_NET_OFFLINE=true
+		build+=(--offline)
+	fi
+	if ! "$light"; then
+		build+=(-p rotor_cli)
+	elif [[ ! -x target/fastrel/sloptor ]]; then
+		build+=(--no-default-features)
+	fi
+	if [[ -n "$box" ]]; then
+		if "$offline"; then build=(env RUSTUP_AUTO_INSTALL=0 CARGO_NET_OFFLINE=true "${build[@]}"); fi
+		distrobox enter --no-tty -n "$box" -- bash -lc "$(printf '%q ' "${build[@]}")"
+	else
+		"${build[@]}"
+	fi
 fi
 stage_asset bin/rojo "https://github.com/rojo-rbx/rojo/releases/download/v7.8.1/rojo-7.8.1-linux-$arch.zip" "$rojo_sha"
 stage_asset bin/lune "https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-linux-$arch.zip" "$lune_sha"

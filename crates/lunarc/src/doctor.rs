@@ -60,6 +60,14 @@ struct Report {
 	language: Option<&'static str>,
 }
 
+pub fn installation() -> serde_json::Value {
+	json!({
+		"portable": env::var_os("LUNARC_PORTABLE").is_some(),
+		"luauDefault": env::var_os("LUNARC_LUAU_ONLY").is_some(),
+		"typescriptTraces": cfg!(feature = "typescript-traces"),
+	})
+}
+
 impl Doctor {
 	pub fn run(self) -> Result<u8> {
 		let mut report = Report::default();
@@ -80,7 +88,7 @@ impl Doctor {
 				"sloptor",
 				env::var("LUNARC_BIN").as_deref().unwrap_or("sloptor"),
 				true,
-				"Para usar TypeScript ejecuta lunarc setup sin --luau-only.",
+				"Para usar TypeScript ejecuta lunarc setup sin --luau-only desde el repositorio completo.",
 			);
 			report.program("node", "node", false, "Instala Node.js para usar npm y los benchmarks.");
 			report.program("npm", "npm", false, "Instala npm si vas a usar lunarc new --install.");
@@ -404,7 +412,8 @@ impl Report {
 				out,
 				"{}",
 				json!({
-					"version": env!("CARGO_PKG_VERSION"), "ok": ok, "errors": errors, "warnings": warnings, "checks": self.checks
+					"version": env!("CARGO_PKG_VERSION"), "ok": ok, "errors": errors, "warnings": warnings, "checks": self.checks,
+					"installation":installation(),
 				})
 			)?;
 		} else {

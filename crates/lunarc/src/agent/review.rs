@@ -116,6 +116,7 @@ impl Server {
 		digest["places"] = names(config.places.iter().map(|p| &p.alias).collect());
 		digest["environments"] = names(config.publish.keys().collect());
 		digest["assetsConfigured"] = json!(config.assets.is_some());
+		digest["installation"] = crate::doctor::installation();
 		digest["logBound"] = json!(self.log.is_some());
 		digest["mapBound"] = json!(self.map.is_some());
 		digest["scope"] = json!("Manifiesto local. No se han ejecutado pruebas ni consultado Roblox.");

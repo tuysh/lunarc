@@ -93,7 +93,7 @@ impl Reason {
 			#[cfg(feature = "typescript-traces")]
 			Self::Unmapped => "Sin traducción para esta posición.",
 			#[cfg(not(feature = "typescript-traces"))]
-			Self::Light => "Para traducir a TypeScript instala Lunarc con setup sin --luau-only.",
+			Self::Light => "Para traducir a TypeScript ejecuta setup sin --luau-only desde el repositorio completo.",
 		}
 	}
 }

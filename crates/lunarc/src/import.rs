@@ -18,7 +18,7 @@ pub struct Import {
 	/// Nombre visible en Studio.
 	#[usage(long, short = 'n', value_name = "NOMBRE")]
 	name: Option<String>,
-	/// Lenguaje de las fuentes. Por defecto se usa TypeScript.
+	/// Lenguaje de las fuentes. La edición ligera propone Luau si no hay tsconfig.json.
 	#[usage(long, value_enum)]
 	language: Option<Language>,
 	/// Imprime el TOML propuesto sin crear archivos ni guardar preferencias de Studio.
@@ -42,7 +42,11 @@ impl Import {
 		let language = scaffold::language(
 			self.language,
 			self.interaction.enabled(),
-			manifest::Language::Typescript,
+			if env::var_os("LUNARC_LUAU_ONLY").is_some() && !Path::new("tsconfig.json").is_file() {
+				Language::Luau
+			} else {
+				Language::Typescript
+			},
 		)?;
 		let interactive = self.interaction.enabled() && !self.dry_run;
 		let studio = self.studio.choose(interactive, false)?;
