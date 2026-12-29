@@ -474,10 +474,18 @@ test("map catches procedural channels, extra UVs and several materials before wr
 				const check = JSON.parse(saved.stdout);
 				assert.equal(check.comparison.textureChecks,count);
 				assert.equal(check.comparison.textureFailures,errors);
-				if (name === "fault") assert.equal(check.issues[0].code,model==="pbr"?"MAP_TEXTURE":"MAP_ALPHA");
 				const summary = cli(["context","--from","-"], {input:saved.stdout});
 				assert.equal(summary.status,saved.status);
 				assert.match(summary.stdout, new RegExp("diferencias de textura="+errors));
+				if (name === "fault") {
+					assert.equal(check.issues[0].code,model==="pbr"?"MAP_TEXTURE":"MAP_ALPHA");
+					assert.equal(check.issues[0].channel,model==="pbr"?"normal":"alpha");
+					assert.match(summary.stdout,model==="pbr"?/NormalMap/:/ColorMap y AlphaMode\.Transparency/);
+				}
+				if (name === "missing") {
+					assert.deepEqual(check.issues.map(issue=>issue.channel).sort(),data.meshes[0].appearance.channels);
+					assert.doesNotMatch(summary.stdout,/rbxassetid|123456789/);
+				}
 			}
 		}
 	}

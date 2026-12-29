@@ -169,6 +169,32 @@ test("context focuses on one Blender zone, mesh or collider without sharing unre
 	assert.equal(cli(focus("Z001"), { input: JSON.stringify({ ...data, ok: false }) }).status, 1);
 });
 
+test("compact texture failures identify the Studio binding without copying IDs, messages or arbitrary fields", (t) => {
+	const { cli } = sandbox(t);
+	const run = (channel, code = "MAP_TEXTURE") => cli(fromStdin, {input: JSON.stringify({
+		action:"verify-map", ok:false, files:7, verifiedFiles:7, meshCount:1, triangles:12,
+		issues:[{code, severity:"error", channel, object:"Z003_0007", message:"PRIVATE rbxassetid://1234567"}],
+		comparison:{expected:1, checked:1, missing:0, failures:1, omitted:0, textureChecks:4, textureFailures:1},
+	})});
+	for (const [channel, label] of [
+		["normal","NormalMap"], ["metalness","MetalnessMap"], ["roughness","RoughnessMap"],
+		["color","ColorMap o TextureID"], ["emissive","EmissiveMaskContent"], ["alpha","ColorMap y AlphaMode.Transparency"],
+		[undefined, ""],
+	]) {
+		const code = channel === "alpha" ? "MAP_ALPHA" : "MAP_TEXTURE";
+		const result = run(channel,code);
+		assert.equal(result.status,1,result.stderr);
+		const report = JSON.parse(result.stdout);
+		assert.equal(report.items.at(-1),"error "+code+" · Z003_0007"+(label?" · "+label:""));
+		assert.doesNotMatch(result.stdout,/PRIVATE|rbxassetid|1234567/);
+	}
+	for (const input of ["alpha", "PRIVATE", ["normal"], "normal\nPRIVATE"]) {
+		const result = run(input);
+		assert.equal(result.status,2);
+		assert.doesNotMatch(result.stdout+result.stderr,/PRIVATE/);
+	}
+});
+
 test("map comparison summaries count failures already omitted by the verifier", (t) => {
 	const { cli } = sandbox(t);
 	const data = {

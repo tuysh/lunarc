@@ -66,7 +66,7 @@ local function checkTextures(key, obj, channels, issue)
 		if not present then
 			failed += 1
 			issue(key, if name == "alpha" then "MAP_ALPHA" else "MAP_TEXTURE",
-				"Revisa " .. label .. " en Studio. Consulta Materiales en Vista.html si está disponible.")
+				"Revisa " .. label .. " en Studio. Consulta Materiales en Vista.html si está disponible.", name)
 		end
 	end
 	return #channels, failed

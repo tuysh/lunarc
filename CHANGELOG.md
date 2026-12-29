@@ -13,6 +13,7 @@ Actualiza con `git pull --ff-only` y `./lunarc setup`. Genera una carpeta nueva 
 - [Comparación con Studio](docs/fidelidad.md#comparar-una-captura-de-studio) en `Comparar.html`. Admite una captura local PNG o JPEG por ángulo. Puedes alinearla, superponerla o verla junto a Blender y al GLB. Las capturas se descartan al cerrar la página y no alteran las mediciones de la entrega.
 - **Encuadrar en Studio** muestra un comando opcional para reproducir cada vista con la cámara ortográfica de Studio en modo edición. Imprime una orden de restauración antes de cambiar la cámara. La alineación manual funciona sin la beta.
 - La skill `lunarc-blender-map` incluye el diagnóstico con capturas en su referencia de Studio. `skills install --update` reconoce la versión anterior y conserva las modificaciones locales.
+- [Diagnóstico compacto de texturas](docs/contexto.md#consultar-una-parte-del-mapa). Si `model verify --check-textures` detecta una asignación pendiente, el JSON identifica el canal y `lunarc context` muestra la propiedad de Studio que conviene revisar.
 
 ### Corregido
 

@@ -51,6 +51,8 @@ lunarc model verify Entrega --max-detail-error 5 --json | lunarc context --from 
 
 `--focus` selecciona un elemento único del inventario. Al elegir una malla se incluyen sus canales de textura cuando están disponibles. Un identificador puede cambiar si se reorganizan las colecciones. Para ver los resultados de [la comparación visual](fidelidad.md) usa el resumen del mapa sin `--focus`. Si el mapa se preparó con `--compare-mesh` verás la pieza elegida junto a los resultados de las tres vistas. El nombre de cada vista corresponde a `iso`, `reverse` o `top`.
 
+Con `--check-textures`, los informes de `model verify` desde v0.19.0 indican el canal que falta. Por ejemplo, `error MAP_TEXTURE · Z003_0007 · NormalMap` permite buscar la pieza en **Materiales** y revisar solo el relieve. Con `MAP_ALPHA` revisa tanto la imagen de color como `AlphaMode.Transparency`. El resumen obtiene la pista de una lista de canales conocidos y omite los mensajes libres y los identificadores de recursos. Los informes antiguos conservan el código y la pieza.
+
 ### Conservar el original para investigar
 
 Un ejemplo para Bash en un proyecto de confianza. `mktemp` elige un archivo privado nuevo. Conserva el informe mientras lo necesites. Puede incluir mensajes, código o rutas privadas.

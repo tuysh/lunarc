@@ -5,6 +5,23 @@ use serde_json::Value;
 use super::{Digest, INVALID, flag, key, number, target};
 use crate::Result;
 
+/// Keep the actionable property without copying free-form messages or asset IDs.
+/// Older verification reports do not include a channel.
+pub(super) fn texture_hint(code: &str, channel: &Value) -> Result<&'static str> {
+	if channel.is_null() {
+		return Ok("");
+	}
+	match (code, channel.as_str()) {
+		("MAP_TEXTURE", Some("color")) => Ok(" · ColorMap o TextureID"),
+		("MAP_TEXTURE", Some("normal")) => Ok(" · NormalMap"),
+		("MAP_TEXTURE", Some("roughness")) => Ok(" · RoughnessMap"),
+		("MAP_TEXTURE", Some("metalness")) => Ok(" · MetalnessMap"),
+		("MAP_TEXTURE", Some("emissive")) => Ok(" · EmissiveMaskContent"),
+		("MAP_ALPHA", Some("alpha")) => Ok(" · ColorMap y AlphaMode.Transparency"),
+		_ => Err(INVALID.into()),
+	}
+}
+
 pub(super) fn verification(data: &Value, digest: &mut Digest, shown: u64) -> Result<()> {
 	let files = number(&data["files"])?;
 	let verified = number(&data["verifiedFiles"])?;

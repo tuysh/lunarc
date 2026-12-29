@@ -258,7 +258,12 @@ fn model(data: &Value, ok: bool) -> Result<Digest> {
 			} else {
 				String::new()
 			};
-			digest.push(format!("{severity} {code}{object}"));
+			let hint = if action == "verify-map" {
+				map::texture_hint(code, &issue["channel"])?
+			} else {
+				""
+			};
+			digest.push(format!("{severity} {code}{object}{hint}"));
 		}
 	}
 	if digest.total - before_issues != issues.len() {

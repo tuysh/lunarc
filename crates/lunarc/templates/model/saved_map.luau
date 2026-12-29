@@ -75,13 +75,13 @@ local function commonTransform(group)
 	return {count = #group, scale = scale, offset = {offset.X, offset.Y, offset.Z}}
 end
 
-local function issue(key, code, message)
+local function issue(key, code, message, channel)
 	results.failures += 1
 	if #issues == 50 then
 		results.omitted += 1
 		return
 	end
-	table.insert(issues, { severity = "error", object = key, code = code, message = message })
+	table.insert(issues, { severity = "error", object = key, code = code, message = message, channel = channel })
 end
 
 local function checkMarker(key, obj, spec)
