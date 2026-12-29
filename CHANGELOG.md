@@ -4,8 +4,14 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.28.0] - 2026-12-29
+
+Actualiza el [paquete de Luau](docs/portatil.md) o ejecuta `git pull --ff-only` y `./lunarc setup` en el repositorio. Para TypeScript actualiza también Sloptor con ese mismo comando. Las configuraciones existentes se conservan. Consulta la propuesta con `lunarc editor zed --print` o `lunarc editor neovim --print`.
+
 ### Añadido
 
+- [Zed y Neovim](docs/editores.md) en el asistente, en `new` e `init` con `--editor`, y en proyectos existentes con `lunarc editor`. Las tareas de los tres editores comparten los lugares de Rojo y las opciones de pruebas, registros y sincronización protegida. En Luau se puede mantener el mapa al guardar sin abrir Studio.
+- Zed puede localizar una traza seleccionada o el archivo activo sin interpolarlos en una orden de terminal. En Neovim, `:Lunarc trace` coloca las coincidencias en la lista quickfix.
 - `lunarc lsp --stdio` conecta el editor con Luau LSP y los tipos de Roblox de `lunarc analyze`, o con Sloptor para TypeScript. `--init-map` crea el primer mapa de Rojo en un juego Luau con un solo lugar y conserva el mapa que esté usando el editor.
 
 ## [v0.27.0] - 2026-12-29
@@ -378,7 +384,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.27.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.28.0...dev
+[v0.28.0]: https://github.com/tuysh/lunarc/compare/v0.27.0...v0.28.0
 [v0.27.0]: https://github.com/tuysh/lunarc/compare/v0.26.0...v0.27.0
 [v0.26.0]: https://github.com/tuysh/lunarc/compare/v0.25.0...v0.26.0
 [v0.25.0]: https://github.com/tuysh/lunarc/compare/v0.24.0...v0.25.0

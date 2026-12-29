@@ -12,10 +12,10 @@ La edición portátil incluye el gestor estático, el lanzador de Bash, las 19 s
 
 1. Ejecuta `uname -m`. Los paquetes son para `x86_64` y `aarch64` (ARM64).
 2. En [GitHub Releases](https://github.com/tuysh/lunarc/releases) descarga el `.tar.gz` de tu arquitectura y el archivo con el mismo nombre terminado en `.sha256`. Los archivos automáticos *Source code* contienen las fuentes.
-3. Entra en la carpeta de descargas. Estos comandos usan la versión `v0.27.0`. Ajusta la versión si elegiste otra. Extrae en una carpeta nueva.
+3. Entra en la carpeta de descargas. Estos comandos usan la versión `v0.28.0`. Ajusta la versión si elegiste otra. Extrae en una carpeta nueva.
 
 ```bash
-version=v0.27.0
+version=v0.28.0
 paquete="lunarc-$version-linux-$(uname -m)"
 sha256sum --check "$paquete.tar.gz.sha256" &&
   mkdir -p "$HOME/.local/opt" &&
@@ -54,6 +54,8 @@ cd Saltos
 lunarc verify
 lunarc agent --list
 ```
+
+También puedes [configurar Zed, Neovim o VS Code](editores.md) en la carpeta del juego. Por ejemplo, `lunarc editor zed` usa los tipos y el servidor de Luau del paquete.
 
 El ejemplo deja preparado el cliente de Codex. Puedes omitir `--with-agent --client codex` o elegir `claude`, `vscode` o `cursor`. Para escoger la plantilla, el cliente, las skills y la conexión con Studio de forma interactiva, usa `lunarc new`.
 
