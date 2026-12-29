@@ -1,0 +1,110 @@
+"""Render just the selected meshes in an isolated, neutral Cycles studio."""
+
+import bpy
+from mathutils import Vector
+
+
+def point(camera, target):
+    camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
+
+
+def light(scene, name, center, extent, direction, power, size, color):
+    bulb = bpy.data.lights.new(name, "AREA")
+    bulb.energy = power * extent ** 2
+    bulb.shape = "DISK"
+    bulb.size = size * extent
+    bulb.color = color
+    obj = bpy.data.objects.new(name, bulb)
+    scene.collection.objects.link(obj)
+    obj.location = center + extent * Vector(direction)
+    point(obj, center)
+
+
+def floor(scene, center, low, extent):
+    mesh = bpy.data.meshes.new("Backdrop")
+    mesh.from_pydata([(x * extent, y * extent, 0) for x, y in
+                      [(-18, -18), (18, -18), (18, 18), (-18, 18)]], [], [(0, 1, 2, 3)])
+    material = bpy.data.materials.new("Ceramic")
+    material.diffuse_color = (0.58, 0.72, 0.78, 1)
+    mesh.materials.append(material)
+    obj = bpy.data.objects.new("Backdrop", mesh)
+    scene.collection.objects.link(obj)
+    obj.location = (center.x, center.y, low - extent * 0.0003)
+
+
+def render(objects, output, view, resolution, transparent, samples):
+    scene = bpy.data.scenes.new("Lunarc Preview")
+    # Evaluated geometry contains the current frame of rigs and modifiers.
+    # Do not render the source scene's compositor, cameras or other collections.
+    graph = bpy.context.evaluated_depsgraph_get()
+    points = []
+    for obj in objects:
+        evaluated = obj.evaluated_get(graph)
+        mesh = bpy.data.meshes.new_from_object(evaluated)
+        copy = bpy.data.objects.new(obj.name, mesh)
+        scene.collection.objects.link(copy)
+        copy.matrix_world = evaluated.matrix_world
+        points.extend(copy.matrix_world @ v.co for v in mesh.vertices)
+    if not points:
+        raise ValueError("No hay vértices visibles para la vista previa.")
+    low = Vector(min(p[i] for p in points) for i in range(3))
+    high = Vector(max(p[i] for p in points) for i in range(3))
+    center = (low + high) / 2
+    extent = max(high - low)
+    if extent < 0.00001:
+        raise ValueError("La geometría es demasiado pequeña para la vista previa.")
+
+    lens = bpy.data.cameras.new("Preview")
+    lens.type = "ORTHO"
+    lens.clip_start, lens.clip_end = extent * 0.001, extent * 40
+    camera = bpy.data.objects.new("Preview", lens)
+    scene.collection.objects.link(camera)
+    scene.camera = camera
+    angle = 0.38 if high.z - low.z > 1.4 * max(high.x - low.x, high.y - low.y) else 0.62
+    direction = {"iso": (0.69, -1, angle), "front": (0, -1, 0), "side": (1, 0, 0), "top": (0, 0, 1)}[view]
+    camera.location = center + Vector(direction).normalized() * extent * 4
+    point(camera, center)
+    rotation = camera.rotation_euler.to_matrix()
+    projected = [rotation.transposed() @ (p - center) for p in points]
+    left, right = min(p.x for p in projected), max(p.x for p in projected)
+    bottom, top = min(p.y for p in projected), max(p.y for p in projected)
+    camera.location += rotation @ Vector(((left + right) / 2, (top + bottom) / 2, 0))
+    lens.ortho_scale = max(right - left, top - bottom) * 1.21
+
+    world = bpy.data.worlds.new("Softbox")
+    world.use_nodes = True
+    background = world.node_tree.nodes.get("Background")
+    background.inputs[0].default_value = (0.75, 0.86, 1, 1)
+    background.inputs[1].default_value = 0.42
+    scene.world = world
+    light(scene, "Key", center, extent, (-1.55, -1.9, 2.55), 260, 1.4, (1, 0.84, 0.68))
+    light(scene, "Fill", center, extent, (1.75, -0.4, 1.55), 72, 1.75, (0.71, 0.86, 1))
+    light(scene, "Rim", center, extent, (-0.1, 2.2, 1.8), 180, 1.2, (1, 0.92, 0.8))
+    if not transparent and view in {"iso", "top"}:
+        floor(scene, center, low.z, extent)
+
+    scene.render.engine = "CYCLES"
+    if scene.view_settings.view_transform == "AgX":
+        scene.view_settings.look = "AgX - Medium High Contrast"
+    scene.view_settings.exposure = -0.55
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = samples
+    scene.cycles.max_bounces = 4
+    scene.cycles.seed = 47
+    # Some Linux distributions ship Cycles without OpenImageDenoise.
+    try:
+        import _cycles
+        scene.cycles.use_denoising = bool(getattr(_cycles, "with_openimagedenoise", False))
+    except ImportError:
+        scene.cycles.use_denoising = False
+    scene.cycles.filter_width = 2.0
+    scene.render.resolution_x = scene.render.resolution_y = resolution
+    scene.render.resolution_percentage = 100
+    scene.render.film_transparent = transparent
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA" if transparent else "RGB"
+    scene.render.filepath = str(output)
+    scene.render.use_compositing = False
+    scene.render.use_sequencer = False
+    bpy.context.window.scene = scene
+    bpy.ops.render.render(write_still=True, scene=scene.name)
