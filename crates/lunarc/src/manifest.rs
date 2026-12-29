@@ -34,6 +34,10 @@ pub struct ProjectDir {
 }
 
 impl ProjectDir {
+	pub const fn explicit(&self) -> bool {
+		self.path.is_some()
+	}
+
 	pub fn root(&self) -> Result<PathBuf> {
 		if let Some(path) = &self.path {
 			let root = path.canonicalize().map_err(|e| format!("{}: {e}", path.display()))?;

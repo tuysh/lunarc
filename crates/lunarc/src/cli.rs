@@ -26,6 +26,8 @@ enum Action {
 	Init(crate::import::Import),
 	/// Prepara tareas y ajustes del editor sin reemplazar archivos existentes.
 	Editor(crate::editor::Editor),
+	/// Resume el manifiesto o un informe JSON local sin ejecutar el proyecto.
+	Context(crate::context::Context),
 	/// Consulta o instala guías opcionales de Lunarc para agentes.
 	Skills(crate::skills::Skills),
 	/// Prepara modelos de Blender para Roblox Studio en Linux.
@@ -84,6 +86,7 @@ pub fn execute() -> Result<u8> {
 		Action::New(new) => new.create(),
 		Action::Init(import) => import.import(),
 		Action::Editor(editor) => editor.run(),
+		Action::Context(context) => context.run(),
 		Action::Skills(skills) => skills.run(),
 		Action::Model(model) => model.run(),
 		Action::Mcp(mcp) => mcp.execute(),

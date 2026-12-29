@@ -2,6 +2,7 @@
 
 mod analyze;
 mod cli;
+mod context;
 mod contract;
 mod doctor;
 mod editor;
@@ -81,6 +82,7 @@ fn execute() -> Result<u8> {
 				| "new"
 				| "init"
 				| "editor"
+				| "context"
 				| "skills"
 				| "model"
 				| "studio"

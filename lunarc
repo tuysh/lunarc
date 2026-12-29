@@ -23,6 +23,8 @@ Uso desde Linux
     --dry-run                              Previsualiza el manifiesto y los archivos sin instalar
   lunarc init [PROYECTO] [--dry-run]      Previsualiza o importa mapas existentes en lunarc.toml
   lunarc editor vscode [PROYECTO] [--print] Prepara tareas y ajustes para VS Code
+  lunarc context [PROYECTO] [--place MAPA] Resumen de las rutas de un juego
+  lunarc context --from ARCHIVO           Resume un informe JSON. Usa - para leer una tubería
   lunarc skills list|show|status|install  Consulta o añade skills con --pack o --only
   lunarc skills search "TEMA"             Busca guías locales de desarrollo y diseño
   lunarc model doctor                     Comprueba Blender, Cycles y los exportadores
@@ -116,7 +118,7 @@ case "${1:-}" in
 		if [[ $# != 3 || ! -f "$2" || ! -f "$3" ]]; then usage >&2; exit 2; fi
 		exec lune run "$root/scripts/lunarc/compare.luau" "$2" "$3"
 		;;
-	completion|__complete_word__|new|init|editor|skills|model|studio|syncback|mcp|tunnel|doctor|rehearse|test|verify|contract|sourcemap|analyze|why|trace|list|check|compile|dev|build|watch|serve|bench) ;;
+	completion|__complete_word__|new|init|editor|context|skills|model|studio|syncback|mcp|tunnel|doctor|rehearse|test|verify|contract|sourcemap|analyze|why|trace|list|check|compile|dev|build|watch|serve|bench) ;;
 	*) usage >&2; exit 2 ;;
 esac
 command=$1
@@ -139,7 +141,7 @@ manager() {
 }
 
 case "$command" in
-	completion|__complete_word__|new|init|editor|skills|model|studio|syncback|mcp|tunnel|doctor|rehearse|test|verify|contract|sourcemap|analyze|why|trace) manager "$@" ;;
+	completion|__complete_word__|new|init|editor|context|skills|model|studio|syncback|mcp|tunnel|doctor|rehearse|test|verify|contract|sourcemap|analyze|why|trace) manager "$@" ;;
 esac
 project=${1:-.}
 if [[ "$command" != bench ]]; then

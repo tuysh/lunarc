@@ -8,6 +8,7 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 - Catorce skills nuevas sobre diseño de juegos, sistemas de Roblox, pruebas y ahorro de contexto. El catálogo de 17 guías se puede consultar sin conexión con `lunarc skills search "TEMA"` y filtrar con `--pack`.
 - Los asistentes y `--skills-pack` permiten elegir un grupo por proyecto. Las opciones `core`, `design`, `systems`, `quality`, `lean` y `all` también funcionan con `skills install` y `status` mediante `--pack`. Sin grupo, las instalaciones conservan la selección básica de tres guías.
+- `lunarc context` resume el manifiesto o un mapa sin ejecutar el juego. `--from` extrae resultados de los informes JSON de diagnóstico, pruebas, verificación, contratos, inspección de scripts, mallas y MCP. La salida respeta un límite de bytes, señala omisiones y conserva el estado de fallo sin copiar registros completos.
 
 ## [v0.13.0] - 2026-12-29
 

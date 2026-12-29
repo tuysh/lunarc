@@ -11,7 +11,8 @@ test("help works without a project or compiler for every launcher command", (t) 
 	const env = { LUNARC_BIN: file("absent") };
 	const commands = ["setup", "completion", "list", "check", "compile", "watch", "build", "bench",
 		"compare", "inspect", "dev", "serve", "new", "init", "test", "verify", "contract", "doctor", "rehearse", "syncback",
-		"trace", "why", "analyze", "sourcemap", "editor", "tunnel", "mcp", "studio", "studio open",
+		"trace", "why", "analyze", "sourcemap", "editor", "context", "skills", "skills search", "skills install",
+		"model", "model check", "model view", "tunnel", "mcp", "studio", "studio open",
 		"studio plugin", "mcp setup", "mcp status", "mcp run", "mcp config", "mcp repair", "mcp test"];
 	for (const line of commands) {
 		const words = line.split(" ");
@@ -39,6 +40,8 @@ test("Tab completes commands, enum flags and project maps without launching code
 	assert(complete("setup --ver").includes("--verify"));
 	assert(complete("inspect --ht").includes("--html"));
 	assert(complete("help ").includes("inspect"));
+	assert.deepEqual(complete("context --place "), ["game", "lobby"]);
+	assert.deepEqual(complete("new --skills-pack "), ["all", "core", "design", "lean", "quality", "systems"]);
 	assert.deepEqual(complete("new --mcp "), ["none", "remote", "tuxblox", "vinegar"]);
 	assert.deepEqual(complete("new --template "), ["game", "multiplace", "tutorial"]);
 	assert.deepEqual(complete("studio open --launcher tux"), ["tuxblox", "tuxblox-flatpak"]);
