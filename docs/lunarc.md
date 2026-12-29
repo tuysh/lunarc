@@ -252,6 +252,10 @@ lunarc sourcemap --place lobby --write --watch # Repite cuando cambia el árbol
 
 Si solo hay un lugar, puedes omitir `--place`. Los archivos se expresan desde la raíz del juego. El editor puede leer `.lunarc/sourcemap.json` directamente. Excluye `.lunarc/` de Git al importar un proyecto. En TypeScript, el mapa describe los archivos Luau generados. Añade `--no-compile` si ya tienes el compilador activo en otra terminal. El modo `--watch` de este comando vigila el árbol de Rojo. Mantén `lunarc dev` o `lunarc watch` para recompilar los cambios de TypeScript.
 
+### Configurar Zed o Neovim
+
+Crea un juego con `lunarc new isla --language luau --editor zed` o usa `lunarc editor neovim` desde un juego existente. La [guía de editores](editores.md) explica cómo abrir las tareas, seguir el mapa de Rojo y localizar las líneas de Studio en el código. El asistente también ofrece estas opciones al importar con `init`.
+
 ### Configurar VS Code
 
 Con `lunarc` en el `PATH` del editor, abre la carpeta que contiene `lunarc.toml`. Para incluir la configuración al crear un juego, usa `lunarc new isla --language luau --editor vscode`. En un proyecto existente puedes revisar la propuesta antes de crear los archivos.
@@ -318,7 +322,7 @@ printf '%s\n' '[FLog::Error] Error: ServerScriptService.Main.main:5: ejemplo' | 
 - **Lectura.** Busca las últimas 200 líneas físicas dentro de los 8 MiB finales. Cambia el número con `--tail` hasta 10 000. En una consulta devuelve los últimos 50 eventos que pasan los filtros. `--limit` acepta de 1 a 10 000. Sin `--messages` muestra niveles y ubicaciones, omite los mensajes informativos sin ubicación y deja fuera el texto de consola. Los mensajes pueden contener datos privados. Se recortan a 1 024 caracteres y se omiten líneas de más de 64 KiB.
 - **Seguimiento.** `--follow` mantiene la ruta aunque se vacíe o se reemplace el archivo. Espera al final de cada línea. Para cambiar de sesión con otro nombre, vuelve a iniciar el comando. El seguimiento termina con Ctrl+C, al llegar a `--limit` eventos o al agotar `--timeout` segundos. Usa `--tail 0` para empezar solo con líneas nuevas.
 - **Filtros.** `--level warning` incluye avisos y errores. Con `--level error` también se conserva la pila de un error si se reconoce el bloque en ese hilo. `--frames-only` exige una ubicación de script. El formato del registro puede cambiar entre versiones. Si te faltan líneas de pila, amplía `--tail` para incluir el inicio del error.
-- **Código.** Con proyecto, Lunarc consulta Rojo al encontrar trazas y usa las mismas reglas que [`trace`](#ir-de-output-a-la-línea-original). `--place` limita la búsqueda de rutas, sin filtrar los mensajes por juego. `--no-map` permite leer el archivo sin ejecutar Rojo. Si generas tareas de VS Code, **Seguir trazas de Studio** abre un seguimiento por mapa sin mostrar mensajes. Con el registro de otro equipo usa una copia o canaliza las líneas con `--file - --jsonl`. Lunarc no inicia una sesión remota.
+- **Código.** Con proyecto, Lunarc consulta Rojo al encontrar trazas y usa las mismas reglas que [`trace`](#ir-de-output-a-la-línea-original). `--place` limita la búsqueda de rutas, sin filtrar los mensajes por juego. `--no-map` permite leer el archivo sin ejecutar Rojo. En [Zed, Neovim y VS Code](editores.md), **Seguir trazas de Studio** abre un seguimiento por mapa sin mostrar mensajes. Con el registro de otro equipo usa una copia o canaliza las líneas con `--file - --jsonl`. Lunarc no inicia una sesión remota.
 
 Para un agente automatizado, separa una consulta breve del seguimiento durante una reproducción.
 
@@ -432,7 +436,7 @@ El comando exige al menos una prueba salvo que indiques `--skip-tests`. Usa `--t
 
 En JSON, `ok`, `code` y `durationMs` resumen la ejecución. En `steps` cada entrada identifica la operación con `kind` y el proyecto, archivo o mapa con `target`. Las entradas de `inspect` incluyen `summary`, con las mismas cantidades que `lunarc inspect --summary --json`. Revisa `output` y `error` antes de publicar el informe. Pueden contener mensajes de las herramientas y de tus pruebas.
 
-La configuración nueva de VS Code incluye **Lunarc · Verificar juego**. En los proyectos nuevos de TypeScript también puedes usar `npm run verify`.
+Los [perfiles de editor](editores.md) incluyen **Lunarc · Verificar juego**. En los proyectos nuevos de TypeScript también puedes usar `npm run verify`.
 
 ### Reglas para el lugar empaquetado
 

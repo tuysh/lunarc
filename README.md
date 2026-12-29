@@ -45,7 +45,7 @@ Para [abrir el lugar local](docs/studio.md#abrir-un-lugar-local) desde la termin
 
 Puedes [comprobar tipos y pruebas antes de sincronizar](docs/lunarc.md#comprobar-tipos-y-pruebas-al-guardar) con `lunarc dev --safe-sync --with-types --with-tests`. Omite `--with-tests` si no has revisado el código de las pruebas, que puede acceder a tus archivos y a la red.
 
-**VS Code.** Con `lunarc editor vscode` puedes [preparar el editor](docs/lunarc.md#configurar-vs-code) para iniciar cada lugar, consultar dónde aparece el archivo activo y ejecutar las pruebas desde la paleta de comandos.
+**Zed, Neovim y VS Code.** [Prepara el editor del juego](docs/editores.md) con `lunarc editor zed`, `lunarc editor neovim` o `lunarc editor vscode`. También puedes elegirlo en `new` e `init`. Cambia de lugar, localiza líneas de Studio y ejecuta pruebas sin salir del editor. Para revisar los archivos sin crearlos, añade `--print`.
 
 **Antes de compartir.** En proyectos de confianza, [`lunarc verify`](docs/lunarc.md#verificar-antes-de-compartir) comprueba tipos y pruebas, genera lugares temporales y revisa sus scripts sin sustituir los archivos de Studio. Las [reglas del lugar](docs/lunarc.md#reglas-para-el-lugar-empaquetado) ayudan a detectar eventos ausentes y copias de código privado fuera del servidor.
 

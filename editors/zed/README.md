@@ -10,6 +10,10 @@ Shows sloptor's transformer diagnostics in TypeScript files by running `sloptor 
 
 Zed builds the extension itself, so it needs a Rust toolchain installed through `rustup`.
 
+### TypeScript games managed by Lunarc
+
+With a complete [Lunarc installation](../../docs/editores.md), put `lunarc` on your session's `PATH` instead of `sloptor`. Install this development extension as above, then run `lunarc editor zed` in the game. The project settings use `lunarc lsp --stdio` to supply the right tsconfig and Rojo tree, including places declared in `lunarc.toml`. If you already have settings, review `lunarc editor zed --print` and merge the `lsp.sloptor` entry.
+
 ## Settings
 
 All optional, in Zed's `settings.json`:
