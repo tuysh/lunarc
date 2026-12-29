@@ -1,15 +1,19 @@
 ---
 name: lunarc-playtest
-description: Preparar una prueba de juego de Roblox y documentar resultados reproducibles. Usar con sesiones de Studio, dos clientes, emulación de dispositivos o errores al reaparecer.
+description: Verificar el arranque de Roblox con smoke en Play de Studio y documentar pruebas con clientes, dispositivos o reapariciones.
 ---
 
-# Observar a una persona jugar
+# Probar el juego en Studio
 
-Define una sola hipótesis y el hecho visible que la refutaría. Por ejemplo, al reaparecer se conserva la misión y solo el jugador que recogió la llave puede abrir la puerta. Da un objetivo sin revelar la solución.
+## Arranque con un jugador
 
-1. Registra versión del juego, mapa, modo de entrada y estado inicial con datos ficticios. Reproduce la lógica pura con `lunarc test --filter NOMBRE --seed 71` si hay una prueba aplicable y confías en el proyecto.
-2. En Studio verifica la perspectiva del cliente y del servidor por separado. En **Server & Clients** usa dos jugadores. Prueba incorporación tardía, dos acciones simultáneas, muerte y reaparición. Contrasta el inventario del servidor con la interfaz de ambos.
-3. En una pantalla estrecha repite la acción sin teclado. Anota el instante del primer bloqueo y qué intentó hacer la persona. Si no tienes una sesión real, deja esta fila pendiente.
-4. Reduce cada fallo a pasos mínimos con resultado esperado, observado, frecuencia y primera línea de código pertinente. Si hay traza, pasa solo ese fragmento a `lunarc trace`.
+1. Si `lunarc_project` devuelve `smokeBound`, pide `lunarc_smoke` sin argumentos. Revisa `state`, `server` y `client`. Las banderas `serverPath` y `clientPath` indican si se exigieron objetos del juego.
+2. Con terminal y un lugar empaquetado de confianza, adapta `lunarc smoke prepare -o Prueba --expect-server Workspace/Faro --expect-client PlayerGui/HUD --json`. Añade `--place MAPA` si hay varios. La preparación aún no prueba el arranque.
+3. Con permiso, abre la copia en una ventana de prueba y usa Play. Con el MCP de Studio comprueba antes `list_roblox_studios`, `get_studio_state` y la ruta en el equipo correcto. Detén solo la sesión que iniciaste. Evita guardar, publicar o sincronizar la copia.
+4. Consulta `lunarc_smoke` o `lunarc smoke check Prueba --file REGISTRO --wait 75 --json`. Exige `state=passed` y `roundTrip=true`. Si faltan señales deja el caso pendiente. Si hay sesiones mezcladas o cambió el paquete, prepara otra copia. Evita volcar mensajes del registro.
 
-Entrega una fila por escenario con estado comprobado, fallido o pendiente. Distingue la simulación local, la emulación de Studio y la observación en dispositivo real. [Modos de prueba](https://create.roblox.com/docs/studio/testing-modes).
+## Observar una partida
+
+Da un objetivo sin revelar la solución. Registra versión, mapa, entrada y datos ficticios. En Server & Clients prueba con dos jugadores la llegada tardía, acciones simultáneas y reaparición. Contrasta el inventario del servidor con ambas interfaces. En móvil repite la acción sin teclado.
+
+Informa por escenario de lo esperado, lo observado, la frecuencia y los pasos mínimos. Usa `lunarc trace` con la primera línea pertinente. Separa simulación de Lune, intercambio en Play y prueba en dispositivo. [Modos de prueba](https://create.roblox.com/docs/studio/testing-modes).

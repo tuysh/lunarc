@@ -145,7 +145,7 @@ pub(super) const CATALOG: &[Skill] = &[
 		Quality,
 		"playtest",
 		"Pruebas de juego en Studio, dos clientes y dispositivos",
-		"qa sesion jugador experiencia emulacion testers multijugador testear"
+		"qa sesion jugador experiencia emulacion testers multijugador testear smoke arranque comprobacion cliente servidor play solo"
 	),
 	skill!(
 		Quality,
