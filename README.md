@@ -8,6 +8,12 @@ Esta rama distribuye la edición portátil para **Luau** en Linux. En [GitHub Re
 | [v0.26.0](https://github.com/tuysh/lunarc/releases/tag/v0.26.0) | [x86_64](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.26.0/lunarc-v0.26.0-linux-x86_64.tar.gz) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.26.0/lunarc-v0.26.0-linux-x86_64.tar.gz.sha256) | [aarch64](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.26.0/lunarc-v0.26.0-linux-aarch64.tar.gz) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.26.0/lunarc-v0.26.0-linux-aarch64.tar.gz.sha256) | [d329087e](https://github.com/tuysh/lunarc/tree/d329087e16c279f07877b3f1c2426ecc14b47e31) |
 | [v0.25.0](https://github.com/tuysh/lunarc/releases/tag/v0.25.0) | [x86_64](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.25.0/lunarc-v0.25.0-linux-x86_64.tar.gz) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.25.0/lunarc-v0.25.0-linux-x86_64.tar.gz.sha256) | [aarch64](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.25.0/lunarc-v0.25.0-linux-aarch64.tar.gz) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.25.0/lunarc-v0.25.0-linux-aarch64.tar.gz.sha256) | [eebc898b](https://github.com/tuysh/lunarc/tree/eebc898b5d4ce978dacf04d4b8bc98c68c7ea446) |
 
+## Taller de IA
+
+Descarga el [taller de Lunarc v0.27.0](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.27.0/Lunarc-Taller-IA-v0.27.0.zip) y su [huella SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.27.0/Lunarc-Taller-IA-v0.27.0.zip.sha256). El ZIP incluye un juego editable, un patrón 3D, dos mediciones simuladas de una tienda y 19 guías opcionales. Con Lunarc instalado puedes probar las nueve herramientas MCP sin usar una cuenta de Roblox.
+
+Comprueba `sha256sum --check Lunarc-Taller-IA-v0.27.0.zip.sha256` y extrae el ZIP en una carpeta nueva. Empieza en `Lunarc-Taller-IA-v0.27.0/EMPIEZA.md`. El juego viene sin skills activadas. Las mediciones reales de Play requieren Studio.
+
 ## Comprobar la descarga
 
 Ejecuta `uname -m`. Descarga el paquete `.tar.gz` de esa arquitectura y su archivo `.sha256`. Guarda ambos en una carpeta de confianza. Comprueba el archivo antes de extraerlo, por ejemplo con la versión siguiente.

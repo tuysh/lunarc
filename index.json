@@ -63,5 +63,17 @@
         }
       ]
     }
+  ],
+  "examples": [
+    {
+      "name": "Taller de IA",
+      "version": "v0.27.0",
+      "path": "v0.27.0/Lunarc-Taller-IA-v0.27.0.zip",
+      "bytes": 5192468,
+      "sha256": "50d8a93c122f2d573f77396b0192b1974dd284f20cb76bb7d8c8fdf227e22f5b",
+      "entry": "Lunarc-Taller-IA-v0.27.0/EMPIEZA.md",
+      "optionalSkills": 19,
+      "tools": 9
+    }
   ]
 }
