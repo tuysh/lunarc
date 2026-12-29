@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import test from "node:test";
@@ -167,4 +168,26 @@ test("bad receipts, denied requests and interrupted writes never reveal response
 	assert.equal(interrupted.operation, "op-A");
 	assert.equal(interrupted.state, "unconfirmed");
 	assert.deepEqual(requests().slice(-2).map(c => c.method), ["PATCH", "GET"]);
+});
+
+test("a link, FIFO, oversized output or missing folder cannot become a publishable input", t => {
+	const { check, file, requests } = prepare(t);
+	const path = file("Juego/dist/lobby.rbxlx");
+	const backup = file("Juego/dist/reserva.rbxlx");
+	fs.renameSync(path, backup);
+	fs.symlinkSync(backup, path);
+	assert.equal(check(stage, 2).state, "invalid");
+	fs.unlinkSync(path);
+	assert.equal(spawnSync("mkfifo", [path]).status, 0);
+	assert.equal(check(stage, 2, { timeout: 3000 }).state, "invalid");
+	fs.unlinkSync(path);
+	fs.writeFileSync(path, "");
+	fs.truncateSync(path, 100 * 1024 * 1024 + 1);
+	assert.equal(check(stage, 2).state, "invalid");
+	fs.renameSync(backup, path);
+	fs.renameSync(file("Juego/dist"), file("Juego/respaldos"));
+	assert.equal(check(stage, 2).state, "invalid");
+	fs.symlinkSync(file("Juego/respaldos"), file("Juego/dist"));
+	assert.equal(check(stage, 2).state, "invalid");
+	assert.deepEqual(requests(), []);
 });

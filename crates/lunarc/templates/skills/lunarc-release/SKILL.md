@@ -12,4 +12,6 @@ Identifica revisión de Git, mapas, experiencia de destino y propietario. Prepar
 3. Enumera cambios persistentes. Comprueba si la versión anterior puede leer los datos nuevos. Ante una migración irreversible, define el procedimiento de recuperación antes de recomendar la salida.
 4. Define qué observar tras el despliegue, quién puede intervenir y qué señal justificaría volver a la revisión anterior. Identifica la revisión recuperable por mapa y cómo comprobar que el juego vuelve a funcionar.
 
-Entrega una decisión razonada con bloqueos, pruebas pendientes y pasos de recuperación. Distingue las tareas propuestas de las ejecutadas y deja la publicación para una acción expresamente autorizada.
+Si se usa Open Cloud, consulta `lunarc publish --env ENTORNO --place MAPA --json` sobre el paquete existente. Informa del ID de lugar, modo, ruta y huella. Contrasta el ID con el destino solicitado. Nunca pidas la clave en el chat. Usa `--apply --confirm HUELLA_DEL_PLAN` solo con autorización explícita para ese destino y versión. Si queda pendiente, consulta `--operation ID` en lugar de reenviar. Solo `published` confirma la publicación.
+
+Entrega una decisión razonada con bloqueos, pruebas pendientes y pasos de recuperación. Distingue lo propuesto de lo ejecutado.

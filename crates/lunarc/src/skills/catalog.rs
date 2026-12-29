@@ -151,7 +151,7 @@ pub(super) const CATALOG: &[Skill] = &[
 		Quality,
 		"release",
 		"Preparar una beta, revisar riesgos y poder volver atrás",
-		"lanzamiento publicar publicacion version calidad despliegue rollback"
+		"lanzamiento publicar publicacion publish staging produccion prod version calidad despliegue rollback place open cloud"
 	),
 	skill!(
 		Lean,

@@ -32,7 +32,7 @@ La guía de mapas instala tres referencias de texto en su propia carpeta `refere
 | `systems` | [lunarc-data](../crates/lunarc/templates/skills/lunarc-data/SKILL.md) | Ensayar fallos de guardado, migraciones y sesiones simultáneas. |
 | `quality` | [lunarc-playtest](../crates/lunarc/templates/skills/lunarc-playtest/SKILL.md) | Observar una partida y reproducir el fallo con dos clientes. |
 | `quality` | [lunarc-performance](../crates/lunarc/templates/skills/lunarc-performance/SKILL.md) | Medir picos de tiempo por fotograma y crecimiento de memoria. |
-| `quality` | [lunarc-release](../crates/lunarc/templates/skills/lunarc-release/SKILL.md) | Evaluar bloqueos de una beta y preparar una vuelta atrás. |
+| `quality` | [lunarc-release](../crates/lunarc/templates/skills/lunarc-release/SKILL.md) | Revisar el [destino de Open Cloud](open-cloud.md), los bloqueos de una beta y la vuelta atrás. |
 | `lean` | [lunarc-context](../crates/lunarc/templates/skills/lunarc-context/SKILL.md) | Reducir los informes que llegan al agente y conservar los fallos. |
 | `lean` | [lunarc-review](../crates/lunarc/templates/skills/lunarc-review/SKILL.md) | Revisar el parche y las funciones afectadas con poco contexto. |
 | `lean` | [lunarc-debug](../crates/lunarc/templates/skills/lunarc-debug/SKILL.md) | [Seguir Output](lunarc.md#seguir-output-en-directo) con límites de tiempo y eventos, agrupar trazas y reproducir un fallo con su semilla. |

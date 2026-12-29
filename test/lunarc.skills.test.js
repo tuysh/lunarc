@@ -149,7 +149,7 @@ test("local skill search ranks topics without returning entire files", (t) => {
 		["diseño de niveles", "level"], ["pasar un mapa de Blender a Roblox Studio", "blender-map"], ["economía", "balance"], ["datos", "data"], ["seguridad", "network"],
 		["memoria", "performance"], ["errores de CI", "debug"], ["git diff", "review"], ["uv", "modeling"],
 		["upload_directories", "studio"], ["beta", "release"], ["jugar con dos clientes", "playtest"],
-		["logs en vivo", "debug"], ["jsonl", "debug"],
+		["publish staging", "release"], ["logs en vivo", "debug"], ["jsonl", "debug"],
 	]) {
 		const [first] = search(topic);
 		assert.equal(first?.name, "lunarc-" + best, topic);

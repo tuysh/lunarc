@@ -465,6 +465,8 @@ Estas reglas describen las instancias guardadas. Para las que se crean al inicia
 
 ## Conectar Studio
 
+Para guardar o publicar un lugar ya empaquetado puedes usar [Open Cloud](open-cloud.md) sin abrir Studio. Para probar una partida o modificar el lugar en el editor, sigue estos pasos.
+
 Tanto `new` como `init` ofrecen usar el servidor MCP integrado de Roblox Studio con Vinegar, TuxBlox o un equipo remoto por SSH. Puedes omitir la conexión y configurarla luego con `lunarc mcp setup`. La [guía de Studio](studio.md) explica cómo preparar cada entorno, conectar Codex, Claude Code, Cursor o VS Code y reenviar los puertos de Rojo.
 
 ## Diagnosticar un proyecto

@@ -47,6 +47,8 @@ Puedes [comprobar tipos y pruebas antes de sincronizar](docs/lunarc.md#comprobar
 
 **Antes de compartir.** En proyectos de confianza, [`lunarc verify`](docs/lunarc.md#verificar-antes-de-compartir) comprueba tipos y pruebas, genera lugares temporales y revisa sus scripts sin sustituir los archivos de Studio. Las [reglas del lugar](docs/lunarc.md#reglas-para-el-lugar-empaquetado) ayudan a detectar eventos ausentes y copias de código privado fuera del servidor.
 
+**Open Cloud.** Configura un [entorno de publicación](docs/open-cloud.md) y revisa el paquete con `lunarc publish --env staging --json`. La revisión es local y funciona sin clave. Puedes guardar una versión sin publicarla o publicar en el lugar elegido tras confirmar la huella del plan.
+
 **Revisar el lugar.** [`lunarc inspect dist/main.rbxlx`](docs/lunarc.md#revisar-los-lugares-antes-de-abrir-studio) muestra los scripts empaquetados y su tamaño. Añade `--diff anterior.rbxlx --html > cambios.html` para investigar diferencias y copias en un [informe visual sin conexión](docs/lunarc.md#informe-visual-sin-conexión).
 
 **Volver de Studio.** Guarda una copia con otro nombre y ejecuta [`lunarc syncback --input copia.rbxl`](docs/lunarc.md#revisar-cambios-guardados-en-studio) para revisar los cambios propuestos sin aplicarlos. Si conservas el lugar que abriste, añade `--base original.rbxlx` para [detectar conflictos con tus fuentes de Luau](docs/lunarc.md#comparar-los-scripts-con-el-original-y-con-linux). Puedes exportar un parche de Git con `--patch`.

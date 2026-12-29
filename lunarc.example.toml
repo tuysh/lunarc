@@ -45,3 +45,13 @@ port = 34873
 # [[contract.budget]]
 # place = "puerto"
 # max_shared_bytes = 250000
+
+# Destinos opcionales de Open Cloud. Sustituye los ejemplos por IDs de lugar.
+# Usa la variable ROBLOX_API_KEY solo al aplicar o consultar una operación.
+# [publish.staging]
+# mode = "save"
+# places = { puerto = 111111, isla = 222222 }
+#
+# [publish.prod]
+# mode = "publish"
+# places = { puerto = 333333, isla = 444444 }
