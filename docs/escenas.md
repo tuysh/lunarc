@@ -4,14 +4,14 @@ Pide «duplica el banco a la derecha del camino, deja un stud de margen y haz qu
 
 ## Probar la plaza
 
-Para ver el resultado, descarga el taller de escenas de la [versión v0.33.0](https://github.com/tuysh/lunarc/releases/tag/v0.33.0). Descomprime el ZIP y abre `EMPIEZA.md`. Puedes comparar los planos en tu navegador. Con [Lunarc y Lune instalados](portatil.md) también puedes crear el taller desde cero.
+Para ver el resultado, descarga el taller de escenas de la [versión v0.36.0](https://github.com/tuysh/lunarc/releases/tag/v0.36.0). Descomprime el ZIP y abre `EMPIEZA.md`. Puedes comparar los planos en tu navegador. Con [Lunarc y Lune instalados](portatil.md) también puedes crear el taller desde cero.
 
 ```bash
 lunarc scene kit -o Taller
 (cd Taller && sha256sum --check SHA256SUMS)
 ```
 
-La carpeta nueva contiene la plaza antes y después de colocar el banco, cuatro peticiones JSON con sus planos SVG y el [complemento opcional para Studio](#revisar-una-propuesta-dentro-de-studio). Ninguno de los dos lugares incluye scripts. Para practicar, pide a la IA «explica por qué falla Choque.json y propón una posición que conserve mi distancia al camino».
+La carpeta nueva contiene la plaza antes y después de colocar uno o tres bancos, cinco peticiones JSON con sus planos SVG y el [complemento opcional para Studio](#revisar-una-propuesta-dentro-de-studio). Ninguno de los tres lugares incluye scripts. Para practicar, pide a la IA «explica por qué falla Choque.json y propón una posición que conserve mi distancia al camino».
 
 Para reproducir la colocación paso a paso desde el terminal, empieza en otra carpeta vacía. No necesitas Blender, Studio ni una cuenta de Roblox.
 
@@ -48,6 +48,31 @@ lunarc scene list --input ConBanco.rbxlx --under "Banco Este"
 ```
 
 Abre `ConBanco.rbxlx` en Studio. Comprueba desde arriba y desde el punto de vista de un jugador que se pueda pasar sin tropezar. Para volver al estado anterior usa `Plaza.rbxlx`. Si Rojo genera el lugar, conserva la copia fuera de la salida de compilación. Un nuevo `build` puede reemplazar su propia salida. Este cambio no edita el código, el archivo de Blender ni el manifiesto de Rojo.
+
+## Colocar una fila entre dos marcas
+
+Pide a la IA «coloca tres copias del banco entre Inicio y Fin, todas mirando a la fuente. Enséñame primero dónde quedarían». Usa la plaza de `scene demo` o abre `Plaza.rbxlx` del taller. El agente puede encontrar las marcas con `lunarc_scene` y `{"under":"Plaza"}` y enviar a `lunarc_place` estos argumentos.
+
+```json
+{"object":"Banco","on":"Plaza","from":"Plaza/Inicio","to":"Plaza/Fin","count":3,"copy":"Banco Este","face":"Fuente"}
+```
+
+En el complemento, abre `Fila.json`. También puedes seleccionar una pieza, modelo o `Attachment` en el Explorador y pulsar **Inicio A** o **Fin B** para cambiar cada marca. Para reproducir el plano en el terminal usa el mismo lugar de partida.
+
+```bash
+lunarc scene place Banco --input Plaza.rbxlx --on Plaza \
+  --from Plaza/Inicio --to Plaza/Fin --count 3 --copy "Banco Este" \
+  --face Fuente --preview MiFila.svg --json
+```
+
+![Tres bancos equidistantes entre A y B, con el frente de cada uno orientado a la fuente](escenas/Fila.svg)
+
+Las dos marcas se proyectan sobre la cara superior de la base. La fila reserva el mismo intervalo desde cada extremo y entre centros consecutivos. Las piezas pueden tener distinto ancho al girar. Cada flecha muestra el frente de un banco. El primero se llama `Banco Este 1` y el último `Banco Este 3`. Sin `count` ni `copy` se mueve el banco original al punto medio.
+
+- Elige de 2 a 16 copias con `count` y `copy`. Puedes usar `with` para que cada modelo lleve consigo las colisiones. El límite es de 512 piezas para el total propuesto.
+- `placements` enumera las rutas, los centros y los frentes. Los campos generales `destination`, `after` y `forward` describen la primera posición. `segment` contiene los extremos proyectados.
+- Prueba `--count 5`. La segunda copia se cruza con la primera. `failedIndex` vale `2`, `blockers` identifica el obstáculo y no se emite una confirmación. Reduce la cantidad o cambia las marcas. `findFree` desplazaría piezas fuera del patrón y no está disponible para filas.
+- Si caben todos, una sola confirmación guarda una revisión local o registra un cambio en el historial de Studio. Revisa el resultado completo antes de continuar.
 
 ## Dar acceso a un agente de IA
 
@@ -172,6 +197,8 @@ Las rutas parten de `Workspace`, sin el prefijo. Usa la ruta exacta devuelta por
 | Duplicar | `--copy "Otro banco"` crea un hermano nuevo. Los nombres repetidos se rechazan. |
 | Apoyar sobre una pieza rectangular | `--on Base` centra la huella y alinea el eje vertical del pivote con la normal de la cara superior. Se admite una base inclinada. |
 | Apoyar en una marca | `--on Base --at Marca` proyecta la referencia sobre la superficie. |
+| Centrar entre dos referencias | `--on Plaza --from Plaza/Inicio --to Plaza/Fin` coloca el modelo en el punto medio. |
+| Formar una fila | Añade `--copy Fila --count 3` al tramo. Se numeran las copias desde el inicio y se validan juntas. |
 | Buscar cerca de un objeto | `--on Plaza --near Fuente --face Fuente` prueba las posiciones libres por distancia a la fuente. Equivale a `--at Fuente --find-free`. |
 | Colocar al lado | `--on Base --beside Camino --side right --gap 1` mide un stud entre bordes. Los lados locales son `right` (+X), `left` (−X), `front` (−Z) y `back` (+Z). |
 | Orientar | `--face Fuente` dirige el frente −Z del pivote. Usa `--turn 90` o `--turn 180` si la geometría mira por otro eje. Sin apoyo el objeto gira alrededor de su pivote. |

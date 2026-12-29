@@ -9,11 +9,15 @@ local function workspace(name)
 end
 local before, after = workspace("original"), workspace("trial")
 local request = serde.decode("json", fs.readFile("request.json"))
-local edits = serde.decode("json", fs.readFile("edits.json"))
+local batches = serde.decode("json", fs.readFile("edits.json"))
 local rootSlots, wanted = {}, {}
-for _, edit in edits do
-	if edit.root then rootSlots[edit.slot] = true end
-	if edit.frame then wanted[edit.slot] = r.CFrame.new(table.unpack(edit.frame)) end
+assert(#batches == (request.count or 1))
+for i, edits in batches do
+	wanted[i] = {}
+	for _, edit in edits do
+		if edit.root then rootSlots[edit.slot] = true end
+		if edit.frame then wanted[i][edit.slot] = r.CFrame.new(table.unpack(edit.frame)) end
+	end
 end
 local function close(a,b)
 	local first, last = {a:GetComponents()}, {b:GetComponents()}
@@ -24,18 +28,23 @@ end
 local checked, found = 0, 0
 local function compare(a, b, slot, moved, copy)
 	assert(a.ClassName == b.ClassName)
-	assert(b.Name == (if rootSlots[slot] and copy then request.copy else a.Name))
+	local expected = a.Name
+	if rootSlots[slot] and copy then
+		expected = if #batches > 1 then request.copy .. " " .. copy else request.copy
+	end
+	assert(b.Name == expected)
+	local frames = wanted[copy or 1]
 	if a:IsA("BasePart") and not a:IsA("Terrain") then
 		assert(a.Size == b.Size)
 		if moved then
-			close(assert(wanted[slot]), b.CFrame)
+			close(assert(frames[slot]), b.CFrame)
 			checked += 1
 		else close(a.CFrame, b.CFrame) end
 	elseif a:IsA("Model") and moved then
 		if a.PrimaryPart then
 			assert(b.PrimaryPart and b.PrimaryPart:IsDescendantOf(b))
-		elseif wanted[slot] then
-			close(wanted[slot], b.WorldPivotData or b.WorldPivot)
+		elseif frames[slot] then
+			close(frames[slot], b.WorldPivotData or b.WorldPivot)
 		end
 	end
 	local left, right = a:GetChildren(), b:GetChildren()
@@ -47,8 +56,10 @@ local function compare(a, b, slot, moved, copy)
 		if match then found += 1 end
 		slot = compare(child, assert(right[j]), nextSlot, moved or (match and not request.copy), copy)
 		if match and request.copy then
-			j += 1
-			assert(compare(child, assert(right[j]), nextSlot, true, true) == slot)
+			for copyIndex = 1,#batches do
+				j += 1
+				assert(compare(child, assert(right[j]), nextSlot, true, copyIndex) == slot)
+			end
 		end
 	end
 	assert(j == #right)

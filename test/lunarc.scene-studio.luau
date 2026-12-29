@@ -93,7 +93,9 @@ if env.STUDIO_PLUGIN == "test" then
 	verifyPanel = require("./lunarc.scene-panel")(globals, services, trace)
 end
 local execute = luau.load(source, {environment = globals, injectGlobals = false, debugName = "LunarcScene"})
+local initialCount = #world:GetDescendants()
 local answer = execute()
+if trace[#trace] == "Cancel" then assert(#world:GetDescendants() == initialCount, "partial row left in Workspace") end
 if verifyPanel then
 	verifyPanel()
 	return

@@ -446,7 +446,8 @@ fn inspect(root: &Path, relative: &Path, name: &str, text: &str) -> Result<State
 					"b6b3d8303e6542a96046c258753162a2aed0ce1a6ba9cc7e1815c93e9720f983"
 					| "343629bef3ec86568eb0bd8f18299cbde2122ff4af7a8e969fe4a348d56dd405"
 					| "f100963c3fdac0579feeb395ca00f918b4e9d457840def86583f7a6067223f6c"
-					| "7d318e8c32430ddea258a84161dcab8a5c5157d540f8c4a227e123584e64d914",
+					| "7d318e8c32430ddea258a84161dcab8a5c5157d540f8c4a227e123584e64d914"
+					| "5dafe4d233d9307c7f4494bb974c15793467876f92722df77838abbcb4328663",
 				)
 				| (
 					"lunarc-playtest",

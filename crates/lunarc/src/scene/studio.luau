@@ -49,6 +49,10 @@ local function snapshot()
 		frame(context.poses[root])
 	end
 	frame(context.desired)
+	for _,site in context.sites do
+		text(site.name or "")
+		frame(site.delta)
+	end
 	for _, item in context.objects do
 		local obj = item.obj
 		if context.moving[obj] or obj:IsA("BasePart") and not obj:IsA("Terrain")

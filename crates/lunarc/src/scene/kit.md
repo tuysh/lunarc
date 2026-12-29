@@ -1,6 +1,6 @@
 # Un banco cerca de la fuente
 
-Este taller de Lunarc v__VERSION__ permite probar una petición de IA sin escribir código ni calcular coordenadas. Empieza con los planos o abre una copia del lugar en Studio. Los dos lugares son de práctica y no contienen scripts. El complemento de Studio viene aparte y su instalación es opcional.
+Este taller de Lunarc v__VERSION__ permite probar una petición de IA sin escribir código ni calcular coordenadas. Empieza con los planos o abre una copia del lugar en Studio. Los tres lugares son de práctica y no contienen scripts. El complemento de Studio viene aparte y su instalación es opcional.
 
 ## 1. Compara los planos
 
@@ -10,10 +10,11 @@ Abre [Choque.svg](Choque.svg) y [Banco.svg](Banco.svg) en un navegador. Pide a t
 | --- | --- |
 | [Choque.json](Choque.json) | La farola bloquea la posición. No se debe habilitar la aplicación. |
 | [Banco.json](Banco.json) | Se crea Banco Este y se conserva el banco original. |
+| [Fila.json](Fila.json) | [Tres copias](Fila.svg) miran hacia la fuente desde posiciones distintas. |
 | [Cerca.json](Cerca.json) | [El banco original se desplaza](Cerca.svg) y mira hacia la fuente. |
 | [Encaje.json](Encaje.json) | [El farol se encaja](Encaje.svg) mediante dos Attachment. |
 
-Para cada ejercicio empieza desde [Plaza.rbxlx](Plaza.rbxlx). [ConBanco.rbxlx](ConBanco.rbxlx) contiene el resultado del segundo ejercicio. El plano aproxima cada pieza por una caja. Comprueba el paso de un personaje en Studio.
+Para cada ejercicio empieza desde [Plaza.rbxlx](Plaza.rbxlx). [ConBanco.rbxlx](ConBanco.rbxlx) contiene el resultado del segundo ejercicio. [ConFila.rbxlx](ConFila.rbxlx) contiene el resultado del tercero. El plano aproxima cada pieza por una caja. Comprueba el paso de un personaje en Studio.
 
 ## 2. Elige cómo probarlo
 
@@ -34,4 +35,4 @@ Abre `MiBanco.svg` y compara con `Cerca.svg`. Si quieres guardar la copia, repit
 
 ## 3. Prueba tu propia idea
 
-Cambia de lado, elige otro punto de referencia y vuelve a revisar la propuesta. Si la posición queda fuera de la plaza, prueba otra relación. Lee la [guía de escenas y permisos](https://github.com/tuysh/lunarc/blob/v__VERSION__/docs/escenas.md) para mover dos grupos a la vez o trabajar desde una ventana remota.
+Abre [Fila.json](Fila.json) en el panel y cambia `count` de 3 a 5. Pulsa **Revisar**. La segunda copia se solapa con la primera y el panel impide colocar la fila. Vuelve a 3 o separa las marcas **Inicio A** y **Fin B**. Para mover solo el banco original al centro del tramo, omite `count` y `copy`. Si la posición queda fuera de la plaza, prueba otra relación. Lee la [guía de escenas y permisos](https://github.com/tuysh/lunarc/blob/v__VERSION__/docs/escenas.md) para mover dos grupos a la vez o trabajar desde una ventana remota.

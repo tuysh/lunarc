@@ -35,12 +35,15 @@ fn exercise(root: &Path, name: &str, fields: &Value) -> Result<()> {
 		return Err(INVALID.into());
 	}
 	preview::save(&root.join(format!("{name}.svg")), &result)?;
-	if name == "Banco" {
-		let output = root.join("ConBanco.rbxlx");
+	if matches!(name, "Banco" | "Fila") {
+		let output = root.join(format!("Con{name}.rbxlx"));
 		let code = result["confirmation"].as_str().ok_or(INVALID)?;
 		request.as_object_mut().ok_or(INVALID)?.remove("draw");
 		let applied = local::execute(&place, &request, Some((code, &output)))?;
-		if applied["applied"] != true || applied["after"] != result["after"] {
+		if applied["applied"] != true
+			|| applied["after"] != result["after"]
+			|| applied["placements"] != result["placements"]
+		{
 			return Err(INVALID.into());
 		}
 	}
@@ -78,6 +81,11 @@ impl Kit {
 		exercise(root, "Choque", &bench)?;
 		bench["findFree"] = true.into();
 		exercise(root, "Banco", &bench)?;
+		exercise(
+			root,
+			"Fila",
+			&json!({"object":"Banco","copy":"Banco Este","on":"Plaza","from":"Plaza/Inicio","to":"Plaza/Fin","count":3,"face":"Fuente"}),
+		)?;
 		exercise(
 			root,
 			"Cerca",

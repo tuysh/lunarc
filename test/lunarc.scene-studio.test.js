@@ -224,3 +224,37 @@ test("Studio surfaces the same lost contacts and refuses the guarded placement b
 	assert.deepEqual(events(), ["list_roblox_studios", "get_studio_state", "query"]);
 	assert.equal(read("Scene.rbxlx"), initial);
 });
+
+test("a Studio row is one transaction, rolls back a half-attached row and validates every site", t => {
+	const { request, calls, read, invoke } = gateway(t);
+	const source = read("Scene.rbxlx");
+	const base = ["place", "Banco", "--on", "Plaza", "--from", "Plaza/Inicio", "--to", "Plaza/Fin", "--copy", "Fila", "--face", "Fuente", "--count"];
+	const row = [...base, "3"];
+	for (const mode of ["untrusted-site", "missing-site", "wrong-site"]) {
+		assert.match(invoke([...row, ...target], mode, 2).stderr, /esperado/i);
+	}
+	const blocked = request([...base, "5"], "", 1);
+	assert.equal(blocked.failedIndex, 2);
+	assert.equal(blocked.confirmation, undefined);
+	assert.deepEqual(calls(), []);
+	const preview = request([...row, "--preview", "Bancos.svg"]);
+	assert.equal(preview.placements.length, 3);
+	assert.match(read("Bancos.svg"), /Fila × 3/);
+	const apply = [...row, "--apply", "--confirm", preview.confirmation];
+	const fail = request(apply, "second-failure", 1);
+	assert.equal(fail.reason, "cancelled");
+	assert.deepEqual(calls(), ["Begin", "PivotTo", "PivotTo", "Cancel"]);
+	assert.equal(read("Scene.rbxlx"), source);
+	const placed = request(apply);
+	assert.equal(placed.history, "committed");
+	assert.deepEqual(placed.placements, preview.placements);
+	assert.deepEqual(calls(), ["Begin", "PivotTo", "PivotTo", "PivotTo", "Commit"]);
+	const list = request(["list", "--find", "Fila"]);
+	assert.equal(list.items.length, 3);
+	for (const [i, item] of list.items.entries()) {
+		assert.equal(item.path, "Fila " + (i + 1));
+		item.center.forEach((v, j) => assert(Math.abs(v - preview.placements[i].after[j]) < 0.001));
+	}
+	assert.equal(request(row, "", 1).reason, "duplicate");
+	assert.deepEqual(calls(), []);
+});

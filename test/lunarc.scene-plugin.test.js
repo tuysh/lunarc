@@ -71,16 +71,18 @@ test("the workshop is reproducible and its script-free places, exercises, plugin
 	assert.equal(read(folder, "SHA256SUMS"), read("Again", "SHA256SUMS"));
 	const hashes = spawnSync("sha256sum", ["--check", "SHA256SUMS"], { cwd: file(folder), encoding: "utf8" });
 	assert.equal(hashes.status, 0, hashes.stdout + hashes.stderr);
-	assert.equal(hashes.stdout.trim().split("\n").length, 13);
+	assert.equal(hashes.stdout.trim().split("\n").length, 16);
 	assert(!read(folder, "EMPIEZA.md").includes("__VERSION__"));
 	for (const match of read(folder, "EMPIEZA.md").matchAll(/\]\(([^)]+)\)/g)) {
 		if (!match[1].startsWith("https://")) assert(fs.statSync(file(folder, match[1])).isFile(), match[1]);
 	}
-	for (const name of ["Plaza.rbxlx", "ConBanco.rbxlx"]) {
+	for (const [name, count] of [["Plaza.rbxlx", 1], ["ConBanco.rbxlx", 2], ["ConFila.rbxlx", 4]]) {
 		assert.doesNotMatch(read(folder, name), /class="(?:Script|ModuleScript|LocalScript)"/);
 		const list = JSON.parse(ok(["scene", "list", "--input", file(folder, name), "--find", "Banco", "--json"]));
-		assert.equal(list.count, name === "Plaza.rbxlx" ? 1 : 2);
+		assert.equal(list.count, count);
 	}
+	assert.equal(JSON.parse(read(folder, "Fila.json")).count, 3);
+	assert.match(read(folder, "Fila.svg"), /Banco Este × 3/);
 	assert.deepEqual(JSON.parse(read(folder, "Banco.json")), { ...JSON.parse(read(folder, "Choque.json")), findFree: true });
 	assert.match(read(folder, "Choque.svg"), /Farola/);
 	assert.match(read(folder, "Banco.svg"), /Banco Este/);

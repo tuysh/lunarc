@@ -34,6 +34,10 @@ local function overlaps(a, b, margin)
 	return true
 end
 
+local count = request.count or 1
+local function copyName(i)
+	return if count > 1 then request.copy .. " " .. i else request.copy
+end
 local root = selectPath(request.object)
 local other = if request.with then selectPath(request.with) else nil
 if not movable(root) or (other and not movable(other)) then reject("target") end
@@ -50,13 +54,22 @@ for _, group in roots do
 			group = pathOf(zone), pairedWith = pathOf(peer),
 		}
 	end
-	if request.copy and group.Parent:FindFirstChild(request.copy) then reject("duplicate") end
+	if request.copy then
+		for i = 1, count do
+			if group.Parent:FindFirstChild(copyName(i)) then reject("duplicate") end
+		end
+	end
 	local own = treeParts(group)
-	if #parts + #own > 512 then reject("tooManyParts") end
+	if (#parts + #own) * count > 512 then reject("tooManyParts") end
 	poses[group] = pivot(group, own)
 	for _, part in own do table.insert(parts, part) end
 	moving[group] = group
 	for _, child in group:GetDescendants() do moving[child] = group end
+end
+if request.copy then
+	local added = 0
+	for _ in moving do added += count end
+	if #objects + added > 100000 or #solids + #parts * count > 30000 then reject("tooLarge") end
 end
 local initial = poses[root]
 
@@ -103,6 +116,7 @@ end
 -- An external collider is one contact even if several feet touch it.
 -- A copy leaves all previous contacts in place. Invisible triggers and
 -- non-colliding decoration do not count as structural support.
+local sceneObstacles = #obstacles
 local checks, original = 0, {}
 if not request.copy then
 	for i, part in parts do
@@ -122,7 +136,7 @@ local function inspectBoxes(delta)
 			checks += 1
 			if checks > 3000000 then reject("tooManyChecks") end
 			if overlaps(a, b, -tolerance) then
-				table.insert(found, pathOf(b.part))
+				if not b.alias or not table.find(found,b.alias) then table.insert(found, b.alias or pathOf(b.part)) end
 				blocked = true
 				if #found == 5 then return found end
 				break
@@ -194,6 +208,7 @@ local function alignment()
 	return cf * initial:Inverse()
 end
 
+local segment
 local function supportPlane()
 	local support = fixed(request.on)
 	if not isPart(support) or not block(support) then reject("support") end
@@ -215,6 +230,14 @@ local function supportPlane()
 		local a, b = interval(near, identity, along)
 		edge = far + (request.gap or 0)
 		start = top:Dot(up) * up + ((a+b) / 2) * along + edge * across
+	elseif request.from then
+		local function project(obj)
+			local offset = centerOf(fixed(obj)) - top
+			return top + offset - up * offset:Dot(up)
+		end
+		local a,b = project(request.from),project(request.to)
+		if (b-a).Magnitude <= tolerance then reject("segment") end
+		segment = {a,b}
 	elseif request.at then
 		local point = centerOf(fixed(request.at))
 		start += point - top - (point - top):Dot(up) * up
@@ -230,8 +253,8 @@ local function supportPlane()
 	end
 	-- When facing a target, rotating the box changes the width to reserve
 	-- beside the landmark. Refine that distance, keeping the exact gap.
-	local function candidate(horizontal, vertical)
-		local point = start + horizontal * across + vertical * along
+	local function candidate(horizontal, vertical, index)
+		local point = if segment then segment[1]:Lerp(segment[2], (index or 1)/(count+1)) else start + horizontal * across + vertical * along
 		local guess = point
 		local rotation, a, b
 		for _ = 1, (if near and target then 12 else 1) do

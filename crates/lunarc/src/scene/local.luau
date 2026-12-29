@@ -20,10 +20,10 @@ fs.writeFile("report.json", serde.encode("json", report))
 -- Return a short list of property replacements, not a new serialization of
 -- the game. Rust applies those to the XML, including internal references.
 if ok and report.ok and request.edits then
-	local changes = {}
+	local batches = {}
+	for i = 1,#context.sites do batches[i] = {} end
 	for obj in context.moving do
 		local entry = context.byObject[obj]
-		local edit = {slot = entry.serial, class = obj.ClassName, root = context.poses[obj] ~= nil}
 		local cf
 		if obj:IsA("BasePart") then
 			cf = obj.CFrame
@@ -36,9 +36,14 @@ if ok and report.ok and request.edits then
 			end
 			if context.poses[obj] then cf = context.poses[obj] end
 		end
-		if cf then edit.frame = {(context.delta * cf):GetComponents()} end
-		table.insert(changes, edit)
+		for i,site in context.sites do
+			local edit = {slot = entry.serial, class = obj.ClassName, root = context.poses[obj] ~= nil}
+			if cf then edit.frame = {(site.delta * cf):GetComponents()} end
+			table.insert(batches[i], edit)
+		end
 	end
-	table.sort(changes, function(a,b) return a.slot < b.slot end)
-	fs.writeFile("edits.json", serde.encode("json", changes))
+	for _, changes in batches do
+		table.sort(changes, function(a,b) return a.slot < b.slot end)
+	end
+	fs.writeFile("edits.json", serde.encode("json", batches))
 end

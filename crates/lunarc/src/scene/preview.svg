@@ -34,7 +34,7 @@
         <text x="132" y="57">X</text><text x="202" y="57">Y</text><text x="272" y="57">Z</text>
       </g>
       <g font-size="16">
-        <text y="89">Antes</text><text y="126" font-weight="700">Después</text>
+<text y="89">{first}</text><text y="126" font-weight="700">{last}</text>
         {coordinates}
       </g>
       <path d="M0 153 H300 M0 335 H300 M0 463 H300" stroke="#bcccca"/>
