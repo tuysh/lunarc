@@ -106,6 +106,13 @@ def run(job):
         examples.create(job["template"], job["palette"])
     else:
         load(source)
+    if action == "map":
+        if not tools["glb"]:
+            raise ValueError("Activa el soporte de glTF en Blender para preparar un mapa.")
+        import map_scene
+        report = map_scene.run(job, export, load)
+        report["blender"] = tools
+        return report
     objects, visible = audit.select(job.get("collection"))
     limit = job.get("maxTriangles", 20000)
     strict = job.get("strict", False)
