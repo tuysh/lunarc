@@ -28,6 +28,8 @@ Uso desde Linux
   lunarc smoke prepare -o CARPETA         Crea una copia para comprobar el arranque en Play
   lunarc smoke check CARPETA [--file LOG] Revisa el intercambio entre servidor y cliente
   lunarc ui probe RUTA…                   Muestra una consulta Luau de solo lectura para Play
+  lunarc ui devices                       Genera la consulta de dispositivos de Studio
+  lunarc ui sweep RUTA… --phone ID        Genera un recorrido por varias pantallas en un Play
   lunarc ui check ARCHIVO… [-o CARPETA]   Compara la interfaz medida en varias pantallas
   lunarc ui check --example -o CARPETA    Genera un ejemplo sin Studio con dos avisos deliberados
   lunarc rehearse [--json]                Ensaya en local con dos mapas y SSH y MCP simulados

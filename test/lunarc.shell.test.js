@@ -13,7 +13,7 @@ test("help works without a project or compiler for every launcher command", (t) 
 		"compare", "inspect", "dev", "serve", "new", "init", "test", "verify", "contract", "doctor", "rehearse", "syncback",
 		"trace", "logs", "publish", "assets", "agent", "why", "analyze", "sourcemap", "editor", "context", "skills", "skills search", "skills install",
 		"model", "model check", "model map", "model view", "tunnel", "mcp", "studio", "studio open",
-		"ui", "ui probe", "ui check", "smoke", "smoke prepare", "smoke check",
+		"ui", "ui probe", "ui devices", "ui sweep", "ui check", "smoke", "smoke prepare", "smoke check",
 		"studio plugin", "mcp setup", "mcp status", "mcp run", "mcp config", "mcp repair", "mcp test"];
 	for (const line of commands) {
 		const words = line.split(" ");
@@ -38,6 +38,8 @@ test("Tab completes commands, enum flags and project maps without launching code
 	assert.deepEqual(complete("ne"), ["new"]);
 	assert.deepEqual(complete("ui check --min-"), ["--min-button", "--min-screens"]);
 	assert(complete("ui probe --lab").includes("--label"));
+	assert(complete("ui devices --ret").includes("--return"));
+	assert(complete("ui sweep --tab").includes("--tablet"));
 	assert(complete("agent --ui").includes("--ui"));
 	assert(complete("dev --sou").includes("--sourcemap"));
 	assert(complete("setup --off").includes("--offline"));

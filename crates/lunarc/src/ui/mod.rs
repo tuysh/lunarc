@@ -3,6 +3,7 @@
 
 mod input;
 mod layout;
+mod script;
 
 use std::fs::{self, File};
 use std::io::{self, Write as _};
@@ -24,22 +25,13 @@ pub struct Ui {
 #[derive(Debug, usage_rs::Subcommands)]
 enum Action {
 	/// Escribe una consulta Luau de solo lectura para ejecutar en el cliente de Play.
-	Probe(Probe),
+	Probe(script::Probe),
+	/// Escribe una consulta de solo lectura que lista los ID del simulador de Studio.
+	Devices(script::Output),
+	/// Genera Luau para medir la ventana, un móvil girado y una tableta opcional en un solo Play.
+	Sweep(script::Sweep),
 	/// Revisa medidas de Studio y, con -o, genera ui.json y Comparar.html.
 	Check(Check),
-}
-
-#[derive(Debug, usage_rs::Args)]
-struct Probe {
-	/// Hasta doce rutas desde `PlayerGui`, por ejemplo Rumbo/Bitacora/Coral.
-	#[usage(arg, value_name = "RUTA")]
-	paths: Vec<String>,
-	/// Etiqueta opcional de la pantalla. Si se omite se usa su tamaño.
-	#[usage(long, value_name = "NOMBRE")]
-	label: Option<String>,
-	/// Archivo .luau nuevo. Sin esta opción se imprime la consulta.
-	#[usage(long, short = 'o', value_name = "ARCHIVO", value_hint = usage_rs::ValueHint::FilePath)]
-	output: Option<PathBuf>,
 }
 
 #[derive(Debug, usage_rs::Args)]
@@ -79,31 +71,6 @@ fn write(path: &Path, bytes: &[u8]) -> Result<()> {
 	Ok(())
 }
 
-impl Probe {
-	fn emit(&self) -> Result<u8> {
-		let label = self.label.as_deref().unwrap_or_default();
-		input::label(label)?;
-		input::paths(self.paths.iter().map(String::as_str))?;
-		let quoted = self
-			.paths
-			.iter()
-			.map(serde_json::to_string)
-			.collect::<std::result::Result<Vec<_>, _>>()?;
-		let code = format!(
-			"local paths = {{ {} }}\nlocal label = {}\n{}",
-			quoted.join(", "),
-			serde_json::to_string(label)?,
-			include_str!("probe.luau")
-		);
-		match &self.output {
-			Some(path) if path.extension().is_some_and(|ext| ext == "luau") => write(path, code.as_bytes())?,
-			Some(_) => return Err("Elige un nuevo archivo .luau para la consulta.".into()),
-			None => io::stdout().write_all(code.as_bytes())?,
-		}
-		Ok(0)
-	}
-}
-
 fn save(folder: &Path, report: &Value) -> Result<()> {
 	if folder.ancestors().any(Path::is_symlink) || folder.try_exists()? {
 		return Err("Elige una carpeta nueva sin enlaces para la revisión de interfaz.".into());
@@ -135,6 +102,8 @@ impl Ui {
 	pub fn run(self) -> Result<u8> {
 		let args = match self.command {
 			Action::Probe(probe) => return probe.emit(),
+			Action::Devices(output) => return output.devices(),
+			Action::Sweep(sweep) => return sweep.emit(),
 			Action::Check(args) => args,
 		};
 		match args.check() {

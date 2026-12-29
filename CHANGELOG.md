@@ -9,6 +9,7 @@ Actualiza el [paquete portátil](docs/portatil.md) o ejecuta `git pull --ff-only
 ### Añadido
 
 - [Medición de pantallas](docs/interfaz.md) en el cliente de Play. `lunarc ui probe` prepara una consulta para los controles que elijas. `lunarc ui check` compara hasta seis pantallas, marca recortes, textos que no caben y botones que se solapan. `--example` incluye cuatro pantallas simuladas con dos avisos.
+- [Recorrido opcional del simulador](docs/interfaz.md#recorrer-varias-pantallas-en-una-sola-partida) con `ui devices` y `ui sweep`. `--return` genera un resultado que puede recoger el MCP de Studio.
 - Comparador `Comparar.html` sin conexión, con capturas opcionales que permanecen en el navegador. La herramienta de [MCP `lunarc_ui`](docs/agentes.md#revisar-la-interfaz) y `lunarc context --from Pantallas/ui.json --focus C1` resumen el mismo informe por control.
 - La guía opcional `lunarc-ui` y el tutorial de saltos enseñan a repetir la medición. En nuevos proyectos del tutorial, el contador de Luau y TypeScript se llama `Mision/Progreso`.
 

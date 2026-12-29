@@ -38,6 +38,25 @@ lunarc ui check Medidas.log --min-screens 4 -o Pantallas
 
 Al cambiar el diseño, vuelve a medir con las mismas rutas, orientación, idioma y estado. Guarda el nuevo informe en otra carpeta. Conserva el anterior para poder comprobar el cambio.
 
+## Recorrer varias pantallas en una sola partida
+
+Si Studio permite [controlar el simulador desde Luau](https://create.roblox.com/docs/reference/engine/classes/StudioDeviceSimulatorService), puedes medir la ventana actual, un móvil vertical y horizontal y, opcionalmente, una tableta. Elige una escena quieta. Los cambios de orientación o dispositivo pueden hacer que el juego reconstruya la interfaz o reaccione a otra modalidad de entrada.
+
+1. En Linux, genera `lunarc ui devices -o Dispositivos.luau`. Revisa el contenido y ejecútalo en la barra de comandos de Studio. La consulta solo lee los ID del simulador. Elige un móvil y una tableta de la lista local.
+2. Sustituye los dos valores de ejemplo por los ID exactos, incluidos los espacios. Omite `--tablet` si quieres tres mediciones.
+3. En Play, usa el **cliente** con el simulador desactivado. Revisa y ejecuta `Recorrido.luau` una vez. Espera a que termine sin tocar el simulador. Guarda las líneas `LunarcUI1` juntas en `Recorrido.log`.
+4. Compara con `lunarc ui check Recorrido.log --min-screens 4 -o Pantallas`. Usa 3 si has omitido la tableta. En ambos casos se comprueban los tamaños realmente recibidos.
+
+```bash
+lunarc ui sweep Mision/Progreso --phone 'ID del móvil' --tablet 'ID de tableta' -o Recorrido.luau
+```
+
+El recorrido pide tres mediciones iguales seguidas en la orientación solicitada. Si un ID falta o ya hay un dispositivo activo, se detiene antes de hacer cambios. Tras empezar, intenta detener su simulación incluso si falla una medición. Solo entrega resultados después de comprobar la vuelta a la ventana normal. Si cierras Play a mitad o falla la restauración, comprueba la barra del simulador. Con una interfaz animada, una versión anterior de Studio o permisos insuficientes, usa la consulta individual `ui probe`.
+
+### Usar el MCP de Studio
+
+Añade `--return` a `ui devices`, `ui probe` o `ui sweep` para generar Luau que devuelve un resultado en lugar de imprimirlo. Un agente con acceso al [MCP de Studio](studio.md) puede pasar el código revisado a [`execute_luau`](https://create.roblox.com/docs/studio/mcp) en el cliente de la sesión elegida. Confirma la ventana y acuerda el cambio temporal de dispositivo antes de usar `sweep`. Pasa el texto devuelto, con sus saltos de línea y sin el envoltorio JSON del protocolo, a `lunarc ui check -`. El MCP local de Lunarc solo consulta informes ya guardados.
+
 ## Elegir los controles de tu juego
 
 Empieza en el `ScreenGui` que aparece bajo `Players → tu jugador → PlayerGui`. Usa los nombres exactos de cada instancia, separados por `/`. En este ejemplo se miden dos botones y un texto.

@@ -261,3 +261,70 @@ test("the four-size UI example is labeled, has a CSP-pinned offline script and n
 	assert.equal(cli(["ui", "check", "--example", "Salida.log"]).status, 2);
 	check("LunarcUI1 " + JSON.stringify(report.views[0]) + "\n" + capture("ok"), 2);
 });
+
+test("a device sweep measures 3 or 4 layouts and never publishes partial output or replaces an active preset", (t) => {
+	const { ok, cli, file, check, read } = example(t);
+	const driver = fileURLToPath(new URL("lunarc.ui.simulator.luau", import.meta.url));
+	const phone = 'Phone "7"';
+	const tablet = "Pad grande";
+	const base = ["ui", "sweep", "Mision/Progreso", "--phone", phone];
+	const all = [...base, "--tablet", tablet];
+	const run = (script, mode, api = "output") => {
+		const command = spawnSync(lune, ["run", driver, file(script), mode, api], { encoding: "utf8", timeout: 10000 });
+		assert.equal(command.status, 0, mode + " " + command.stderr);
+		return command.stdout;
+	};
+	for (const api of ["output", "return"]) {
+		const flags = api === "return" ? ["--return"] : [];
+		const devices = "Lista-" + api + ".luau";
+		const manual = "Control-" + api + ".luau";
+		const script = "Todo-" + api + ".luau";
+		ok(["ui", "devices", ...flags, "-o", devices]);
+		assert.deepEqual(JSON.parse(run(devices, "devices", api)), [phone, tablet]);
+		ok(["ui", "probe", "Mision/Progreso", ...flags, "-o", manual]);
+		assert.equal(check(run(manual, "probe", api)).summary.screens, 1);
+		assert(!read(manual).includes("SetDeviceAsync"));
+		ok([...all, ...flags, "-o", script]);
+		const report = check(run(script, "ok", api), 1, "--min-screens", "4");
+		assert.deepEqual(
+			report.views.map((v) => v.screen),
+			[
+				[1440, 900],
+				[390, 844],
+				[844, 390],
+				[1024, 768],
+			],
+		);
+		assert.deepEqual(
+			report.issues.map((v) => [v.screen, v.code]),
+			[[2, "text"]],
+		);
+		assert.equal(report.summary.sizes, 4);
+		assert(!JSON.stringify(report).includes(tablet));
+	}
+	for (const mode of [
+		"live",
+		"server",
+		"edit",
+		"absent",
+		"unsupported",
+		"active",
+		"partial",
+		"foreign",
+		"refused",
+		"unstable",
+		"restore",
+	]) {
+		assert.equal(run("Todo-output.luau", mode), "");
+	}
+	ok([...base, "-o", "Corto.luau"]);
+	assert.equal(check(run("Corto.luau", "short"), 1, "--min-screens", "3").summary.sizes, 3);
+	for (const args of [
+		["ui", "sweep", "Mision/Progreso"],
+		["ui", "sweep", "Mision/Progreso", "--phone", "default"],
+		["ui", "sweep", "Mision/Progreso", "--phone", "Phone\nInjected"],
+		[...base, "--tablet", phone],
+		[...base, "-o", "Corto.luau"],
+	])
+		assert.equal(cli(args).status, 2, args.join(" "));
+});
