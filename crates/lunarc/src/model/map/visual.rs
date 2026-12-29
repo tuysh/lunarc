@@ -55,6 +55,31 @@ pub(super) fn valid(frames: &[Frame; 3]) -> bool {
 	})
 }
 
+pub(super) fn measurements(visual: &Value, out: &mut impl Write) -> Result<()> {
+	let frames: [Frame; 3] = serde_json::from_value(visual.clone())?;
+	if !valid(&frames) {
+		return Err(super::INVALID.into());
+	}
+	for f in frames {
+		let (Some(color), Some(opacity)) = (f.color, f.opacity) else {
+			writeln!(out, "  {} · sin píxeles visibles", f.view)?;
+			continue;
+		};
+		write!(
+			out,
+			"  {} · color {:.4} % · opacidad {:.4} %",
+			f.view,
+			color * 100.0,
+			opacity * 100.0
+		)?;
+		if let Some(spot) = f.detail {
+			write!(out, " · detalle {:.4} %", spot.error * 100.0)?;
+		}
+		writeln!(out)?;
+	}
+	Ok(())
+}
+
 #[derive(Debug, usage_rs::Args)]
 pub(super) struct Limits {
 	/// Máxima diferencia media de color por vista de --compare, de 0 a 100 %.
@@ -70,17 +95,20 @@ pub(super) struct Limits {
 
 impl Limits {
 	pub(super) fn check(&self, bundle: &Bundle, report: &mut Value) -> Result<()> {
-		let limits = [
-			(self.color, "color", "MAP_COLOR_ERROR"),
-			(self.opacity, "opacidad", "MAP_OPACITY_ERROR"),
-			(self.detail, "detalle", "MAP_DETAIL_ERROR"),
+		type Measurement = (Option<f64>, &'static str, &'static str, fn(&Frame) -> Option<f64>);
+		let limits: [Measurement; 3] = [
+			(self.color, "color", "MAP_COLOR_ERROR", |f| f.color),
+			(self.opacity, "opacidad", "MAP_OPACITY_ERROR", |f| f.opacity),
+			(self.detail, "detalle", "MAP_DETAIL_ERROR", |f| {
+				f.detail.as_ref().map(|spot| spot.error)
+			}),
 		];
-		if limits.iter().all(|(n, _, _)| n.is_none()) {
+		if limits.iter().all(|(n, ..)| n.is_none()) {
 			return Ok(());
 		}
 		if limits
 			.iter()
-			.any(|(n, _, _)| n.is_some_and(|v| !(0.0..=100.0).contains(&v)))
+			.any(|(n, ..)| n.is_some_and(|v| !(0.0..=100.0).contains(&v)))
 		{
 			return Err("Indica un porcentaje entre 0 y 100 para cada límite visual. Usa 2 para un 2 %.".into());
 		}
@@ -96,16 +124,12 @@ impl Limits {
 				"message":"Vista sin píxeles visibles. Comprueba el encuadre y la opacidad antes de validar los límites."
 			}));
 		}
-		for (index, (limit, name, code)) in limits.into_iter().enumerate() {
+		for (limit, name, code, measure) in limits {
 			let Some(limit) = limit else { continue };
 			let mut peak: Option<(&str, f64)> = None;
 			for frame in frames.iter().filter(|f| f.pixels > 0) {
-				let value = match index {
-					0 => frame.color,
-					1 => frame.opacity,
-					_ => frame.detail.as_ref().map(|spot| spot.error),
-				}
-				.ok_or("Falta la medida de detalle. Repite --compare con una versión actual de Lunarc.")?;
+				let value = measure(frame)
+					.ok_or("Falta la medida de detalle. Repite --compare con una versión actual de Lunarc.")?;
 				if peak.is_none_or(|(_, v)| v < value) {
 					peak = Some((&frame.view, value));
 				}

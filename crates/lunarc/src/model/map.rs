@@ -191,9 +191,11 @@ pub(super) fn summary(report: &Value, out: &mut impl Write) -> Result<()> {
 			)?;
 		}
 		if report["visual"].is_array() {
+			writeln!(out, "Diferencias entre el original y el GLB reimportado en Blender")?;
+			visual::measurements(&report["visual"], out)?;
 			writeln!(
 				out,
-				"Abre Comparar.html para cotejar las tres vistas de Blender con el GLB reimportado."
+				"Abre Comparar.html y usa «Ampliar el detalle» para revisar la zona con mayor diferencia."
 			)?;
 		}
 	}
@@ -215,11 +217,11 @@ fn guide(report: &Value) -> Result<String> {
 	}
 	if report["viewer"] == true {
 		files.push_str(
-			"\nAbre `Vista.html` en un navegador con WebGL 2 para revisar los colores base y la escala sin conexión.\n",
+			"\nAbre `Vista.html` en un navegador con WebGL 2 para revisar la escala y las texturas locales. En **Materiales** puedes recuperar los mapas de cada pieza.\n",
 		);
 	}
 	if report["visual"].is_array() {
-		files.push_str("\nRevisa `Comparar.html` para comparar el original y el GLB con texturas en las tres vistas de Cycles. Repite la revisión en Studio.\n");
+		files.push_str("\nEn `Comparar.html` pulsa **Ampliar el detalle** para localizar la región de mayor cambio en las tres vistas de Cycles. Compara las costuras, la silueta y los recortes transparentes. Repite la revisión en Studio.\n");
 	}
 	let markers = if report["collisions"] != 0 {
 		"Las cajas de la maqueta son visuales. Las piezas azules de `Colisiones` definen las superficies sólidas. Para usar estos mismos volúmenes en el lugar final, copia `Colisiones` desde la maqueta conservando sus coordenadas o inserta `Colisiones.rbxmx` una sola vez. Verifica su posición tras insertarlo. Revisa antes qué superficies cubren y evita duplicar la colisión de las mallas decorativas."

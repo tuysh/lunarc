@@ -35,6 +35,8 @@ Uso desde Linux
     --compare-mesh PIEZA                  Compara una malla en primer plano por nombre o ID
   lunarc model verify CARPETA             Revisa la entrega y, con --input, la copia de Studio
     --input COPIA.rbxlx --check-textures  Detecta canales de textura sin asignar
+    --max-color-error 2                   Limita la diferencia media de color en cada vista al 2 %
+    --max-opacity-error 1 --max-detail-error 5   Comprueba opacidad y cambios locales en porcentaje
   lunarc model check MODELO               Revisa mallas de Blender, FBX o GLB
   lunarc model export MODELO -o SALIDA    Exporta mallas a GLB o FBX y verifica el archivo
   lunarc model preview MODELO -o FOTO.png Renderiza una vista previa en la CPU
