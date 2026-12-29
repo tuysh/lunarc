@@ -82,6 +82,27 @@ test("a bench with an offset pivot faces the fountain at the requested edge dist
 	assert.equal(read(out), raw);
 });
 
+test("near can look at the same landmark and chooses the closest free grid cell", t => {
+	const { plan, cli } = scene(t);
+	const args = ["Banco", "--on", "Plaza", "--face", "Fuente"];
+	const centered = [...args, "--at", "Fuente"];
+	assert.equal(plan(centered, 1).reason, "direction");
+	const nearest = plan([...args, "--near", "Fuente"]);
+	assert.deepEqual(nearest, plan([...centered, "--find-free"]));
+	assert.deepEqual(nearest, plan([...args, "--near", "Fuente"]));
+	// Distance from the center is 2.5 (fountain) + 1 (bench), rounded
+	// up to four whole studs. Equal alternatives use a stable order.
+	near(nearest.after[0], -9);
+	near(nearest.after[2], -4);
+	near(-nearest.pivot[11], 1);
+	const half = plan([...args, "--near", "Fuente", "--step", "0.5"]);
+	near(half.after[0], -9);
+	near(half.after[2], -3.5);
+	for (const conflict of [["--at", "Fuente"], ["--beside", "Camino", "--side", "left"]]) {
+		assert.equal(cli(["scene", "place", ...args, "--near", "Fuente", ...conflict, ...input]).status, 2);
+	}
+});
+
 test("a socket move preserves opaque XML and rejects changed intents, stale maps and implicit writes", t => {
 	const { read, file, write, report, plan, apply, cli } = scene(t);
 	const sentinel = '<string name="FutureProperty">KEEP &amp; ME</string>';

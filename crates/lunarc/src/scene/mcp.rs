@@ -147,6 +147,7 @@ impl Service for Server {
 					"object":field("Ruta del objeto a mover o copiar."),
 					"on":field("Superficie rectangular de apoyo."),
 					"at":field("Centrar sobre la proyección de esta referencia. Excluye beside."),
+					"near":field("Buscar sitio alrededor de este objeto sobre on. Admite face con la misma referencia. Excluye at y beside."),
 					"beside":field("Referencia para elegir un lado y separación sobre on."),
 					"side":{"type":"string","enum":["left","right","front","back"],"description":"Lado local de beside."},
 					"gap":{"type":"number","minimum":0,"maximum":10000,"description":"Studs entre bordes con beside."},

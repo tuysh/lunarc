@@ -166,6 +166,9 @@ struct Placement {
 	/// Céntralo en la proyección de un objeto o Attachment sobre la base.
 	#[usage(long, value_name = "MARCA")]
 	at: Option<String>,
+	/// Busca la posición libre más próxima a la referencia en la cuadrícula de la base.
+	#[usage(long, value_name = "REFERENCIA")]
+	near: Option<String>,
 	/// Sitúalo al lado de una referencia sobre la base.
 	#[usage(long, value_name = "REFERENCIA")]
 	beside: Option<String>,
@@ -228,8 +231,15 @@ impl Query {
 }
 
 impl Placement {
-	fn request(&self) -> Result<Value> {
-		let near = self.beside.is_some();
+	fn request(mut self) -> Result<Value> {
+		if let Some(reference) = self.near.take() {
+			if self.at.is_some() || self.beside.is_some() {
+				return Err("Elige una sola referencia entre --near, --at y --beside.".into());
+			}
+			self.at = Some(reference);
+			self.find_free = true;
+		}
+		let beside = self.beside.is_some();
 		let on = self.on.is_some();
 		let snap = self.snap.is_some();
 		if snap != self.to.is_some()
@@ -238,18 +248,18 @@ impl Placement {
 		{
 			return Err("Usa --snap ORIGEN --to DESTINO por separado. Puedes añadir --opposed.".into());
 		}
-		if near != self.side.is_some()
+		if beside != self.side.is_some()
 			|| self
 				.side
 				.as_deref()
 				.is_some_and(|s| !matches!(s, "left" | "right" | "front" | "back"))
-			|| (self.gap.is_some() && !near)
-			|| (self.at.is_some() && near)
+			|| (self.gap.is_some() && !beside)
+			|| (self.at.is_some() && beside)
 		{
 			return Err("Usa --at o bien --beside con --side y un --gap opcional.".into());
 		}
-		if (near || self.at.is_some() || self.find_free) && !on || self.step.is_some() && !self.find_free {
-			return Err("Indica --on BASE para apoyar un objeto. --step necesita --find-free.".into());
+		if (beside || self.at.is_some() || self.find_free) && !on || self.step.is_some() && !self.find_free {
+			return Err("Indica --on BASE para apoyar un objeto. --step necesita --find-free o --near.".into());
 		}
 		if !snap && !on && self.face.is_none() && self.turn.is_none() {
 			return Err("Elige --on, --face, --turn o --snap con --to.".into());
@@ -264,7 +274,7 @@ impl Placement {
 					.into(),
 			);
 		}
-		encode(self, "place")
+		encode(&self, "place")
 	}
 }
 

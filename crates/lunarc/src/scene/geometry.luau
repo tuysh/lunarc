@@ -110,6 +110,7 @@ local turn = CF.Angles(0, math.rad(request.turn or 0), 0)
 local function orientation(center, up)
 	if not target and not request.on then return initial.Rotation * turn end
 	local look = if target then target - center else initial.LookVector
+	if target and look:Cross(up).Magnitude <= tolerance then return nil end
 	if not target and look:Cross(up).Magnitude <= tolerance then
 		look = up:Cross(initial.XVector)
 	end
@@ -125,7 +126,9 @@ local function alignment()
 		local flip = if request.opposed then CF.Angles(0, math.pi, 0) else identity
 		return dest * flip * attachment(origin):Inverse()
 	end
-	local cf = CF.new(initial.Position) * orientation(initial.Position, initial.YVector)
+	local direction = orientation(initial.Position, initial.YVector)
+	if not direction then reject("direction") end
+	local cf = CF.new(initial.Position) * direction
 	return cf * initial:Inverse()
 end
 
@@ -170,7 +173,9 @@ local function supportPlane()
 		local guess = point
 		local rotation, a, b
 		for _ = 1, (if near and target then 12 else 1) do
-			rotation = orientation(guess, up) * initial.Rotation:Inverse() * CF.new(-initial.Position)
+			local direction = orientation(guess, up)
+			if not direction then return nil end
+			rotation = direction * initial.Rotation:Inverse() * CF.new(-initial.Position)
 			a, b = interval(parts, rotation, across)
 			if not near then break end
 			local changed = point + ((b-a)/2) * across

@@ -4,6 +4,9 @@ local delta, hits, inside, fit
 local function try(x, y)
 	attempts += 1
 	local d, valid = candidate(x, y)
+	-- A point directly above the facing target has no direction. Other
+	-- positions can still be valid when searching around that landmark.
+	if not d then return false end
 	validFrame(d)
 	local collisions = if valid ~= false then blockers(d) else {}
 	local clear = valid ~= false and #collisions == 0
@@ -24,19 +27,28 @@ if not fit and request.findFree then
 			end
 		end
 	else
-		-- Sample expanding rings on the support. Stop at the first fit.
-		for i = 1, 8 do
-			for k = -i, i do
-				if try(k * step, -i * step) or try(k * step, i * step)
-					or (math.abs(k) ~= i and (try(i * step, k * step) or try(-i * step, k * step))) then
-					fit = true
-					break
-				end
+		-- Use nearest grid distance first. Break ties with stable local
+		-- coordinates so adjacent cells precede the corners of a ring.
+		local cells = {}
+		for y = -8, 8 do
+			for x = -8, 8 do
+				if x ~= 0 or y ~= 0 then table.insert(cells, {x=x, y=y, d=x*x+y*y}) end
 			end
-			if fit then break end
+		end
+		table.sort(cells, function(a,b)
+			if a.d ~= b.d then return a.d < b.d end
+			if a.y ~= b.y then return a.y < b.y end
+			return a.x < b.x
+		end)
+		for _, cell in cells do
+			if try(cell.x * step, cell.y * step) then
+				fit = true
+				break
+			end
 		end
 	end
 end
+if not delta then reject("direction") end
 
 local resultPath = pathOf(root)
 if request.copy then
