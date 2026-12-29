@@ -95,6 +95,12 @@ pub(super) const CATALOG: &[Skill] = &[
 	),
 	skill!(
 		Design,
+		"blender-map",
+		"Pasar un mapa de Blender a Roblox Studio por zonas GLB",
+		"mapas importar convertir exportar escena coleccion colisiones escala coordenadas maqueta streaming spawn rbxlx"
+	),
+	skill!(
+		Design,
 		"feel",
 		"Respuesta de los controles, cámara, animación y efectos",
 		"movimiento pulido sonido impacto vfx salto combate feedback game feel"
