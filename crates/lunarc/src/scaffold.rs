@@ -165,6 +165,7 @@ impl New {
 					&& prompt::confirm("¿Instalar las dependencias con npm?", true)?));
 
 		let skills = self.skills.choose(&folder, interactive, studio.client.as_deref())?;
+		let studio = studio.offer_agent(interactive)?;
 		let mut manifest = manifest(
 			&name,
 			language,

@@ -115,7 +115,7 @@ impl Mcp {
 				let interactive = setup.interaction.enabled();
 				let studio = setup.options.choose(interactive, true)?;
 				let skills = setup.skills.choose(&root, interactive, studio.client.as_deref())?;
-				studio.apply(&root)?;
+				studio.offer_agent(interactive)?.apply(&root)?;
 				skills.apply(false)?;
 			}
 			Action::Status(options) => return status(&options.project.root()?, &options),
@@ -150,7 +150,10 @@ fn status(root: &Path, options: &Status) -> Result<u8> {
 			Err(err) => (false, err.to_string()),
 		}
 	} else {
-		(false, "Sin MCP. Para activarlo usa lunarc mcp setup.".to_owned())
+		(
+			false,
+			"Sin MCP de Studio. Para activarlo usa lunarc mcp setup.".to_owned(),
+		)
 	};
 	let clients = audit::inspect(root, enabled)?;
 	let issues = clients.iter().any(audit::Entry::issue);

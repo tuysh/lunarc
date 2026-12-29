@@ -73,8 +73,18 @@ pub fn select<'a>(question: &str, options: &[(&'a str, &str)]) -> Result<&'a str
 }
 
 pub fn confirm(question: &str, default: bool) -> Result<bool> {
+	confirmation(question, default, false)
+}
+
+/// Additional questions at the end of the wizard must not force an opt-in
+/// or break a pipe which stopped after the answers for an older version.
+pub fn optional_confirm(question: &str) -> Result<bool> {
+	confirmation(question, false, true)
+}
+
+fn confirmation(question: &str, default: bool, optional: bool) -> Result<bool> {
 	loop {
-		let answer = ask(question, Some(if default { "S/n" } else { "s/N" }))?;
+		let answer = read(question, Some(if default { "S/n" } else { "s/N" }), optional)?;
 		match answer.to_lowercase().as_str() {
 			"s" | "si" | "sí" | "y" | "yes" => return Ok(true),
 			"n" | "no" => return Ok(false),

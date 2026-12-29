@@ -261,3 +261,106 @@ test("a live MCP session rereads the selected files and refuses a link substitut
 	child.stdin.end();
 	assert.deepEqual(await done, [0, null]);
 });
+
+test("the wizard can offer local MCP after the optional skills, without conflating the two permissions", t => {
+	const { cli, ok, file, read } = sandbox(t);
+	const env = { XDG_CONFIG_HOME: file("private") };
+	const options = ["--name", "Puerto", "--language", "luau", "--template", "game", "--interactive", "--mcp", "none"];
+	const demo = ["new", "Islas", ...options];
+	const preview = cli([...demo, "--dry-run"], { input: "\nsí\ncursor\n", env });
+	assert.equal(preview.status, 0, preview.stderr);
+	assert.match(preview.stderr, /skills[\s\S]*MCP local de Lunarc[\s\S]*\.cursor\/mcp\.json/);
+	assert(!fs.existsSync(file("Islas")));
+	ok(demo, { input: "\nsí\ncursor\n", env });
+	assert.equal(read("Islas/.cursor/mcp.json"), ok(["agent", "Islas", "--config", "cursor"], { env }));
+	assert(!fs.existsSync(file("Islas/.cursor/skills")));
+	assert(!fs.existsSync(file("private")));
+	ok(["new", "Guías", ...options], { input: "lean\ncodex\n", env });
+	assert(fs.existsSync(file("Guías/.agents/skills/lunarc-context")));
+	assert(!fs.existsSync(file("Guías/.codex/config.toml")));
+	assert.notEqual(cli(["new", "Incompleto", "--yes", "--with-agent"], { env }).status, 0);
+	assert(!fs.existsSync(file("Incompleto")));
+	const both = ["new", "Con Studio", "--name", "Doble", "--template", "game", "--language", "luau",
+		"--interactive", "--mcp", "vinegar", "--no-skills"];
+	ok(both, { input: "vscode\nsí\n", env });
+	const entries = JSON.parse(read("Con Studio/.vscode/mcp.json")).servers;
+	for (const name of ["lunarc", "roblox-studio"]) assert.equal(entries[name].type, "stdio");
+	assert.deepEqual(entries.lunarc.args, ["agent", file("Con Studio")]);
+	assert.deepEqual(entries["roblox-studio"].args, ["mcp", "run", file("Con Studio")]);
+});
+
+test("local and paired MCP configs survive a move with consent, while edited configs remain intact", t => {
+	const { file, read, write, ok, cli } = sandbox(t);
+	const env = { XDG_CONFIG_HOME: file("private") };
+	const formats = { codex: ".codex/config.toml", claude: ".mcp.json", cursor: ".cursor/mcp.json", vscode: ".vscode/mcp.json" };
+	for (const paired of [false, true]) {
+		const old = paired ? "Viejo con Studio" : "Viejo";
+		const after = paired ? "Mudanza con Studio" : "Mudanza";
+		const flags = paired ? ["--mcp", "remote", "--host", "yo@secreto"] : ["--mcp", "none"];
+		const options = ["--yes", "--with-agent", ...flags];
+		if (paired) {
+			write(old + "/src/server/test.server.luau", 'print("ok")');
+			ok(["init", old, "--language", "luau", ...options, "--client", "codex"], { env });
+		} else {
+			ok(["new", old, "--language", "luau", "--with-agent", "--yes", "--client", "codex"], { env });
+		}
+		for (const client of ["claude", "cursor", "vscode"]) {
+			ok(["mcp", "setup", old, ...options, "--client", client], { env });
+		}
+		const audit = (name, code) => {
+			const result = cli(["mcp", "status", name, "--json", "--check-clients"], { env });
+			assert.equal(result.status, code, result.stderr + result.stdout);
+			const report = JSON.parse(result.stdout);
+			assert.equal(report.clients.length, 4);
+			for (const c of report.clients) {
+				assert.equal(c.servers, paired ? "both" : "local");
+				assert.equal(c.generated, true);
+				assert.equal(c.state, code ? "projectMoved" : "current");
+			}
+		};
+		audit(old, 0);
+		fs.renameSync(file(old), file(after));
+		audit(after, 1);
+		if (paired) {
+			const fail = cli(["mcp", "repair", after, "--client", "codex", "--apply"], { env });
+			assert.match(fail.stderr, /mcp setup/);
+			ok(["mcp", "setup", after, "--mcp", "remote", "--host", "nuevo", "--yes"], { env });
+		}
+		for (const [client, path] of Object.entries(formats)) {
+			const prev = read(after, path);
+			assert.doesNotMatch(prev, /secreto|--log|--map|ROBLOX/);
+			const args = ["mcp", "repair", after, "--client", client];
+			assert.match(ok(args, { env }), /Sin cambios/);
+			assert.equal(read(after, path), prev);
+			ok([...args, "--apply"], { env });
+			assert.equal(read(after, path), prev.replaceAll(old, after));
+			assert.equal(read(after, path).split(after).length - 1, paired ? 2 : 1);
+		}
+		audit(after, 0);
+		const path = after + "/.mcp.json";
+		const original = read(path);
+		if (paired) {
+			const split = JSON.parse(original);
+			split.mcpServers.lunarc.args[1] = file(old);
+			const modified = JSON.stringify(split);
+			write(path, modified);
+			const check = cli(["mcp", "status", after, "--json", "--check-clients"], { env });
+			assert.equal(check.status, 1);
+			const item = JSON.parse(check.stdout).clients.find(c => c.client === "claude");
+			assert.equal(item.state, "projectMoved");
+			assert.equal(item.generated, false);
+			assert.notEqual(cli(["mcp", "repair", after, "--client", "claude", "--apply"], { env }).status, 0);
+			assert.equal(read(path), modified);
+		}
+		const custom = "// " + secret + "\n" + original.replaceAll(after, old);
+		write(path, custom);
+		const blocked = cli(["mcp", "repair", after, "--client", "claude", "--apply"], { env });
+		assert.notEqual(blocked.status, 0);
+		assert(!blocked.stderr.includes(secret));
+		assert.match(blocked.stderr, /lunarc agent --config claude/);
+		const preserved = cli(["mcp", "setup", after, ...options, "--client", "claude"], { env });
+		assert.equal(preserved.status, 0);
+		assert.match(preserved.stderr, /Se conserva.*lunarc agent --config claude/);
+		assert.equal(read(path), custom);
+	}
+});

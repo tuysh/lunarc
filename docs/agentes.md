@@ -1,0 +1,81 @@
+# Un agente de IA en tu proyecto de Roblox
+
+El servidor local `lunarc` responde por entrada y salida estándar. Un agente que solo tiene acceso a herramientas MCP puede localizar el código, revisar un plan de Open Cloud, consultar guías y resumir un registro de Studio o una entrega de Blender. No necesita una terminal, una clave de Roblox ni una sesión de Studio.
+
+El [servidor de Studio](studio.md) se llama `roblox-studio` y puede modificar el lugar abierto. Decide por separado si quieres habilitarlo. También puedes instalar [skills en Markdown](skills.md) sin habilitar ninguno de los dos servidores.
+
+## Primer proyecto
+
+En `lunarc new` elige la conexión con Studio, si la quieres. Al final puedes activar el MCP local de Lunarc. Pulsa Intro para omitirlo. Estas alternativas hacen explícita la elección.
+
+```bash
+# Solo el MCP de Lunarc, una misión de saltos y tres guías breves
+lunarc new Saltos --template tutorial --language luau --with-agent --client codex --skills-pack lean --yes
+
+# Ambos servidores. Studio se conecta mediante Vinegar
+lunarc new Puerto --language luau --mcp vinegar --with-agent --client vscode --yes
+
+# Prueba la selección sin escribir en el disco
+lunarc new Islas --language luau --mcp remote --host mi-estudio --with-agent --client claude --dry-run --yes
+```
+
+`--with-agent` también funciona en `init` y `mcp setup`. El asistente solo crea archivos nuevos. Si ya tienes un perfil de Studio y quieres añadir únicamente Lunarc, usa `agent --config` como se explica abajo. La opción `mcp setup --mcp none` desactiva el perfil de Studio de esa carpeta.
+
+## Proyecto existente
+
+Ejecuta estas órdenes desde un proyecto de confianza con `lunarc.toml`. La primera enumera los esquemas disponibles. La segunda imprime una entrada de configuración para el cliente elegido.
+
+```bash
+lunarc agent --list
+lunarc agent --config codex
+```
+
+| Cliente | Opción | Archivo del proyecto | Entrada que debes integrar |
+| --- | --- | --- | --- |
+| Codex | `--config codex` | `.codex/config.toml` | `[mcp_servers.lunarc]` |
+| Claude Code | `--config claude` | `.mcp.json` | `mcpServers.lunarc` |
+| VS Code | `--config vscode` | `.vscode/mcp.json` | `servers.lunarc` |
+| Cursor | `--config cursor` | `.cursor/mcp.json` | `mcpServers.lunarc` |
+
+Si el archivo ya existe, integra solo la entrada `lunarc` bajo la sección correspondiente. Evita redirigir la salida sobre un archivo existente. Revisa las rutas absolutas y mantenlas fuera de Git. Recarga el cliente, revisa sus permisos y pídele que consulte `lunarc_project`. Para otro cliente stdio usa `--config json` y adapta el formato.
+
+Si cambias de carpeta, `lunarc mcp status --check-clients` comprueba las rutas base. `lunarc mcp repair --client codex` propone reparar entradas locales, de Studio o combinadas creadas por el asistente. Revisa la propuesta antes de añadir `--apply`. Si editaste el archivo o añadiste `--map` o `--log`, vuelve a generar la entrada con tus rutas actuales. Para usar de nuevo Studio en una carpeta trasladada hay que [configurar su perfil](studio.md#si-cambias-el-proyecto-o-lunarc-de-carpeta).
+
+## Qué puede pedir el agente
+
+| Herramienta | Argumentos de ejemplo | Qué devuelve |
+| --- | --- | --- |
+| `lunarc_project` | `{}` o `{"place":"lobby"}` | Lenguaje, rutas de Rojo, alias, entornos y entradas habilitadas. |
+| `lunarc_skill_search` | `{"query":"texturas de Blender"}` | Hasta cuatro guías integradas por tema. |
+| `lunarc_skill` | `{"name":"lunarc-blender-map","reference":"materiales"}` | Una guía o una referencia. También admite `formas` y `studio` para mapas. |
+| `lunarc_assets` | `{}` | Archivos, contenidos que faltan por tipo, pendientes, estado del módulo y selección de modelos. Requiere `[assets]`. |
+| `lunarc_publish` | `{"environment":"staging","place":"main"}` | Modo, reglas del paquete, destinos compartidos y materiales que requieren Studio. Requiere un [entorno](open-cloud.md) y un lugar ya generado. |
+| `lunarc_logs` | `{"level":"error","place":"main"}` | Solo con `--log`. Agrupa ubicaciones locales y recuentos, sin texto de mensajes. |
+| `lunarc_map` | `{"focus":"Z001_0006"}` | Solo con `--map`. Examina una zona, pieza o marcador. Con `{}` devuelve un resumen de la entrega. |
+
+`place` es opcional. Usa un alias exacto del proyecto. El agente puede consultar las 19 guías sin instalarlas. `lunarc_skill` lee la versión de Lunarc, incluso si modificaste una copia del proyecto.
+
+## Compartir solo una entrega y un registro
+
+```bash
+lunarc agent --list --map Entrega --log Salida.log
+lunarc agent --config cursor --map Entrega/map.json --log Salida.log --max-bytes 900
+```
+
+Las rutas se interpretan desde la carpeta donde escribes el comando y deben existir. Elige archivos normales sin enlaces simbólicos. Recarga el cliente con la nueva entrada. Puede pedir resúmenes de esas rutas aunque el contenido cambie. Para retirar el acceso quita los argumentos correspondientes y reinicia el servidor.
+
+- **Para depurar** pide «Dime qué tres líneas concentran más errores. Cuando guarde, comprueba si han vuelto a aparecer». Conserva `nextCursor` y envíalo como `cursor` junto con los mismos filtros. Si `reset` es verdadero, el cursor ya no coincide con el registro, la ventana o los filtros. Descarta el conteo anterior. `incompleteLine` indica una línea aún sin terminar. Cada lectura examina como máximo las últimas 1000 líneas completas dentro de 2 MiB. Para seguir todas las llegadas usa [`lunarc logs --follow`](lunarc.md#seguir-output-en-directo).
+- **Para revisar un mapa** pide «Consulta las vistas de la entrega y dime en qué zona conviene revisar el relieve. Abre solo la referencia de materiales si hace falta». El servidor lee `map.json`, de hasta 16 MiB. Las diferencias miden la conversión Blender–GLB. Comprueba el [resultado de Studio](fidelidad.md) con una copia del lugar y capturas comparables.
+- **Antes de publicar** pide «Calcula cuántas subidas serían nuevas y si staging comparte destino con otro entorno». El estado `planned` indica que solo se revisó el plan local. Compara la versión y la huella desde tu terminal. La revisión no demuestra que el juego arranque ni que la cuenta tenga permiso.
+
+## Para integrar un cliente
+
+`lunarc agent [PROYECTO]` sin `--config` ni `--list` arranca el servidor. El transporte usa un objeto JSON-RPC por línea y admite solicitudes de hasta 256 KiB. Habla el protocolo MCP con [initialize](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle) o con los [metadatos por solicitud de 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning). Descubre los argumentos en `tools/list`. Lee `structuredContent` o, si tu cliente solo admite texto, el JSON de `content[0].text`. Ambos representan el mismo resultado.
+
+`isError` señala una consulta fallida. En ese caso revisa `hint`. Comprueba además `ok` en los diagnósticos y los contadores omitidos. Un diagnóstico puede señalar problemas aunque la llamada haya funcionado. `--max-bytes` limita el cuerpo del [resumen](contexto.md) entre 512 y 16384 bytes. Los metadatos, las guías y el envoltorio del protocolo se contabilizan aparte.
+
+## Límites de acceso
+
+El cliente no puede elegir un nuevo archivo, pasar órdenes de terminal, ejecutar pruebas, crear paquetes, iniciar Studio ni enviar solicitudes a Open Cloud mediante estas herramientas. Las revisiones usan los lectores locales de Lunarc y, cuando hace falta, las herramientas de la instalación como Rojo y Lune. Pueden usar archivos temporales. No necesitan `ROBLOX_API_KEY`.
+
+Usa una instalación y un proyecto de confianza. Los nombres de mapas y piezas, rutas del proyecto y ubicaciones de código pueden llegar al proveedor de IA del cliente. Trátalos como datos del proyecto. Revisa los permisos de otras herramientas del cliente por separado, incluidas la terminal y la conexión `roblox-studio`.

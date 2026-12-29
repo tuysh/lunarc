@@ -73,11 +73,41 @@ pub struct Options {
 	/// Crea la configuración de este cliente en el proyecto si el archivo no existe.
 	#[usage(long, choices("codex", "claude", "vscode", "cursor"))]
 	client: Option<String>,
+	/// Añade el MCP local de Lunarc de solo lectura a --client, con o sin Studio.
+	#[usage(long)]
+	with_agent: bool,
 }
 
 pub struct Setup {
 	pub profile: Profile,
 	pub client: Option<String>,
+	pub with_agent: bool,
+}
+
+const CLIENTS: [(&str, &str); 4] = [
+	("codex", "Codex · .codex/config.toml"),
+	("claude", "Claude Code · .mcp.json"),
+	("vscode", "VS Code · .vscode/mcp.json"),
+	("cursor", "Cursor · .cursor/mcp.json"),
+];
+
+impl Setup {
+	/// Keep this question last so piped answers for skills never grant MCP access.
+	pub fn offer_agent(mut self, interactive: bool) -> Result<Self> {
+		if interactive && !self.with_agent && (self.client.is_some() || matches!(self.profile, Profile::None)) {
+			let target = self
+				.client
+				.as_ref()
+				.map_or(String::new(), |name| format!(" para {name}"));
+			self.with_agent = prompt::optional_confirm(&format!(
+				"¿Añadir el MCP local de Lunarc{target}? Permite consultar el proyecto y revisar planes sin publicar"
+			))?;
+			if self.with_agent && self.client.is_none() {
+				self.client = Some(prompt::select("¿Para qué cliente de IA?", &CLIENTS)?.to_owned());
+			}
+		}
+		Ok(self)
+	}
 }
 
 impl Options {
@@ -112,7 +142,7 @@ impl Options {
 		prompt::select(
 			"¿Quieres usar el MCP de Roblox Studio?",
 			&[
-				("none", "Sin MCP por ahora"),
+				("none", "Sin conexión con Studio"),
 				("vinegar", vinegar),
 				("tuxblox", tuxblox),
 				("remote", remote),
@@ -137,7 +167,9 @@ impl Options {
 			return Err("--gateway requiere --mcp tuxblox.".into());
 		}
 		let profile = match method {
-			"none" if self.client.is_some() => return Err("Elige una conexión MCP antes de indicar --client.".into()),
+			"none" if self.client.is_some() && !self.with_agent => {
+				return Err("Elige una conexión MCP o --with-agent antes de indicar --client.".into());
+			}
 			"none" => Profile::None,
 			"vinegar" => Profile::Vinegar {
 				installation: self.vinegar.unwrap_or_default(),
@@ -147,22 +179,24 @@ impl Options {
 			_ => return Err("Conexión MCP desconocida.".into()),
 		};
 		profile.validate()?;
-		let client = if interactive && self.client.is_none() && !matches!(profile, Profile::None) {
-			let selected = prompt::select(
-				"¿Crear un archivo para tu cliente MCP?",
-				&[
-					("manual", "Solo mostrar los pasos"),
-					("codex", "Codex · .codex/config.toml"),
-					("claude", "Claude Code · .mcp.json"),
-					("vscode", "VS Code · .vscode/mcp.json"),
-					("cursor", "Cursor · .cursor/mcp.json"),
-				],
-			)?;
+		let client = if self.with_agent && self.client.is_none() {
+			if !interactive {
+				return Err("Indica --client codex, claude, vscode o cursor para usar --with-agent.".into());
+			}
+			Some(prompt::select("¿Para qué cliente de IA?", &CLIENTS)?.to_owned())
+		} else if interactive && self.client.is_none() && !matches!(profile, Profile::None) {
+			let mut clients = vec![("manual", "Solo mostrar los pasos")];
+			clients.extend(CLIENTS);
+			let selected = prompt::select("¿Crear un archivo para tu cliente MCP?", &clients)?;
 			(selected != "manual").then(|| selected.to_owned())
 		} else {
 			self.client
 		};
-		Ok(Setup { profile, client })
+		Ok(Setup {
+			profile,
+			client,
+			with_agent: self.with_agent,
+		})
 	}
 }
 

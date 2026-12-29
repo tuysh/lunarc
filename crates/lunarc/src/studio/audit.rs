@@ -1,4 +1,4 @@
-//! Check only the local roblox-studio entry. Never resolve or run untrusted paths.
+//! Check project-local MCP entries. Never resolve or run untrusted paths.
 
 use std::fs;
 use std::io::{self, Read as _, Write as _};
@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde_json::Value;
 use tempfile::NamedTempFile;
 
-use super::client::{config, file_name, launcher, render};
+use super::client::{Servers, file_name, launcher, render};
 use super::profile::Profile;
 use crate::Result;
 use crate::manifest::ProjectDir;
@@ -35,6 +35,8 @@ pub struct Entry {
 	file: &'static str,
 	state: State,
 	generated: bool,
+	#[serde(skip_serializing_if = "Servers::studio_only")]
+	servers: Servers,
 }
 
 impl Entry {
@@ -58,11 +60,16 @@ impl Entry {
 				format!(" Revisa con lunarc mcp repair --client {name}.")
 			}
 			State::ProjectMoved | State::LauncherMoved => {
-				format!(" Integra la entrada de lunarc mcp config --format {name}.")
+				format!(" Integra la salida de {}.", self.servers.hint(name))
 			}
 			_ => String::new(),
 		};
-		format!("{name} · {} · {detail}{hint}", self.file)
+		let servers = match self.servers {
+			Servers::Local => " · Lunarc",
+			Servers::Both => " · Studio y Lunarc",
+			Servers::Studio => "",
+		};
+		format!("{name} · {}{servers} · {detail}{hint}", self.file)
 	}
 }
 
@@ -119,12 +126,24 @@ fn examine(root: &Path, command: &Path, enabled: bool, name: &'static str) -> Op
 		file,
 		state: State::Unreadable,
 		generated: false,
+		servers: Servers::Studio,
 	};
 	let text = match read(&root.join(file)) {
 		Ok(text) => text?,
 		Err(state) => return Some(Entry { state, ..client }),
 	};
 	classify(root, command, enabled, client, &text)
+}
+
+fn paths(entry: &Value, local: bool) -> Option<(&Path, &Path)> {
+	let program = Path::new(entry["command"].as_str()?);
+	let path = match (local, entry["args"].as_array()?.as_slice()) {
+		(true, [first, project, ..]) if first == "agent" => project,
+		(false, [first, second, project]) if first == "mcp" && second == "run" => project,
+		_ => return None,
+	};
+	let project = Path::new(path.as_str()?);
+	(program.is_absolute() && project.is_absolute()).then_some((program, project))
 }
 
 fn classify(root: &Path, command: &Path, enabled: bool, mut client: Entry, text: &str) -> Option<Entry> {
@@ -137,33 +156,44 @@ fn classify(root: &Path, command: &Path, enabled: bool, mut client: Entry, text:
 		"vscode" => "servers",
 		_ => "mcpServers",
 	};
-	let entry = value.get(section)?.get("roblox-studio")?;
+	let entries = value.get(section)?;
+	let (entry, mode) = match (entries.get("roblox-studio"), entries.get("lunarc")) {
+		(Some(entry), Some(_)) => (entry, Servers::Both),
+		(Some(entry), None) => (entry, Servers::Studio),
+		(None, Some(entry)) => (entry, Servers::Local),
+		_ => return None,
+	};
+	client.servers = mode;
 	client.state = State::External;
-	let (Some(program), Some([first, second, project])) = (
-		entry["command"].as_str().map(Path::new),
-		entry["args"].as_array().map(Vec::as_slice),
-	) else {
+	let Some((program, project)) = paths(entry, matches!(client.servers, Servers::Local)) else {
 		return Some(client);
 	};
-	let Some(project) = project.as_str().map(Path::new) else {
+	if program != command && program.file_name().is_none_or(|n| n != "lunarc") {
 		return Some(client);
-	};
-	if first != "mcp"
-		|| second != "run"
-		|| !project.is_absolute()
-		|| !program.is_absolute()
-		|| (program != command && program.file_name().is_none_or(|n| n != "lunarc"))
-	{
-		return Some(client);
+	}
+	// A paired file might have been edited on one side only. Flag mismatches
+	// without rewriting the custom entry or resolving either executable.
+	if matches!(client.servers, Servers::Both) {
+		let Some((other, path)) = paths(&entries["lunarc"], true) else {
+			return Some(client);
+		};
+		if path != project || other != program {
+			client.state = if path != root || project != root {
+				State::ProjectMoved
+			} else {
+				State::LauncherMoved
+			};
+			return Some(client);
+		}
 	}
 	// Exact round-trip, including whitespace. Even a single comment means this
 	// file belongs to the user and must only be updated by hand.
-	client.generated = render(project, name, program).is_ok_and(|original| original == text);
+	client.generated = render(project, name, program, &client.servers).is_ok_and(|original| original == text);
 	client.state = if project != root {
 		State::ProjectMoved
 	} else if program != command {
 		State::LauncherMoved
-	} else if !enabled {
+	} else if !enabled && !matches!(client.servers, Servers::Local) {
 		State::Disabled
 	} else {
 		State::Current
@@ -213,21 +243,23 @@ impl Repair {
 				file: file_name(name),
 				state: State::Unreadable,
 				generated: false,
+				servers: Servers::Studio,
 			},
 			&original,
 		)
-		.ok_or("Falta roblox-studio. Integra la entrada de lunarc mcp config en tu cliente.")?;
+		.ok_or("Falta roblox-studio o lunarc. Revisa las entradas del cliente.")?;
 		writeln!(io::stdout(), "{}", client.message())?;
 		if client.state == State::Current {
 			return Ok(());
 		}
 		if !client.generated {
 			return Err(format!(
-				"Se conserva el archivo. Integra solo la entrada de lunarc mcp config --format {name}."
+				"Se conserva el archivo. Integra la salida de {}.",
+				client.servers.hint(name)
 			)
 			.into());
 		}
-		if !enabled {
+		if !enabled && !matches!(client.servers, Servers::Local) {
 			return Err("Configura el perfil de esta carpeta con lunarc mcp setup antes de reparar las rutas.".into());
 		}
 		if !self.apply {
@@ -238,7 +270,7 @@ impl Repair {
 			return Ok(());
 		}
 		let mut file = NamedTempFile::new_in(path.parent().ok_or("Falta la carpeta del cliente MCP.")?)?;
-		file.write_all(config(&root, name)?.as_bytes())?;
+		file.write_all(render(&root, name, &launcher()?, &client.servers)?.as_bytes())?;
 		if read(&path).ok().flatten() != Some(original) {
 			return Err("El archivo cambió durante la revisión. Repite lunarc mcp status.".into());
 		}

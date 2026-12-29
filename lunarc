@@ -19,6 +19,7 @@ Uso desde Linux
   lunarc rehearse [--json]                Ensaya en local con dos mapas y SSH y MCP simulados
   lunarc new [CARPETA] [--name NOMBRE]    Crea un juego con --language typescript o luau
     --skills [--skills-client CLIENTE]      Añade guías para el agente de este proyecto
+    --with-agent --client CLIENTE           Configura el MCP local de solo lectura
     --skills-pack GRUPO                    Elige core, design, systems, quality, lean o all
     --dry-run                              Previsualiza el manifiesto y los archivos sin instalar
   lunarc init [PROYECTO] [--dry-run]      Previsualiza o importa mapas existentes en lunarc.toml

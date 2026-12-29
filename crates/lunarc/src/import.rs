@@ -50,6 +50,7 @@ impl Import {
 		let config = Config::parse(&text)?;
 		let root = env::current_dir()?;
 		let skills = self.skills.choose(&root, interactive, studio.client.as_deref())?;
+		let studio = studio.offer_agent(interactive)?;
 		if self.dry_run
 			|| config
 				.places
