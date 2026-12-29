@@ -69,8 +69,11 @@ fn summary(report: &Value) -> Result<()> {
 	let mut out = io::stdout().lock();
 	writeln!(
 		out,
-		"Entrega · {}/{} archivos verificados · {} zonas · {} mallas",
-		report["verifiedFiles"], report["files"], report["zoneCount"], report["meshCount"]
+		"Entrega · {}/{} archivos verificados · {} · {}",
+		report["verifiedFiles"],
+		report["files"],
+		crate::cli::count(report["zoneCount"].as_u64().unwrap_or(0), "zona", "zonas"),
+		crate::cli::count(report["meshCount"].as_u64().unwrap_or(0), "malla", "mallas")
 	)?;
 	writeln!(
 		out,

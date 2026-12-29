@@ -224,9 +224,9 @@ fn summary(report: &Value) -> Result<()> {
 	let size = &report["bounds"]["size"];
 	writeln!(
 		out,
-		"{} · {} triángulos · XYZ {:.3} × {:.3} × {:.3} unidades de Blender",
+		"{} · {} · XYZ {:.3} × {:.3} × {:.3} unidades de Blender",
 		total,
-		report["triangles"],
+		crate::cli::count(report["triangles"].as_u64().unwrap_or(0), "triángulo", "triángulos"),
 		size[0].as_f64().unwrap_or_default(),
 		size[1].as_f64().unwrap_or_default(),
 		size[2].as_f64().unwrap_or_default()
@@ -259,8 +259,9 @@ fn summary(report: &Value) -> Result<()> {
 	if let Some(status) = report["reimport"].as_object() {
 		writeln!(
 			out,
-			"Reimportación · {} mallas · {} triángulos",
-			status["meshCount"], status["triangles"]
+			"Reimportación · {} · {}",
+			crate::cli::count(status["meshCount"].as_u64().unwrap_or(0), "malla", "mallas"),
+			crate::cli::count(status["triangles"].as_u64().unwrap_or(0), "triángulo", "triángulos")
 		)?;
 	}
 	if let Some(path) = report["output"].as_str() {

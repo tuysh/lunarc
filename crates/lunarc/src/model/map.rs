@@ -167,8 +167,9 @@ pub(super) fn summary(report: &Value, out: &mut impl Write) -> Result<()> {
 		if let Some(verified) = report["appearance"]["textureChannels"].as_u64() {
 			writeln!(
 				out,
-				"Comprobación de GLB · {} esquinas · {} canales de textura",
-				report["appearance"]["corners"], verified
+				"Comprobación de GLB · {} esquinas · {}",
+				report["appearance"]["corners"],
+				crate::cli::count(verified, "canal de textura", "canales de textura")
 			)?;
 		}
 		writeln!(

@@ -22,6 +22,13 @@ def instances(items):
     for entry in bpy.context.evaluated_depsgraph_get().object_instances:
         if entry.is_instance and entry.parent and entry.parent.original in selected:
             owner = entry.parent.original
+            # Blender can expose the evaluated tessellation of a single curve
+            # or text object as an instance of itself. to_mesh() includes it.
+            # Geometry Nodes instances can share the same original pointer,
+            # so do not use object identity alone to filter the graph.
+            if (owner.type in CONVERTIBLE and entry.object.type == "MESH" and entry.object.original == owner
+                    and not any(m.type == "NODES" for m in owner.modifiers)):
+                continue
             counts[owner] = counts.get(owner, 0) + 1
     return counts
 

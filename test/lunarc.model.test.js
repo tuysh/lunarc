@@ -481,6 +481,7 @@ test("map detects shape changes at constant counts and preserves smooth normals 
 	for (const [asset, count] of [["curve", 1], ["text", 2]]) {
 		const result = JSON.parse(ok(optional(asset, "--convert-curves"), options));
 		assert.equal(result.convertedCurves, count);
+		assert.equal(result.realizedInstances, 0);
 		assert.equal(result.meshCount, count);
 		assert.equal(result.reimport.geometry.corners, result.triangles * 3);
 	}
