@@ -36,6 +36,7 @@ Uso desde Linux
   lunarc lighting audit --input LUGAR     Revisa iluminación y materiales sin modificar el mapa
   lunarc lighting probe -o Medir.luau     Prepara una consulta de luz y cámara para Studio
   lunarc lighting trial exposure          Muestra un ensayo temporal para el cliente de Play
+  lunarc lighting viewer -o Luz.html      Marca una región en dos capturas para medirla
   lunarc lighting diff ANTES.png HOY.png  Compara luces y sombras en la misma zona
   lunarc profile probe --side client --scene RUTA --setup EQUIPO --build REV   Prepara una medición
   lunarc profile diff BASE CANDIDATA      Compara tiempos y memoria del mismo recorrido de Play

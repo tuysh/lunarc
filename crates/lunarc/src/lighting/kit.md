@@ -40,6 +40,8 @@ Los ensayos de posprocesado cubren `Lighting` y la cámara actual. La calidad gr
 
 ## 4. Comprueba el resultado
 
+Abre `Comparar.html` y elige tus dos PNG a la vez. Comprueba que A y B estén en el orden correcto. Mueve el divisor y arrastra un recuadro alrededor de la zona de interés. Copia el comando y ejecútalo en la carpeta de las capturas. También puedes medir directamente en la terminal.
+
 ```sh
 lunarc lighting diff Antes.png Durante.png
 lunarc lighting diff Antes.png Durante.png --region 80,40,200,120 --json

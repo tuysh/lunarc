@@ -23,6 +23,8 @@ pub struct Lighting {
 
 #[derive(Debug, usage_rs::Subcommands)]
 enum Action {
+	/// Crea un visor HTML local para elegir la región de `lighting diff`.
+	Viewer(Viewer),
 	/// Crea un taller de luz con un patio sin scripts, informe, ensayos y guía.
 	Kit(kit::Kit),
 	/// Muestra o guarda una consulta de solo lectura para la cámara actual y los materiales.
@@ -34,6 +36,15 @@ enum Action {
 	/// Compara la misma zona de dos capturas PNG con encuadre y calidad fijos.
 	Diff(capture::Diff),
 }
+
+#[derive(Debug, usage_rs::Args)]
+struct Viewer {
+	/// Archivo .html nuevo. Las capturas se eligen al abrirlo.
+	#[usage(long,short='o',value_name="ARCHIVO",value_hint=usage_rs::ValueHint::FilePath)]
+	output: PathBuf,
+}
+
+const VIEWER: &[u8] = include_bytes!("viewer.html");
 
 #[derive(Debug, usage_rs::Args)]
 struct Audit {
@@ -132,6 +143,11 @@ impl Lighting {
 	pub fn run(&self) -> Result<u8> {
 		match &self.command {
 			Action::Kit(kit) => kit.run(),
+			Action::Viewer(viewer) => {
+				stage::save(&viewer.output, VIEWER, "html")?;
+				writeln!(io::stdout(), "Visor listo. Abre el HTML y elige las dos capturas PNG.")?;
+				Ok(0)
+			}
 			Action::Probe(query) => query.run(),
 			Action::Trial(query) => query.run(),
 			Action::Audit(query) => {

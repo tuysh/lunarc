@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'">
+<title>Comparar luz · Lunarc</title>
+<style>
+:root{color-scheme:dark;--base:#121417;--line:#353940;--pale:#b6bdc5;--text:#f2f3f4;--fill:#1d2025;--gold:#ffca73;--mono:ui-monospace,'Liberation Mono',monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--base);color:var(--text);font:15px/1.48 system-ui,sans-serif}
+[hidden]{display:none!important}
+header,main,footer{width:min(1496px,94%);margin:auto}
+header,.bar,.label,.pair,.row,.tools,.logo,.source{display:flex;align-items:center;gap:12px}
+header,.bar,.label,footer{justify-content:space-between}
+header{padding:18px 0;border-bottom:1px solid var(--line)}
+.logo{font-weight:700;font-size:19px;letter-spacing:-.45px;gap:9px}
+.logo svg,.num,.letter{color:var(--gold)}
+.slash{padding:0 5px;color:#6a727c;font-weight:400}
+h1{font:500 17px/1.35 system-ui;letter-spacing:-.25px;margin:0}
+h2{font-size:16px;margin:0;font-weight:630;letter-spacing:-.2px}
+p{margin:0}
+svg{display:block;flex-shrink:0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;display:inline-flex;align-items:center;gap:7px;justify-content:center;border-radius:7px;border:1px solid #464e59;background:#252a31;padding:8px 13px;font-weight:590;font-size:14px;line-height:1.4}
+button:hover{background:#373e47}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+button:disabled{opacity:.55;cursor:default}
+.main{background:var(--gold);color:#23180b;border-color:transparent}
+.main:hover{background:#ffdb9f}
+.muted,small,footer{color:var(--pale);font-size:13px}
+main{padding:20px 0 12px}
+#alert{border-left:3px solid #ff937c;padding:9px 14px;background:#371d1f;color:#ffd5cd;margin-bottom:14px}
+#start{text-align:center;border:1px dashed #555f69;border-radius:14px;padding:clamp(20px,7vh,96px) 16px;margin:clamp(0px,5vh,60px) auto;max-width:950px;background:#181b1f}
+#start>svg{max-width:100%;margin:auto}
+#start h2{font-size:clamp(22px,3vw,32px);letter-spacing:-1px;line-height:1.25;margin:24px 0 10px}
+#start p{max-width:410px;margin:0 auto 22px;text-wrap:balance}
+#start button{padding:11px 21px;font-size:15px}
+#start small{display:block;margin-top:13px}
+body.drag main{outline:dashed 2px var(--gold);outline-offset:-4px}
+.bar{margin-bottom:15px;flex-wrap:wrap}
+.label{margin-bottom:8px}
+.source{min-width:0;overflow:hidden;gap:8px;flex:1}
+.letter,.pill{font:600 12px/1.2 var(--mono)}
+.letter{border:1px solid #876a40;border-radius:5px;padding:4px 6px;background:#2e281f}
+.source span:nth-of-type(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--pale)}
+.source b{font-weight:580;font-size:14px}
+.tools{gap:6px}
+.tools button{padding:7px 10px;font-size:13px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 298px;gap:20px}
+.monitor,aside{min-width:0}
+#mat{display:grid;place-items:center;background:#090a0c;border:1px solid var(--line);border-radius:9px;min-height:160px;overflow:hidden}
+#scene{position:relative;touch-action:none;cursor:crosshair;user-select:none;isolation:isolate}
+#scene img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;image-orientation:none}
+#split,#selection{position:absolute;pointer-events:none}
+#selection{outline:2px solid var(--gold);outline-offset:-2px;box-shadow:0 0 0 1px #121417a6,0 0 0 3px #fff4}
+#split{height:100%;width:2px;background:#fff;box-shadow:0 0 3px #0008;top:0;transform:translateX(-1px)}
+#split svg{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fafbfc;box-shadow:0 1px 5px #14141444;border-radius:100%;cursor:ew-resize;pointer-events:auto}
+#split.edge{display:none}
+#slider{flex:1;min-width:0;accent-color:var(--gold);cursor:ew-resize}
+.pair{padding:12px 0}
+.pair button{font-size:13px;min-width:38px}
+#center{font-family:var(--mono);font-weight:500;min-width:56px}
+aside{background:var(--fill);border:1px solid var(--line);padding:18px;border-radius:10px}
+aside p{line-height:1.5}
+section+section{margin-top:18px;padding-top:15px;border-top:1px solid var(--line)}
+#reset{border:0;padding:5px 6px;background:none;color:var(--gold);font-size:13px}
+#reset:hover{text-decoration:underline}
+.inputs,.crops{display:grid;gap:9px;grid-template-columns:1fr 1fr;margin-top:12px}
+.inputs label{font-size:12px;color:var(--pale);display:grid;gap:4px;min-width:0}
+input[type=number],textarea{font-family:var(--mono);font-size:14px;font-variant-numeric:tabular-nums;width:100%;min-width:0;padding:7px 8px;color:var(--text);background:#111316;border:1px solid #3b4149;border-radius:6px}
+canvas{background:#111316;display:block;width:100%;aspect-ratio:4/3;border-radius:5px;object-fit:contain;margin-bottom:5px}
+.crops>div{min-width:0}
+.crops small{font-size:12px}
+textarea{resize:none;line-height:1.46;font-size:13px;color:#f7d99f;margin:5px 0;display:block;white-space:pre-wrap;overflow-wrap:anywhere}
+#copy{width:100%;margin:4px 0 8px;padding:9px}
+#copyStatus:empty{display:none}
+#copyStatus{margin-bottom:6px;color:var(--gold)}
+#resolution{font:13px var(--mono)}
+#example{color:var(--gold)}
+footer{border-top:1px solid var(--line);padding:17px 0 23px;margin-top:14px;display:flex;gap:14px;flex-wrap:wrap}
+footer span{max-width:75ch}
+@media(max-width:990px){
+ .layout{display:block}
+ aside{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:16px}
+ section+section{margin-top:0;padding-top:0;border:0}
+ .tools{width:100%}
+ .source{flex:1 0 45%}
+ #copy{margin-top:11px}
+}
+@media(max-width:590px){
+ body{font-size:14px}
+ header,main,footer{width:92%}
+ .logo,.row{gap:6px}
+ h1{font-size:15px}.logo{font-size:16px}
+ header .muted span,.slash{display:none}
+ h1{border-left:1px solid var(--line);padding-left:9px}
+ .bar{gap:9px}
+ .source{flex:1 0 100%}
+ .pair{gap:7px}
+ .tools button{flex:1}
+ aside{display:block;padding:15px}
+ section+section{margin-top:17px;padding-top:15px;border-top:1px solid var(--line)}
+ footer{gap:8px}
+ .inputs{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ input[type=number]{padding:6px 3px;appearance:textfield;-moz-appearance:textfield}
+ input::-webkit-inner-spin-button{-webkit-appearance:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><svg width="29" height="29" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path fill="currentColor" d="M18 2a14 14 0 1 0 12 17A12.9 12.9 0 0 1 18 2Z"/><path fill="currentColor" d="M24 2.5 25.6 7 30 8.5 25.6 10 24 14.5 22.4 10 18 8.5 22.4 7Z"/></svg>Lunarc <span class="slash">/</span><h1>Comparar luz</h1></div>
+  <div class="row muted" title="Solo en este equipo"><svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>Solo en este equipo</span></div>
+</header>
+<main>
+  <input hidden id="files" type="file" accept="image/png,.png" multiple>
+  <p id="alert" role="alert" hidden></p>
+  <div id="start">
+    <svg width="300" height="152" viewBox="0 0 300 152" aria-hidden="true">
+      <defs>
+        <clipPath id="frame"><rect x="23" y="9" width="254" height="134" rx="10"/></clipPath>
+        <clipPath id="left"><path d="M23 9H150V143H23Z"/></clipPath>
+        <g id="court">
+          <path fill="currentColor" d="M47 122V54H243V122H217V80H175V122Z"/>
+          <path fill="#99562e" d="M42 46H248V54H42Z"/>
+          <path fill="#2b4949" d="M175 80H217V122H175Z"/>
+          <path fill="#376461" d="M190 94H210V122H190Z"/>
+          <path fill="#a78463" d="M104 56H243V67H114L143 113H132Z" opacity=".6"/>
+          <path fill="#bb9875" d="M23 122H277V143H23Z"/>
+          <path fill="#e5c093" d="M68 122H216L243 143H83Z"/>
+          <path fill="#665042" d="M166 119H220V122H166ZM162 125H225V128H162ZM158 131H231V134H158Z"/>
+          <circle cx="84" cy="115" r="21" fill="#206f70"/><circle cx="76" cy="105" r="6" fill="#d8fff0"/>
+        </g>
+      </defs>
+      <g clip-path="url(#frame)"><path fill="#81a9c5" d="M23 9H277V143H23Z"/>
+        <use href="#court" color="#f5d8ad"/>
+        <g clip-path="url(#left)"><path fill="#e4c59e" d="M23 9H150V143H23Z"/><circle fill="#fffae4" cx="84" cy="31" r="26"/><use href="#court" color="#fffae4"/><path fill="#fffbe7" opacity=".17" d="M23 9H150V143H23Z"/></g>
+      </g>
+      <rect x="148.5" y="1" width="3" height="150" rx="1.5" fill="#fff"/><circle cx="150" cy="77" r="14" fill="#fff"/><path d="m147 73-4 4 4 4m6-8 4 4-4 4" fill="none" stroke="#161c25" stroke-width="2"/>
+    </svg>
+    <h2>Compara el mismo encuadre</h2>
+    <p class="muted">Arrastra dos capturas PNG del mismo tamaño. Marca una zona para comprobar qué cambió al sol y en sombra.</p>
+    <button class="main open">Elegir dos capturas</button>
+    <small>PNG SDR · Hasta 24 megapíxeles y 64 MiB por archivo</small>
+  </div>
+  <div id="work" hidden>
+    <div class="bar">
+      <div class="source"><span class="letter">A</span><b>Antes</b><span id="aName"></span></div>
+      <div class="source"><span class="letter">B</span><b>Después</b><span id="bName"></span></div>
+      <div class="tools">
+        <button id="swap" title="Intercambiar antes y después">Invertir</button>
+        <button class="open">Abrir otras</button>
+        <button id="close">Cerrar</button>
+      </div>
+    </div>
+    <div class="layout">
+      <div class="monitor">
+        <div id="mat">
+          <div id="scene" role="img" aria-label="Comparación de las dos imágenes. Arrastra sobre ellas o usa las coordenadas para seleccionar una zona.">
+            <img id="b" alt="Después" draggable="false"><img id="a" alt="Antes" draggable="false">
+            <div id="selection"></div>
+            <div id="split"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="m13 11-5 5 5 5m6-10 5 5-5 5" fill="none" stroke="#111" stroke-width="2" stroke-linejoin="round"/></svg></div>
+          </div>
+        </div>
+        <div class="pair">
+          <button id="onlyA" title="Solo antes" aria-label="Ver solo antes">A</button>
+          <input id="slider" aria-label="Proporción de la captura inicial" type="range" min="0" max="100" value="50">
+          <button id="onlyB" title="Solo después" aria-label="Ver solo después">B</button>
+          <button id="center" aria-label="Centrar el divisor">50 %</button>
+        </div>
+        <div class="label"><small id="resolution"></small><small id="example" hidden>Práctica de Blender</small></div>
+        <p class="muted">Mueve el divisor para ver el cambio. Arrastra sobre la imagen para marcar la zona. Repite en la sombra para comprobar que se distinguen los escalones.</p>
+      </div>
+      <aside>
+        <section>
+          <div class="label"><h2>Región en píxeles</h2><button id="reset">Todo el cuadro</button></div>
+          <p class="muted">Origen en la esquina superior izquierda.</p>
+          <div class="inputs">
+            <label>X<input type="number" id="x" min="0" step="1" required></label>
+            <label>Y<input type="number" id="y" min="0" step="1" required></label>
+            <label>Ancho<input type="number" id="w" min="1" step="1" required></label>
+            <label>Alto<input type="number" id="h" min="1" step="1" required></label>
+          </div>
+          <div class="crops">
+            <div><canvas width="360" height="270" id="ca"></canvas><small>Antes</small></div>
+            <div><canvas width="360" height="270" id="cb"></canvas><small>Después</small></div>
+          </div>
+        </section>
+        <section>
+          <div class="label"><h2>Medir con Lunarc</h2></div>
+          <textarea id="cmd" rows="4" readonly spellcheck="false" aria-label="Comando para la terminal"></textarea>
+          <button class="main" id="copy"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M2 11V3a1 1 0 0 1 1-1h8"/></svg>Copiar comando</button>
+          <p id="copyStatus" class="muted" role="status"></p>
+          <p id="hint" class="muted">Ejecuta el comando en la carpeta de las capturas. Comparte el resultado JSON con tu agente.</p>
+        </section>
+      </aside>
+    </div>
+  </div>
+</main>
+<footer><span>Comprueba la misma hora, cámara y calidad gráfica en las dos tomas.</span><span>Lunarc · Iluminación</span></footer>
+<script type="application/json" id="exampleData">[]</script>
+<script>
+(()=>{
+"use strict";
+const el=id=>document.getElementById(id);
+const scene=el("scene"), slider=el("slider"), picker=el("files");
+const inputs=["x","y","w","h"].map(el);
+const area=el("selection"), split=el("split"), command=el("cmd");
+const alertBox=el("alert"), notice=el("copyStatus");
+const clamp=(value,max)=>Math.max(0,Math.min(max,value));
+let pair=[], width=0, height=0, region=[], gesture, generation=0;
+function error(message=""){
+  alertBox.hidden=!message;
+  alertBox.textContent=message;
+}
+function release(items){
+  for(const item of items) if(item.url.startsWith("blob:")) URL.revokeObjectURL(item.url);
+}
+function wipe(value){
+  const n=clamp(Math.round(value),100);
+  slider.value=String(n);
+  slider.setAttribute("aria-valuetext",n+" % antes, "+(100-n)+" % después");
+  split.style.left=n+"%";
+  split.classList.toggle("edge",n===0||n===100);
+  el("a").style.clipPath="inset(0 "+(100-n)+"% 0 0)";
+}
+function fit(){
+  if(!pair.length) return;
+  const scale=Math.min((el("mat").clientWidth-2)/width,Math.max(250,innerHeight*.69)/height);
+  scene.style.width=Math.max(1,width*scale)+"px";
+  scene.style.height=Math.max(1,height*scale)+"px";
+}
+function commandText(){
+  // Never interpolate arbitrary file names into a shell command.
+  const safe=pair[0].name!==pair[1].name && pair.every(p=>/^[\p{L}\p{N}._ ()-]+\.png$/iu.test(p.name));
+  const paths=safe?pair.map(p=>"'./"+p.name+"'").join(" "):"Antes.png Despues.png";
+  el("hint").textContent=safe?"Ejecuta el comando en la carpeta de las capturas. Comparte el resultado JSON con tu agente.":
+    "Para usar el comando, guarda copias con los nombres Antes.png y Despues.png en una misma carpeta.";
+  command.value="lunarc lighting diff "+paths+" --region "+region.join(",")+" --json";
+}
+function crop(id,img){
+  const c=el(id),ctx=c.getContext("2d");
+  const [x,y,w,h]=region,zoom=Math.min(c.width/w,c.height/h);
+  ctx.clearRect(0,0,c.width,c.height);
+  ctx.imageSmoothingEnabled=zoom<1;
+  ctx.drawImage(img,x,y,w,h,(c.width-w*zoom)/2,(c.height-h*zoom)/2,w*zoom,h*zoom);
+}
+function select(rect){
+  if(!pair.length) return;
+  const [x,y,w,h]=region=rect;
+  const maximum=[width-1,height-1,width-x,height-y];
+  inputs.forEach((input,i)=>{
+    input.max=String(maximum[i]);
+    input.value=String(rect[i]);
+  });
+  area.hidden=w===width&&h===height;
+  Object.assign(area.style,{left:(100*x/width)+"%",top:(100*y/height)+"%",width:(100*w/width)+"%",height:(100*h/height)+"%"});
+  crop("ca",pair[0].image);
+  crop("cb",pair[1].image);
+  commandText();
+  notice.textContent="";
+}
+function whole(){select([0,0,width,height])}
+function show(){
+  gesture=null;
+  for(const [index,id] of ["a","b"].entries()){
+    const item=pair[index];
+    el(id).src=item.url;
+    el(id+"Name").textContent=item.name;
+    el(id+"Name").title=item.name;
+  }
+  el("resolution").textContent=width+" × "+height+" px";
+  el("example").hidden=!pair[0].example;
+  el("start").hidden=true;
+  el("work").hidden=false;
+  fit();
+  wipe(50);
+}
+function closePair(){
+  generation++;
+  gesture=null;
+  release(pair);
+  pair=[];
+  for(const id of ["a","b"]){
+    el(id).removeAttribute("src");
+    el(id+"Name").textContent="";
+    el(id+"Name").title="";
+    el("c"+id).width=360;
+  }
+  command.value="";
+  inputs.forEach(input=>input.value="");
+  el("start").hidden=false;
+  el("work").hidden=true;
+  error();
+  document.querySelector(".open").focus();
+}
+function dimensions(w,h){
+  if(!w||!h||w*h>24e6||w>32768||h>32768) throw Error("Usa capturas de hasta 24 megapíxeles y 32 768 píxeles por lado.");
+}
+async function check(file){
+  if(!file||file.size>64*1024*1024) throw Error("Cada PNG debe ocupar como máximo 64 MiB.");
+  const view=new DataView(await file.slice(0,29).arrayBuffer());
+  if(view.byteLength!==29||view.getUint32(0)!==0x89504e47||view.getUint32(4)!==0x0d0a1a0a||
+     view.getUint32(8)!==13||view.getUint32(12)!==0x49484452||view.getUint8(24)>8) throw Error("Elige dos PNG SDR de 8 bits.");
+  const w=view.getUint32(16),h=view.getUint32(20);
+  dimensions(w,h);
+  return [w,h];
+}
+async function openPair(files,example=false){
+  const ticket=++generation, next=[];
+  error();
+  try{
+    if(files.length!==2) throw Error("Selecciona las dos capturas a la vez.");
+    for(const file of files){
+      if(!example&&!(file instanceof File)) throw Error("Elige archivos PNG de tu equipo.");
+      const expected=example?null:await check(file);
+      if(ticket!==generation) return;
+      const url=example?file.src:URL.createObjectURL(file.slice(0,file.size,"image/png"));
+      const image=new Image();
+      next.push({url,name:file.name,image,example});
+      image.src=url;
+      try { await image.decode(); }
+      catch { throw Error("No se pudo leer la imagen. Vuelve a exportarla como PNG SDR."); }
+      if(ticket!==generation) return;
+      dimensions(image.naturalWidth,image.naturalHeight);
+      if(expected && (expected[0]!==image.naturalWidth || expected[1]!==image.naturalHeight)) throw Error("Exporta los PNG sin rotación en los metadatos.");
+    }
+    const w=next[0].image.naturalWidth,h=next[0].image.naturalHeight;
+    if(w!==next[1].image.naturalWidth||h!==next[1].image.naturalHeight) throw Error("Ambas capturas deben tener las mismas dimensiones.");
+    release(pair);
+    pair=next;
+    width=w;
+    height=h;
+    show();
+    if(example && w===1280 && h===720) select([190,205,148,176]);
+    else whole();
+  }catch(cause){
+    if(ticket===generation) error(cause.message);
+  }finally{
+    if(pair!==next) release(next);
+  }
+}
+function move(event){
+  if(!gesture||event.pointerId!==gesture.id) return;
+  const box=scene.getBoundingClientRect();
+  const u=clamp((event.clientX-box.left)/box.width,1),v=clamp((event.clientY-box.top)/box.height,1);
+  if(gesture.wipe){
+    wipe(u*100);
+    return;
+  }
+  const x=Math.min(width-1,Math.floor(u*width)),y=Math.min(height-1,Math.floor(v*height));
+  if(gesture.x===undefined){gesture.x=x;gesture.y=y}
+  select([Math.min(gesture.x,x),Math.min(gesture.y,y),Math.abs(gesture.x-x)+1,Math.abs(gesture.y-y)+1]);
+}
+scene.addEventListener("pointerdown",event=>{
+  if(event.button!==0||gesture||!pair.length) return;
+  scene.setPointerCapture(event.pointerId);
+  gesture={id:event.pointerId,wipe:split.contains(event.target)};
+  move(event);
+});
+scene.addEventListener("pointermove",move);
+scene.addEventListener("pointerup",event=>{
+  move(event);
+  if(event.pointerId===gesture?.id) gesture=null;
+});
+for(const type of ["pointercancel","lostpointercapture"]){
+  scene.addEventListener(type,event=>{if(event.pointerId===gesture?.id) gesture=null});
+}
+for(const input of inputs) input.onchange=()=>{
+  const [x,y,w,h]=inputs.map((item,i)=>Number.isFinite(item.valueAsNumber)?Math.round(item.valueAsNumber):region[i]);
+  const left=clamp(x,width-1),top=clamp(y,height-1);
+  select([left,top,Math.max(1,clamp(w,width-left)),Math.max(1,clamp(h,height-top))]);
+};
+slider.oninput=()=>wipe(Number(slider.value));
+el("onlyA").onclick=()=>wipe(100);
+el("onlyB").onclick=()=>wipe(0);
+el("center").onclick=()=>wipe(50);
+el("reset").onclick=whole;
+el("swap").onclick=()=>{pair.reverse();show();select(region)};
+el("close").onclick=closePair;
+el("copy").onclick=async()=>{
+  try{
+    await navigator.clipboard.writeText(command.value);
+    notice.textContent="Comando copiado.";
+  }catch{
+    command.focus();
+    command.select();
+    notice.textContent="Usa la opción Copiar en el texto seleccionado.";
+  }
+};
+for(const button of document.querySelectorAll(".open")) button.onclick=()=>picker.click();
+picker.onchange=()=>{
+  const chosen=Array.from(picker.files);
+  picker.value="";
+  if(chosen.length) openPair(chosen);
+};
+document.ondragover=event=>{
+  event.preventDefault();
+  document.body.classList.add("drag");
+};
+document.ondragleave=event=>{if(!event.relatedTarget) document.body.classList.remove("drag")};
+document.ondrop=event=>{
+  event.preventDefault();
+  document.body.classList.remove("drag");
+  openPair(Array.from(event.dataTransfer.files));
+};
+if("ResizeObserver" in window) new ResizeObserver(fit).observe(el("mat"));
+window.addEventListener("resize",fit);
+// Only the downloadable exercise embeds the two example frames.
+const demo=JSON.parse(el("exampleData").textContent);
+if(demo.length===2&&demo.every(url=>url.startsWith("data:image/png;base64,"))){
+  openPair([{name:"A.png",src:demo[0]},{name:"B.png",src:demo[1]}],true);
+}
+})();
+</script>
+</body>
+</html>

@@ -84,6 +84,10 @@ Elige una hipótesis. `exposure` resta 0,5 EV y `sun` reduce `Brightness` un 15 
 
 ## Comparar las capturas
 
+Si necesitas las coordenadas, ejecuta `lunarc lighting viewer -o Comparar.html` o abre el comparador incluido en el taller. Elige los dos PNG a la vez. Comprueba el orden de antes y después. Arrastra el divisor para ver el cambio y dibuja un recuadro sobre la imagen. Puedes ajustar los campos numéricos con el teclado. La selección usa la resolución original aunque reduzcas la ventana.
+
+El HTML funciona sin red, no guarda las imágenes y prepara el comando con `--region` y `--json`. Ejecútalo dentro de la carpeta de las capturas. Si los archivos comparten nombre o usan caracteres especiales, el visor te propondrá nombres para dos copias. La terminal valida los PNG y calcula las métricas. El visor usa la interpretación de color del navegador.
+
 ```bash
 lunarc lighting diff Antes.png Durante.png
 lunarc lighting diff Antes.png Durante.png --region 120,60,220,140 -o Fachada.json

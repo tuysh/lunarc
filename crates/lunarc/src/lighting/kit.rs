@@ -37,6 +37,7 @@ impl Kit {
 			let mut bytes = serde_json::to_vec_pretty(&report)?;
 			bytes.push(b'\n');
 			fs::write(root.join("Informe.json"), bytes)?;
+			fs::write(root.join("Comparar.html"), super::VIEWER)?;
 			fs::write(
 				root.join("EMPIEZA.md"),
 				include_str!("kit.md").replace("__VERSION__", env!("CARGO_PKG_VERSION")),

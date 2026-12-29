@@ -436,9 +436,11 @@ test("the lighting kit builds a reproducible script-free practice place with sta
 	const kit = (f) => read("Patio al sol/" + f);
 	const sums = kit("SHA256SUMS");
 	assert.equal(sums, read("Otro/SHA256SUMS"));
-	assert.equal(sums.trim().split("\n").length, 17);
+	assert.equal(sums.trim().split("\n").length, 18);
 	const verify = spawnSync("sha256sum", ["-c", "SHA256SUMS"], { cwd: file("Patio al sol"), encoding: "utf8" });
 	assert.equal(verify.status, 0, verify.stderr + verify.stdout);
+	ok(["lighting", "viewer", "-o", "Local.html"]);
+	assert.equal(kit("Comparar.html"), read("Local.html"));
 	const xml = kit("Patio.rbxlx");
 	assert.doesNotMatch(
 		xml,
@@ -474,4 +476,27 @@ test("the lighting kit builds a reproducible script-free practice place with sta
 	assert.equal(cli([...generate, "atajo/Uno"]).status, 2);
 	assert.ok(!fs.existsSync(file("Otro/Uno")));
 	assert.equal(kit("SHA256SUMS"), sums);
+});
+
+test("the offline lighting viewer writes only a standalone HTML with no preset images or external requests", (t) => {
+	const { ok, read, file, cli } = sandbox(t);
+	const make = ["lighting", "viewer", "-o"];
+	ok([...make, "Mis pruebas.html"]);
+	const html = read("Mis pruebas.html");
+	assert.match(html, /default-src 'none'/);
+	assert.match(html, /img-src blob: data:/);
+	assert.match(html, /name="viewport"/);
+	assert.match(html, /id="exampleData">\[\]<\/script>/);
+	assert.match(html, /lunarc lighting diff /);
+	assert.match(html, /--region /);
+	assert.doesNotMatch(
+		html,
+		/https?:|XMLHttpRequest|fetch\(|WebSocket|innerHTML|eval\(|localStorage|document.cookie|src="[^"]+"/i,
+	);
+	const script = html.split("<script>")[1].split("</script>")[0];
+	const check = spawnSync(process.execPath, ["--check", "-"], { input: script, encoding: "utf8", timeout: 10000 });
+	assert.equal(check.status, 0, check.stderr);
+	fs.symlinkSync(file("Mis pruebas.html"), file("copia.html"));
+	for (const name of ["Mis pruebas.html", "copia.html", "Visor.png"]) assert.equal(cli([...make, name]).status, 2);
+	assert.equal(read("Mis pruebas.html"), html);
 });
