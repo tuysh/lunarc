@@ -194,3 +194,47 @@ test("pack selection works from the wizard and on existing projects, preserving 
 		assert.ok(status.skills.every((s) => s.state === "current" && s.path.startsWith(clients[client] + "/skills/")));
 	}
 });
+
+test("the Blender map skill installs optional local references and protects custom content and links", (t) => {
+	const { ok, cli, read, file, write } = sandbox(t);
+	const name = "lunarc-blender-map";
+	const folder = "costa/.agents/skills/" + name;
+	const topics = ["materiales", "formas", "studio"];
+	const selection = ["costa", "--only", name];
+	const install = ["skills", "install", ...selection];
+	const status = ["skills", "status", ...selection, "--json"];
+	const show = ["skills", "show", name];
+	const guide = ok(show);
+	assert.match(guide, /--bake 1024/);
+	assert.match(guide, /--compare/);
+	assert.match(guide, /--focus/);
+	assert.notEqual(cli([...show, "--reference", "../otro"]).status, 0);
+	assert.notEqual(cli(["skills", "show", "lunarc-context", "--reference", "studio"]).status, 0);
+	ok(["new", "costa", "--language", "luau", "--yes"]);
+	const preview = JSON.parse(ok([...install, "--dry-run", "--json"]));
+	assert.equal(preview.skills[0].references.length, 3);
+	assert.ok(!fs.existsSync(file(folder)));
+	ok(install);
+	const entry = JSON.parse(ok(status)).skills[0];
+	assert.ok(entry.references.every((ref) => ref.state === "current"));
+	for (const topic of topics) {
+		const path = "references/" + topic + ".md";
+		assert.ok(guide.includes("(" + path + ")"));
+		assert.equal(read(folder, path), ok([...show, "--reference", topic]));
+	}
+	const omitted = folder + "/references/formas.md";
+	fs.unlinkSync(file(omitted));
+	assert.equal(cli(status).status, 1);
+	ok(install);
+	assert.ok(fs.existsSync(file(omitted)));
+	write(omitted, "Instrucciones del equipo\n");
+	assert.equal(cli([...install, "--update"]).status, 1);
+	assert.equal(read(omitted), "Instrucciones del equipo\n");
+	fs.unlinkSync(file(omitted));
+	fs.symlinkSync(file("outside"), file(omitted));
+	assert.equal(cli([...install, "--update"]).status, 1);
+	assert.ok(!fs.existsSync(file("outside")));
+	fs.renameSync(file(folder, "references"), file("mine"));
+	fs.symlinkSync(file("mine"), file(folder, "references"));
+	assert.equal(cli(install).status, 1);
+});

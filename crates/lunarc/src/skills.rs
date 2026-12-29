@@ -13,7 +13,30 @@ use crate::{Result, prompt};
 
 mod catalog;
 
-use catalog::{CATALOG, Pack, Skill, find};
+use catalog::{CATALOG, Pack, find};
+
+// Short entry points stay cheap to load. A client can open just one of the
+// static Markdown references when it needs that part of the workflow.
+fn references(name: &str) -> &'static [(&'static str, &'static str)] {
+	if name == "lunarc-blender-map" {
+		&[
+			(
+				"materiales",
+				include_str!("../templates/skills/lunarc-blender-map/references/materiales.md"),
+			),
+			(
+				"formas",
+				include_str!("../templates/skills/lunarc-blender-map/references/formas.md"),
+			),
+			(
+				"studio",
+				include_str!("../templates/skills/lunarc-blender-map/references/studio.md"),
+			),
+		]
+	} else {
+		&[]
+	}
+}
 
 #[derive(Debug, usage_rs::Args)]
 pub struct Skills {
@@ -58,6 +81,9 @@ struct Show {
 	/// Nombre de la guía incluida en Lunarc.
 	#[usage(arg, complete = catalog::names)]
 	name: String,
+	/// Lee solo una referencia de la guía, por ejemplo materiales, formas o studio.
+	#[usage(long, value_name = "TEMA")]
+	reference: Option<String>,
 }
 
 #[derive(Debug, usage_rs::Args)]
@@ -98,7 +124,18 @@ impl Skills {
 				Some(&search.query),
 				search.options.json,
 			)?,
-			Action::Show(show) => write!(io::stdout(), "{}", find(&show.name)?.text)?,
+			Action::Show(show) => {
+				let skill = find(&show.name)?;
+				let text = if let Some(topic) = show.reference {
+					references(skill.name)
+						.iter()
+						.find_map(|(name, text)| (*name == topic).then_some(*text))
+						.ok_or("Referencia desconocida. Consulta las referencias de la guía con skills show NOMBRE.")?
+				} else {
+					skill.text
+				};
+				write!(io::stdout(), "{text}")?;
+			}
 			Action::Status(selection) => return selection.run(None),
 			Action::Install(install) => return install.selection.run(Some(&install)),
 		}
@@ -135,7 +172,7 @@ impl Selection {
 			}
 		}
 		Ok(u8::from(
-			blocked || (!install && plan.entries.iter().any(|entry| entry.state == State::Missing)),
+			blocked || (!install && plan.documents().any(|entry| entry.state == State::Missing)),
 		))
 	}
 }
@@ -218,6 +255,14 @@ enum State {
 #[derive(Serialize)]
 struct Entry {
 	name: &'static str,
+	#[serde(flatten)]
+	main: Document,
+	#[serde(skip_serializing_if = "Vec::is_empty")]
+	references: Vec<Document>,
+}
+
+#[derive(Serialize)]
+struct Document {
 	path: PathBuf,
 	state: State,
 	#[serde(skip)]
@@ -245,13 +290,20 @@ impl Plan {
 			if !single.map_or_else(|| pack.includes(skill), |wanted| wanted.name == skill.name) {
 				continue;
 			}
-			let path = Path::new(folder).join("skills").join(skill.name).join("SKILL.md");
-			let state = inspect(root, &path, skill)?;
+			let path = Path::new(folder).join("skills").join(skill.name);
+			let document = |path: PathBuf, text: &'static str| -> Result<Document> {
+				let state = inspect(root, &path, skill.name, text)?;
+				Ok(Document { path, state, text })
+			};
+			let main = document(path.join("SKILL.md"), skill.text)?;
+			let mut extra = Vec::new();
+			for (name, text) in references(skill.name) {
+				extra.push(document(path.join("references").join(format!("{name}.md")), text)?);
+			}
 			entries.push(Entry {
 				name: skill.name,
-				path,
-				state,
-				text: skill.text,
+				main,
+				references: extra,
 			});
 		}
 		Ok(Self {
@@ -260,9 +312,14 @@ impl Plan {
 		})
 	}
 
-	fn blocked(&self, update: bool) -> Option<&Path> {
+	fn documents(&self) -> impl Iterator<Item = &Document> {
 		self.entries
 			.iter()
+			.flat_map(|e| std::iter::once(&e.main).chain(&e.references))
+	}
+
+	fn blocked(&self, update: bool) -> Option<&Path> {
+		self.documents()
 			.find(|entry| {
 				matches!(entry.state, State::Blocked | State::Custom) || (!update && entry.state == State::Outdated)
 			})
@@ -270,35 +327,37 @@ impl Plan {
 	}
 
 	fn write(&mut self) -> Result<()> {
-		for entry in &mut self.entries {
-			if !matches!(entry.state, State::Missing | State::Outdated) {
-				continue;
-			}
-			let file = self.root.join(&entry.path);
-			let skill = find(entry.name)?;
-			if inspect(&self.root, &entry.path, skill)? != entry.state {
-				return Err(format!("Cambió {} durante la instalación.", file.display()).into());
-			}
-			let parent = file.parent().ok_or("Falta la carpeta de la skill.")?;
-			fs::create_dir_all(parent)?;
-			let mut tmp = NamedTempFile::new_in(parent)?;
-			tmp.write_all(entry.text.as_bytes())?;
-			if entry.state == State::Outdated {
-				if inspect(&self.root, &entry.path, skill)? != State::Outdated {
-					return Err(format!("Cambió {} durante la actualización.", file.display()).into());
+		for guide in &mut self.entries {
+			// Publish the entry point last, after its references have been written.
+			for entry in guide.references.iter_mut().chain(std::iter::once(&mut guide.main)) {
+				if !matches!(entry.state, State::Missing | State::Outdated) {
+					continue;
 				}
-				tmp.persist(file)?;
-				entry.state = State::Updated;
-			} else {
-				tmp.persist_noclobber(file)?;
-				entry.state = State::Installed;
+				let file = self.root.join(&entry.path);
+				if inspect(&self.root, &entry.path, guide.name, entry.text)? != entry.state {
+					return Err(format!("Cambió {} durante la instalación.", file.display()).into());
+				}
+				let parent = file.parent().ok_or("Falta la carpeta de la skill.")?;
+				fs::create_dir_all(parent)?;
+				let mut tmp = NamedTempFile::new_in(parent)?;
+				tmp.write_all(entry.text.as_bytes())?;
+				if entry.state == State::Outdated {
+					if inspect(&self.root, &entry.path, guide.name, entry.text)? != State::Outdated {
+						return Err(format!("Cambió {} durante la actualización.", file.display()).into());
+					}
+					tmp.persist(file)?;
+					entry.state = State::Updated;
+				} else {
+					tmp.persist_noclobber(file)?;
+					entry.state = State::Installed;
+				}
 			}
 		}
 		Ok(())
 	}
 
 	fn print(&self, out: &mut impl Write, preview: bool) -> Result<()> {
-		for entry in &self.entries {
+		for entry in self.documents() {
 			let label = match entry.state {
 				State::Missing if preview => "Se crearía",
 				State::Missing => "Falta",
@@ -325,7 +384,7 @@ impl Plan {
 }
 
 /// Inspect each component beneath the selected project without reading through links.
-fn inspect(root: &Path, relative: &Path, skill: &Skill) -> Result<State> {
+fn inspect(root: &Path, relative: &Path, name: &str, text: &str) -> Result<State> {
 	let mut path = root.to_owned();
 	let mut parts = relative.iter().peekable();
 	while let Some(part) = parts.next() {
@@ -340,15 +399,18 @@ fn inspect(root: &Path, relative: &Path, skill: &Skill) -> Result<State> {
 				return Ok(State::Custom);
 			}
 			let contents = fs::read(path)?;
-			if contents == skill.text.as_bytes() {
+			if contents == text.as_bytes() {
 				return Ok(State::Current);
+			}
+			if !relative.ends_with("SKILL.md") {
+				return Ok(State::Custom);
 			}
 			// Only trust hashes shipped in the binary, never a stamp from the checkout.
 			let fingerprint = crate::sha256(&contents)?;
-			return Ok(match (skill.name, fingerprint.as_str()) {
-				("lunarc-modeling", "d6c7640b47b3416b828756706d83db86919b732b963a0c05b4861ec0a0c7c33a") => {
-					State::Outdated
-				} // v0.12.0
+			return Ok(match (name, fingerprint.as_str()) {
+				// Unedited copies of modeling v0.12.0 and blender-map v0.15.0.
+				("lunarc-modeling", "d6c7640b47b3416b828756706d83db86919b732b963a0c05b4861ec0a0c7c33a")
+				| ("lunarc-blender-map", "b4c1b8a51e90fd438ea1601a8d6d0d2e16c4455d41a788180f1f67224a70bac4") => State::Outdated,
 				_ => State::Custom,
 			});
 		}

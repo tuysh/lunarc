@@ -8,7 +8,10 @@ lunarc skills search "móvil"
 lunarc skills search "mapa de Blender a Studio"
 lunarc skills list --pack design
 lunarc skills show lunarc-playtest
+lunarc skills show lunarc-blender-map --reference materiales
 ```
+
+La guía de mapas instala tres referencias de texto en su propia carpeta `references/`. La principal permite elegir entre [materiales](../crates/lunarc/templates/skills/lunarc-blender-map/references/materiales.md), [formas](../crates/lunarc/templates/skills/lunarc-blender-map/references/formas.md) y [Studio](../crates/lunarc/templates/skills/lunarc-blender-map/references/studio.md) según el problema. Usa `--reference materiales`, `--reference formas` o `--reference studio` para leer solo una. Para renovar una copia intacta de la versión 0.15.0 usa `lunarc skills install --only lunarc-blender-map --update`. Se comprueban los cambios locales de cada archivo antes de instalar.
 
 `list` sin filtros muestra todo el catálogo. `search` compara palabras del nombre, la descripción y los temas sin distinguir mayúsculas ni tildes. Escribe varias palabras entre comillas. Los dos comandos aceptan `--pack` y `--json`. El JSON incluye `name`, `description`, `pack` y `bytes` para cada resultado. Para leer las instrucciones completas usa `show`.
 

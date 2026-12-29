@@ -1,15 +1,15 @@
 ---
 name: lunarc-blender-map
-description: Pasar un mapa de Blender a Roblox Studio. Usar con escenas .blend, zonas GLB, escala, colisiones, streaming o secciones desplazadas al importar.
+description: Pasar un mapa de Blender a Roblox Studio y diagnosticar texturas perdidas, materiales, cambios de forma, escala, colisiones o zonas desplazadas.
 ---
 
-# De Blender a un lugar jugable
+# De Blender a Studio
 
-1. Trabaja sobre una copia de confianza. Elige dos hitos y una medida conocida en studs. Agrupa las mallas estáticas en colecciones por zona. Mantén un origen común y separa personajes, puertas animadas, scripts e iluminación.
-2. Usa vacíos de tipo Cube llamados `COL_Suelo` o `SPAWN_Inicio` para superficies de colisión y aparición. Revisa `lunarc model map Mundo.blend --dry-run`. Si las zonas cuelgan de una colección, añade `--collection Mundo`. Para una unidad por stud usa `--studs-per-unit 1`. Evita convertir dos veces.
-3. Corrige los avisos en la copia y repite con `-o Entrega` en lugar de `--dry-run`. Comprueba centros, tamaños y resultados de reimportación en `map.json`. Abre `Maqueta.rbxlx` por separado. Las cajas aproximan la geometría.
-4. En una copia de Studio usa **File → Import**. Elige `Mapa.glb` o las zonas, nunca ambos. Desactiva **Upload to Roblox** para probar. Activa **Add to Workspace**, **Insert Using Scene Position**, **Set Pivot to Scene Origin** y **Anchored**. Usa metros y desactiva **Merge Meshes**.
-5. Compara los hitos. Ofrece revisar la selección con `Comprobar.luau`. Sigue `IMPORTAR.md` para aplicar los volúmenes sin duplicar colisiones. Prueba con un avatar en las uniones, escaleras, reaparición y límites de streaming.
-6. Distingue las comprobaciones locales de la partida real. No publiques recursos ni modifiques lugares compartidos sin autorización. Una subida MCP no coloca las piezas en Workspace.
+1. Trabaja sobre una copia de confianza. Registra dos hitos, una medida en studs y capturas de referencia. Conserva el origen común. Agrupa las mallas estáticas por colecciones. Separa rigs y animaciones.
+2. Ejecuta `lunarc model map Mundo.blend --dry-run`. Si procede añade `--collection Mundo` o `--studs-per-unit 1`. Comprueba las piezas ocultas. Consulta [formas](references/formas.md) si cambian una curva, silueta, normal o modificador.
+3. Revisa las imágenes y los canales de cada material. Studio espera un material y una UV por malla. Con `MAP_BAKE_REQUIRED` consulta [materiales](references/materiales.md) y prueba `--bake 1024` en la copia. El horneado es una aproximación.
+4. Repite sin `--dry-run` y añade `-o Entrega --compare`. Abre `Comparar.html`, revisa las tres vistas y amplía bordes y costuras. `Vista.html` muestra colores base. `Maqueta.rbxlx` usa cajas para ensayar el recorrido.
+5. Sigue `IMPORTAR.md` en una copia de Studio. Importa `Mapa.glb` o las zonas, nunca ambos. Desactiva la subida. Usa metros, conserva la posición de escena y evita fusionar mallas. Revisa `SurfaceAppearance`, opacidad y puertas en Studio.
+6. Sigue [montaje y pruebas](references/studio.md) y ejecuta `lunarc model verify Entrega --input Copia.rbxlx`. Acota un fallo con `lunarc context --from Entrega/map.json --focus Z002_0001`. Prueba con un avatar.
 
-[Importador](https://create.roblox.com/docs/studio/importer) · [Unidades](https://create.roblox.com/docs/physics/units)
+Separa resultados de Blender, de la copia guardada y de Studio real. Informa de diferencias y zonas pendientes. No prometas una conversión idéntica ni publiques recursos sin autorización.

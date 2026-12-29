@@ -97,7 +97,7 @@ pub(super) const CATALOG: &[Skill] = &[
 		Design,
 		"blender-map",
 		"Pasar un mapa de Blender a Roblox Studio por zonas GLB",
-		"mapas importar convertir exportar escena coleccion colisiones escala coordenadas maqueta streaming spawn rbxlx"
+		"mapas importar convertir exportar escena coleccion colisiones escala coordenadas maqueta streaming spawn rbxlx fidelidad horneado bake normales texturas materiales pbr transparencia gltf formas"
 	),
 	skill!(
 		Design,
