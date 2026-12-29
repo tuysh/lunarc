@@ -46,8 +46,11 @@ def render(objects, output, view, resolution, transparent, samples, *, meters=1.
             if slot.link == "OBJECT" and index < len(mesh.materials):
                 mesh.materials[index] = slot.material
         copy = bpy.data.objects.new(obj.name, mesh)
-        scene.collection.objects.link(copy)
+        # Object Info reads these values from the object, not its mesh.
+        copy.color = evaluated.color[:]
+        copy.pass_index = evaluated.pass_index
         copy.matrix_world = evaluated.matrix_world
+        scene.collection.objects.link(copy)
         points.extend(copy.matrix_world @ v.co for v in mesh.vertices)
     if not points:
         raise ValueError("No hay vértices visibles para la vista previa.")

@@ -195,8 +195,11 @@ def flatten(mesh, obj, name, resolution):
     scene.cycles.samples = 2
     scene.cycles.use_denoising = False
     clone = bpy.data.objects.new(name + "_bake", mesh)
-    scene.collection.objects.link(clone)
+    # A shared shader can give each object a different tint or pass index.
+    clone.color = obj.color[:]
+    clone.pass_index = obj.pass_index
     clone.matrix_world = obj.matrix_world.copy()
+    scene.collection.objects.link(clone)
     used = sorted({face.material_index for face in mesh.polygons})
     source_uv = next((layer.name for layer in mesh.uv_layers if layer.active_render), None)
     try:

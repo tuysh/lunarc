@@ -140,6 +140,18 @@ else:
     m.blend_method = "BLEND"
 save("cutout")
 
+# Comparing two white copies misses the loss of a per-object color. Check the
+# expected red pixels of the delivered image independently in lunarc.channels.
+o = start()
+m, b = surface(o)
+o.color = (0.8, 0.025, 0.05, 1)
+o.pass_index = 17
+info = m.node_tree.nodes.new("ShaderNodeObjectInfo")
+m.node_tree.links.new(info.outputs["Color"], b.inputs["Base Color"])
+save("tint")
+m.node_tree.links.new(info.outputs["Random"], b.inputs["Base Color"])
+save("random")
+
 o = start()
 m, b = surface(o)
 tex = pattern(m, "color")

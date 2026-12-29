@@ -467,6 +467,12 @@ test("map catches procedural channels, extra UVs and several materials before wr
 			}
 		}
 	}
+	ok(args("tint", "--bake", "128", "--strict", "-o", "tint"), options);
+	const unstable = cli(args("random", "--dry-run"), options);
+	assert.equal(unstable.status, 1);
+	const issues = JSON.parse(unstable.stdout).issues;
+	assert.ok(issues.some(issue => issue.code === "MAP_SHADER" && issue.message.includes("Random")));
+	assert.ok(!issues.some(issue => issue.code === "MAP_BAKE_REQUIRED"));
 	const channels = spawnSync(blender, ["-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "4",
 		"--python", path.join(import.meta.dirname, "lunarc.channels.py"), "--",
 		path.resolve(import.meta.dirname, "../crates/lunarc/templates/model"), dir], { encoding: "utf8", ...options });

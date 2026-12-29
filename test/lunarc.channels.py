@@ -4,12 +4,15 @@ from pathlib import Path
 import struct
 import sys
 
+import numpy as np
+
 sys.dont_write_bytecode = True
 source, directory = sys.argv[-2:]
 sys.path.insert(0, source)
 import audit
 import driver
 import map_channels
+import map_material
 
 folder = Path(directory)
 
@@ -45,3 +48,13 @@ check("pbr", [(lambda m: m.pop("normalTexture"), "normales"),
               (change_roughness, "rugosidad"),
               (lambda m: m["pbrMetallicRoughness"].update(metallicFactor=0.25), "metal")])
 check("alpha", [(lambda m: m.update(alphaMode="OPAQUE"), "transparencia")])
+
+driver.load(folder / "tint" / "Mapa.glb")
+_, shader = map_material.shader(audit.select(None)[0][0].active_material)
+image = map_material.direct(shader.inputs["Base Color"], "color")[0].image
+pixels = np.empty(len(image.pixels), dtype=np.float32)
+image.pixels.foreach_get(pixels)
+rgb = pixels.reshape(-1, 4)[:, :3]
+red = rgb[rgb[:, 0] > 0.75]  # Ignore unused pixels outside the UV islands.
+assert len(red) > 0.15 * len(rgb), len(red)
+assert np.max(np.abs(red - (0.8, 0.025, 0.05))) < 0.015, np.mean(red, axis=0)

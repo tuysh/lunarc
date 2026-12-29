@@ -72,6 +72,20 @@ expect("UV originales")
 group.links.new(incoming.outputs[0], outgoing.inputs[0])
 expect()
 
+tree.links.new(coord.outputs["Reflection"], router.inputs[0])
+expect("depende de la vista")
+info = tree.nodes.new("ShaderNodeObjectInfo")
+tree.links.new(info.outputs["Random"], router.inputs[0])
+expect("Random")
+tree.links.new(info.outputs["Color"], router.inputs[0])
+expect()
+attribute = tree.nodes.new("ShaderNodeAttribute")
+attribute.attribute_type = "OBJECT"
+tree.links.new(attribute.outputs["Color"], router.inputs[0])
+expect("atributo")
+tree.links.new(info.outputs["Object Index"], router.inputs[0])
+expect()
+
 second = tree.nodes.new("ShaderNodeOutputMaterial")
 second.target = "CYCLES"
 second.is_active_output = True

@@ -122,6 +122,14 @@ def check_inputs(shader_node, mesh, errors):
             needs_uv = True
         elif kind == "NORMAL_MAP" and node.space == "TANGENT":
             needs_uv = True
+        elif kind == "OBJECT_INFO" and source.name == "Random":
+            errors.add("Object Info → Random cambia al duplicar la pieza. Fija el valor en una copia antes de hornear.")
+        elif (kind in {"FRESNEL", "LAYER_WEIGHT", "LIGHT_PATH", "CAMERA"}
+              or kind == "TEX_COORD" and source.name in {"Camera", "Window", "Reflection"}
+              or kind == "NEW_GEOMETRY" and source.name in {"Backfacing", "Incoming"}):
+            errors.add("El material depende de la vista o del rayo. Prepara una textura fija en la copia.")
+        elif kind == "ATTRIBUTE" and node.attribute_type in {"OBJECT", "INSTANCER", "VIEW_LAYER"}:
+            errors.add("Fija el atributo del objeto, la instancia o la capa como un valor o una imagen en la copia.")
         if needs_uv:
             name = getattr(node, "uv_map", "") or active_uv
             if not name:
@@ -210,7 +218,7 @@ def plan(objects, report, resolution):
             report["issues"].append(audit.issue("MAP_SHADER", text, obj.name, error=True))
         for text in warnings:
             report["issues"].append(audit.issue("MAP_SAMPLING", text, obj.name))
-        if material["reasons"]:
+        if material["reasons"] and not errors:
             needs.add(obj.name)
             if resolution:
                 continue
