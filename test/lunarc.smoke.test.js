@@ -87,6 +87,7 @@ test("the actual probes distinguish errors, missing and ambiguous instances, tim
 	}
 	for (const [mode, state] of [
 		["drop", "timeout"], ["alone", "timeout"], ["two", "conflict"], ["wrong", "conflict"],
+		["fleeting", "conflict"], ["left", "conflict"],
 		["edit", "incomplete"], ["live", "incomplete"],
 	]) {
 		const log = simulate(mode);
@@ -137,7 +138,7 @@ test("a read-only MCP client can only review the pre-bound Play copy and never o
 	const tool = specs.find(entry => entry.name === "lunarc_smoke");
 	assert.ok(tool.annotations.readOnlyHint);
 	assert.equal(tool.inputSchema.additionalProperties, false);
-	assert.deepEqual(tool.inputSchema.properties, {});
+	assert.deepEqual(Object.keys(tool.inputSchema.properties), ["cursor"]);
 	assert.ok(!JSON.parse(ok(["agent", "--log", "Play.log", "--list"], { cwd })).some(entry => entry.name === tool.name));
 	const config = JSON.parse(ok([...flags, "--config", "json"], { cwd }));
 	assert.deepEqual(config.mcpServers.lunarc.args.slice(-4), ["--log", output, "--smoke", folder]);
@@ -250,4 +251,99 @@ test("explicit local launch targets only the new copy and automatic Studio log d
 	fs.symlinkSync(file("Tux Blox/RobloxStudio/logs/1_Studio_Test.log"), file("Juego/link.log"));
 	assert.equal(run(["check", folder, "--file", "link.log"], 2).state, "invalid");
 	assert.equal(run(["check", folder, "--wait", "181"], 2).state, "invalid");
+});
+
+test("the XML copy preserves every original byte including unknown terrain, CDATA and loading-screen settings", t => {
+	const { prepare, original, copy, file, run } = sample(t);
+	const scene = '<Item class="Workspace" referent="w"><Properties><string name="Name">Workspace</string></Properties>' +
+		'<Item class="Terrain" referent="ter"><Properties><string name="Name">Terrain</string>' +
+		'<AssetContentMap name="VoxelGridAssetContentMap">[{"key":"example","data":"Um9qbyBpcyBjb29sIQ=="}]</AssetContentMap>' +
+		'</Properties></Item></Item>' +
+		'<Item class="ReplicatedFirst" referent="first"><Properties><string name="Name">ReplicatedFirst</string></Properties>' +
+		'<Item class="LocalScript" referent="intro"><Properties><string name="Name">Intro</string>' +
+		'<string name="Source"><![CDATA[-- </Item> <Item class="ServerScriptService"> ©\nprint("carga")\n]]></string>' +
+		'</Properties></Item></Item>';
+	const bytes = fs.readFileSync(original, "utf8").replace("</roblox>", scene + "</roblox>");
+	fs.writeFileSync(original, bytes);
+	const { trial } = prepare();
+	const text = fs.readFileSync(copy, "utf8");
+	assert.ok(text.includes(scene));
+	// The two observers are the only insertions when the destination services exist.
+	const pattern = new RegExp('<Item class="(?:LocalScript|Script)" referent="LunarcSmoke_' + trial.id + '_(?:client|server)">[\\s\\S]*?</Item>', "g");
+	assert.equal(text.match(pattern).length, 2);
+	assert.equal(text.replace(pattern, ""), bytes);
+	assert.equal(fs.readFileSync(original, "utf8"), bytes);
+	// No script services in this scene. Add just the missing containers.
+	const minimal = '<roblox version="4">' + scene + '</roblox>';
+	fs.writeFileSync(original, minimal);
+	prepare("Vacío");
+	const other = fs.readFileSync(file("Juego/Vacío/Play.rbxlx"), "utf8");
+	assert.ok(other.startsWith('<roblox version="4">' + scene));
+	assert.ok(other.includes('class="StarterPlayerScripts"'));
+	assert.ok(other.includes('class="ServerScriptService"'));
+	assert.equal(fs.readFileSync(original, "utf8"), minimal);
+	const two = minimal.replace("</roblox>", '<Item class="ServerScriptService" referent="s1"></Item>' +
+		'<Item class="ServerScriptService" referent="s2"></Item></roblox>');
+	fs.writeFileSync(original, two);
+	assert.equal(run(["prepare", "-o", "Duplicado"], 2).state, "invalid");
+	assert.ok(!fs.existsSync(file("Juego/Duplicado")));
+});
+
+test("the Play cursor requires a new session and a later partial start suppresses an earlier success", t => {
+	const { prepare, run, check, simulate, file, cwd, ok, cli } = sample(t);
+	const plan = prepare();
+	const body = simulate("happy");
+	const next = body.replaceAll("11111111", "bbbbbbbb");
+	const other = body.replaceAll(plan.trial.id, "a".repeat(32));
+	const result = check(body, 0);
+	assert.equal(result.place, "main");
+	assert.equal(result.passed, true);
+	assert.equal(plan.passed, false);
+	assert.equal(plan.phase, "prepared");
+	assert.match(result.nextCursor, /^[0-9a-f]{24}$/);
+	const [start, ready] = body.split("\n");
+	for (const [input, phase] of [["", "awaitingServer"], [start + "\n", "awaitingClient"],
+		[start + "\n" + ready + "\n", "awaitingResult"], [body + next.split("\n")[0], "partialLine"]]) {
+		const report = check(input);
+		assert.equal(report.phase, phase);
+		assert.equal(report.passed, false);
+		const context = cli(["context", "--from", "-", "--json"], { cwd, input: JSON.stringify(report) });
+		assert.equal(context.status, 1);
+		const digest = JSON.parse(context.stdout);
+		assert.ok(digest.summary.includes(phase));
+	}
+	assert.equal(check(other + body, 0).state, "passed");
+	assert.equal(check(body + other).state, "superseded");
+	assert.equal(check(body + next).state, "invalid");
+	const args = ["check", folder, "--file", "-", "--cursor", result.nextCursor];
+	assert.equal(run(args, 1, { input: body }).state, "incomplete");
+	assert.equal(run(args, 1, { input: next }).phase, "cursorLost");
+	assert.equal(run(args, 1, { input: body + body }).state, "invalid");
+	const current = run(args, 0, { input: body + next });
+	assert.notEqual(current.nextCursor, result.nextCursor);
+	fs.writeFileSync(file("Juego/Play.log"), body + next);
+	const rpc = JSON.parse(ok(["agent", "--log", "Play.log", "--smoke", folder], {
+		cwd, input: call(1, { cursor: result.nextCursor }),
+	}));
+	assert.deepEqual(rpc.result.structuredContent, current);
+});
+
+test("MCP names the bound map in a multi-place game and never treats preparation as evidence of gameplay", t => {
+	const { file, ok, write } = sandbox(t);
+	ok(["new", "Juego", "--language", "luau", "--template", "multiplace", "--yes"]);
+	const cwd = file("Juego");
+	ok(["build"], { cwd });
+	const plan = JSON.parse(ok(["smoke", "prepare", "--place", "lobby", "-o", "Vestíbulo", "--json"], { cwd }));
+	const prefix = "LunarcSmoke1/" + plan.trial.id + "/" + "a".repeat(32) + "/";
+	write("Juego/Play.log", ["start", "ready", "result/ok/ok"].map(s => prefix + s + "\n").join(""));
+	const project = JSON.parse(call(1, { place: "game" }));
+	project.params.name = "lunarc_project";
+	const [brief, evidence] = ok(["agent", "--log", "Play.log", "--smoke", "Vestíbulo"], {
+		cwd, input: JSON.stringify(project) + "\n" + call(2),
+	}).trim().split("\n").map(s => JSON.parse(s).result.structuredContent);
+	assert.equal(brief.smokePlace, "lobby");
+	assert.equal(evidence.place, "lobby");
+	assert.equal(evidence.serverPath, false);
+	assert.equal(evidence.clientPath, false);
+	assert.match(evidence.hint, /No se exigieron/);
 });

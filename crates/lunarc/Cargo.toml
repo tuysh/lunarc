@@ -17,6 +17,7 @@ imagesize.workspace = true
 jiff.workspace = true
 jsonc-parser.workspace = true
 notify.workspace = true
+quick-xml.workspace = true
 rmp-serde.workspace = true
 serde.workspace = true
 serde_json.workspace = true

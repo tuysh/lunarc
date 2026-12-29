@@ -52,6 +52,20 @@ fn instrument(stage: &Path, settings: &Settings, id: &str, bytes: &[u8]) -> Resu
 	params["id"] = json!(id);
 	fs::write(stage.join("settings.json"), serde_json::to_vec(&params)?)?;
 	fs::write(stage.join("instrument.luau"), include_str!("instrument.luau"))?;
+	run_lune(stage)?;
+	let file = stage.join("trial");
+	if settings.xml {
+		fs::write(&file, super::xml::insert(stage, id, bytes)?)?;
+		run_lune(stage)?;
+	}
+	let meta = fs::symlink_metadata(&file)?;
+	if !meta.is_file() || meta.len() == 0 || meta.len() > LIMIT {
+		return Err("Lune no generó una copia válida de hasta 100 MiB.".into());
+	}
+	Ok(fs::read(file)?)
+}
+
+fn run_lune(stage: &Path) -> Result<()> {
 	let mut command = Command::new("lune");
 	command
 		.current_dir(stage)
@@ -63,12 +77,7 @@ fn instrument(stage: &Path, settings: &Settings, id: &str, bytes: &[u8]) -> Resu
 	if runner::review(command, Duration::from_secs(60))? != 0 {
 		return Err("Lune no pudo preparar y releer la copia. Comprueba el lugar original, sin observadores de smoke, y lunarc setup --verify.".into());
 	}
-	let file = stage.join("trial");
-	let meta = fs::symlink_metadata(&file)?;
-	if !meta.is_file() || meta.len() == 0 || meta.len() > LIMIT {
-		return Err("Lune no generó una copia válida de hasta 100 MiB.".into());
-	}
-	Ok(fs::read(file)?)
+	Ok(())
 }
 
 impl Prepare {
@@ -146,7 +155,8 @@ impl Prepare {
 			open::start(&mut command)?;
 		}
 		Ok(json!({
-			"kind":"smoke","state":"prepared","ok":true,"roundTrip":false,"place":place.alias,"file":file,
+			"kind":"smoke","state":"prepared","phase":"prepared","ok":true,"passed":false,
+			"roundTrip":false,"place":place.alias,"file":file,
 			"launchRequested":self.open,"trial":trial,
 			"hint":"Prueba preparada. Inicia Play con un cliente. No guardes ni publiques la copia. Usa lunarc smoke check CARPETA."
 		}))

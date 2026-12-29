@@ -86,12 +86,24 @@ pub(super) fn summarize(data: &Value) -> Result<Digest> {
 
 fn smoke(data: &Value, ok: bool) -> Result<Digest> {
 	let state = data["state"].as_str().ok_or(INVALID)?;
+	if flag(&data["passed"])? != (state == "passed") {
+		return Err(INVALID.into());
+	}
 	let result = match state {
 		"prepared" if ok && data["roundTrip"] == false => "Copia preparada. Falta ejecutar Play.".to_owned(),
-		"incomplete" | "conflict" | "timeout" | "invalid" if !ok && data["roundTrip"] != true => {
-			format!("{state} · sin intercambio confirmado")
+		"incomplete" | "conflict" | "timeout" | "invalid" | "superseded" if !ok && data["roundTrip"] != true => {
+			let Some(
+				phase @ ("awaitingServer" | "awaitingClient" | "awaitingResult" | "partialLine" | "superseded"
+				| "cursorLost" | "interrupted" | "invalid"),
+			) = data["phase"].as_str()
+			else {
+				return Err(INVALID.into());
+			};
+			format!("{state} · {phase} · sin intercambio confirmado")
 		}
-		"passed" | "failed" if data["roundTrip"] == true && ok == (state == "passed") => {
+		"passed" | "failed"
+			if data["roundTrip"] == true && data["phase"] == "complete" && ok == (state == "passed") =>
+		{
 			let Some(server @ ("ok" | "missing" | "error" | "ambiguous")) = data["server"].as_str() else {
 				return Err(INVALID.into());
 			};

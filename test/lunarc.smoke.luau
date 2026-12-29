@@ -13,7 +13,9 @@ for _, item in tree:GetDescendants() do
 	end
 end
 assert(scripts.Script.Parent.ClassName == "ServerScriptService")
-assert(scripts.LocalScript.Parent.ClassName == "ReplicatedFirst")
+assert(scripts.LocalScript.Parent.ClassName == "StarterPlayerScripts")
+assert(scripts.LocalScript.Parent.Parent.ClassName == "StarterPlayer")
+assert(not tree:FindFirstChildOfClass("ReplicatedFirst"))
 assert(scripts.Script.Source == scripts.LocalScript.Source)
 
 local function event()
@@ -34,7 +36,7 @@ local beacon = object("Linterna")
 local lamp = object("TresMareas", if mode == "missing" then {} else { beacon })
 local board = object("Bitacora")
 local screen = object("Rumbo", if mode == "ambiguous" then { board, board } else { board })
-local players = {}
+local players = { PlayerAdded = event(), PlayerRemoving = event() }
 local person = {
 	Parent = players, FindFirstChildOfClass = function(_, name)
 		assert(name == "PlayerGui")
@@ -99,6 +101,8 @@ local function execute(class)
 			wait = function(dt)
 				assert(not server and dt == 5)
 				now += dt
+				if mode == "fleeting" then players.PlayerAdded.send({}) end
+				if mode == "left" then players.PlayerRemoving.send(person) end
 				local channel = if mode == "server-error" then serverLog else clientLog
 				local level = if mode == "server-error" or mode == "client-error" then "MessageError" else "MessageWarning"
 				channel.send("Private text", roblox.Enum.MessageType[level])
@@ -109,11 +113,12 @@ local function execute(class)
 	luau.load(scripts[class].Source, { environment = environment, injectGlobals = false, debugName = class })()
 end
 execute("Script")
-if mode ~= "alone" then execute("LocalScript") end
+if mode ~= "alone" and mode ~= "two" then execute("LocalScript") end
 if mode == "live" or mode == "edit" then
 	assert(not remote and not timeout)
 else
-	timeout()
+	if mode == "two" then assert(not timeout) else timeout() end
 	assert(not remote.Parent)
 end
 assert(not serverLog.send and not clientLog.send)
+assert(not players.PlayerAdded.send and not players.PlayerRemoving.send)

@@ -59,7 +59,7 @@ if not server then
 	connection:Disconnect()
 	if ticket then
 		task.wait(seconds)
-		remote:FireServer(ticket, observe())
+		if remote.Parent == storage then remote:FireServer(ticket, observe()) end
 	end
 	listening:Disconnect()
 	return
@@ -76,22 +76,34 @@ end
 local remote = Instance.new("RemoteEvent")
 remote.Name = channel
 local participant, started
+local joined, leaving
 local done = false
 local function finish(state)
 	if done then return end
 	done = true
+	if joined then joined:Disconnect() end
+	if leaving then leaving:Disconnect() end
 	listening:Disconnect()
 	remote:Destroy()
 	print(prefix .. state)
 end
+local initial = players:GetPlayers()
+if #initial > 1 then finish("conflict") return end
+local sole = initial[1]
+joined = players.PlayerAdded:Connect(function(player)
+	if sole and sole ~= player then finish("conflict") else sole = player end
+end)
+leaving = players.PlayerRemoving:Connect(function() finish("conflict") end)
 remote.OnServerEvent:Connect(function(player, token, result)
 	if done then return end
+	if #players:GetPlayers() ~= 1 or (sole and player ~= sole) then finish("conflict") return end
+	sole = player
 	if not participant and token == "ready" then
 		participant = player
 		started = os.clock()
 		print(prefix .. "ready")
 		remote:FireClient(player, guid)
-	elseif player ~= participant or token ~= guid or #players:GetPlayers() ~= 1 then
+	elseif player ~= participant or token ~= guid then
 		finish("conflict")
 	elseif result ~= "ok" and result ~= "missing" and result ~= "error" and result ~= "ambiguous" then
 		finish("conflict")

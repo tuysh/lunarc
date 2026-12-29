@@ -120,6 +120,9 @@ impl Server {
 		digest["logBound"] = json!(self.log.is_some());
 		digest["mapBound"] = json!(self.map.is_some());
 		digest["smokeBound"] = json!(self.smoke.is_some());
+		if let Some(binding) = &self.smoke {
+			digest["smokePlace"] = json!(binding.place);
+		}
 		digest["scope"] = json!("Manifiesto local. No se han ejecutado pruebas ni consultado Roblox.");
 		Ok(digest)
 	}

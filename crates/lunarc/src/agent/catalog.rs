@@ -87,8 +87,8 @@ impl Server {
 				json!({"focus":field(128,"Por ejemplo Z001 o Z001_0001.")}), &[]));
 		}
 		if self.smoke.is_some() {
-			all.push(tool("lunarc_smoke","Revisa el arranque en Play de la copia y el registro autorizados. Solo lectura. Comprueba el intercambio entre servidor y cliente y las rutas solicitadas.",
-				json!({}), &[]));
+			all.push(tool("lunarc_smoke","Revisa el registro de Play de la copia autorizada. Comprueba place, passed, phase y las rutas exigidas. Para esperar otra sesión pasa el último nextCursor.",
+				json!({"cursor":field(24,"nextCursor de la prueba anterior en el mismo registro.")}), &[]));
 		}
 		Value::Array(all)
 	}
@@ -114,7 +114,7 @@ impl Server {
 				let binding = self.smoke.as_ref()?;
 				let log = self.log.as_deref()?;
 				super::project()
-					.and_then(|config| binding.review(&config, log))
+					.and_then(|config| binding.review(&config, log, args["cursor"].as_str()))
 					.map_err(|_| "Revisa el paquete de origen, la copia autorizada y el registro de Studio.")
 			}
 			"lunarc_logs" => self.logs(

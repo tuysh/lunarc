@@ -3,6 +3,7 @@
 
 mod evidence;
 mod prepare;
+mod xml;
 
 use std::env;
 use std::io::{self, Write as _};
@@ -76,6 +77,9 @@ struct Check {
 	/// Espera hasta 180 segundos a que el registro contenga el resultado.
 	#[usage(long, default = "0")]
 	wait: u64,
+	/// Exige una sesión posterior a la que devolvió este nextCursor.
+	#[usage(long, value_name = "CURSOR")]
+	cursor: Option<String>,
 	/// Imprime el resultado en JSON.
 	#[usage(long)]
 	json: bool,
@@ -104,8 +108,8 @@ struct Trial {
 
 impl Settings {
 	fn key(&self) -> Result<String> {
-		// Bind the expectations and the two script bodies, not just the place bytes.
-		Ok(sha256(&serde_json::to_vec(&(self, OBSERVER))?)?[..32].to_owned())
+		// Bind the paths and the instrumentation version, not just the place bytes.
+		Ok(sha256(&serde_json::to_vec(&(self, OBSERVER, include_str!("instrument.luau")))?)?[..32].to_owned())
 	}
 
 	const fn name(&self) -> &'static str {
@@ -136,6 +140,7 @@ impl Trial {
 /// An agent may review a specific trial, never pick a different receipt or place.
 pub struct Binding {
 	pub folder: PathBuf,
+	pub place: String,
 	id: String,
 	copy_sha256: String,
 }
@@ -149,19 +154,23 @@ impl Binding {
 			return Err("Indica --smoke con la carpeta relativa desde la raíz del proyecto.".into());
 		}
 		let trial = Trial::load(config, &folder)?;
+		if trial.settings.place.len() > 128 {
+			return Err("El alias de la prueba supera el límite del catálogo de mapas del MCP.".into());
+		}
 		Ok(Self {
 			folder,
+			place: trial.settings.place,
 			id: trial.id,
 			copy_sha256: trial.copy_sha256,
 		})
 	}
 
-	pub fn review(&self, config: &Config, log: &Path) -> Result<Value> {
+	pub fn review(&self, config: &Config, log: &Path, cursor: Option<&str>) -> Result<Value> {
 		let trial = Trial::load(config, &self.folder)?;
 		if trial.id != self.id || trial.copy_sha256 != self.copy_sha256 {
 			return Err("Se sustituyó la prueba autorizada.".into());
 		}
-		evidence::review(&trial, log)
+		evidence::review(&trial, log, cursor)
 	}
 }
 
@@ -187,7 +196,7 @@ impl Smoke {
 				Ok(status)
 			}
 			Err(err) if json => {
-				let data = json!({"kind":"smoke","state":"invalid","ok":false,"error":err.to_string()});
+				let data = json!({"kind":"smoke","state":"invalid","phase":"invalid","ok":false,"passed":false,"error":err.to_string()});
 				writeln!(io::stdout(), "{data}")?;
 				Ok(2)
 			}
