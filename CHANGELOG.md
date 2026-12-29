@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.29.0] - 2026-12-29
+
+Actualiza el [paquete de Luau](docs/portatil.md) o ejecuta `git pull --ff-only` y `./lunarc setup` desde las fuentes. Conserva tus perfiles de editor. Para revisar la guía local usa `lunarc skills status --only lunarc-dev`.
+
 ### Añadido
 
 - [`lunarc editor status`](docs/editores.md#diagnosticar-el-editor) compara los perfiles de Zed, Neovim y VS Code, las herramientas locales y el árbol de Rojo. Con `--place` distingue otro lugar de un mapa que necesita actualizarse. Admite `--editor` y `--json`.
@@ -390,7 +394,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.28.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.29.0...dev
+[v0.29.0]: https://github.com/tuysh/lunarc/compare/v0.28.0...v0.29.0
 [v0.28.0]: https://github.com/tuysh/lunarc/compare/v0.27.0...v0.28.0
 [v0.27.0]: https://github.com/tuysh/lunarc/compare/v0.26.0...v0.27.0
 [v0.26.0]: https://github.com/tuysh/lunarc/compare/v0.25.0...v0.26.0
