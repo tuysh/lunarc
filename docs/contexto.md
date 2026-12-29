@@ -27,6 +27,7 @@ lunarc context --from informe.json --max-bytes 900
 | Informe de origen | Qué se conserva |
 | --- | --- |
 | `doctor --json` o `doctor --share` | Controles, errores y avisos. Los errores aparecen primero. |
+| [`logs --json`](lunarc.md#seguir-output-en-directo) | Eventos por nivel y repeticiones por ubicación local. Distingue una lectura parcial, las rutas ambiguas y los mapas obsoletos. El estado corresponde a la lectura. |
 | `test --json` | Resultados, parada anticipada, pruebas fallidas, código, semilla e intento. |
 | `verify --json` | Código, pasos, pruebas omitidas o ejecutadas, mapas construidos, fallos y métricas de scripts. |
 | `contract --json` | Reglas, incumplimientos y rutas de instancias afectadas. |
@@ -73,6 +74,21 @@ código=1 seed=72 intento=2 · tests/route.test.luau
 ```
 
 Repite el caso con `lunarc test --filter route --seed 72`. Para leer solo el fallo almacenado, si tienes `jq` usa `jq '.tests[] | select(.ok == false and .seed == 72)' "$informe"`. Revisa el contenido antes de compartirlo. El resumen puede incluir nombres del proyecto, rutas relativas, identificadores de controles y nombres de piezas. Para un diagnóstico sin esos nombres usa `lunarc doctor --share`.
+
+### Un fallo que se repite en Studio
+
+```bash
+lunarc logs --tail 500 --level error --json | lunarc context --from - --max-bytes 512
+```
+
+El resumen agrupa las ubicaciones locales por nivel. No incluye los nombres de instancias en ejecución ni el texto de ningún mensaje. Si una traza corresponde a varios lugares, se indica cada ubicación candidata. Un mismo fallo puede producir varios eventos. Revisa el registro original en privado para conocer la causa.
+
+En una prueba local con 20 repeticiones del mismo error en Luau, cada repetición tenía un mensaje, un inicio de pila, una ubicación y un fin de pila. El registro sintético ocupaba 3 020 tokens con `o200k_base`. El informe `logs --json` con 40 eventos ocupaba 2 679. El resumen ocupaba 41 en texto y 63 en JSON.
+
+```text
+logs · OK · lectura · líneas=80 eventos=40 error=40 aviso=0 info=0 largas=0
+20× error · main · src/server/main.server.luau:5
+```
 
 ### Límites y estados
 

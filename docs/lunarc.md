@@ -292,6 +292,34 @@ Las líneas y columnas empiezan en 1. Si falta la columna se usa el primer segme
 
 En JSON, `frames` contiene las ubicaciones reconocidas y `matches` los resultados por mapa. `generated` conserva la ubicación de Luau, `source` la ubicación original y `reason` indica el motivo si no se pudo traducir. El informe omite el texto de los errores. El código de salida es 1 si alguna ubicación reconocida no tiene script local y 2 si no se reconoce ninguna ubicación o hay un problema de configuración.
 
+### Seguir Output en directo
+
+Desde tu juego, inicia Play en Studio. En otra terminal sigue el registro local. Para probar sin Studio puedes pasar una traza de ejemplo por la entrada estándar.
+
+```bash
+lunarc logs --list
+lunarc logs --follow --launcher vinegar --place main
+lunarc logs --follow --launcher tuxblox --tail 0 --messages
+lunarc logs --file copias/Studio.log --project ../Islas --json
+printf '%s\n' '[FLog::Error] Error: ServerScriptService.Main.main:5: ejemplo' | lunarc logs --file -
+```
+
+- **Origen.** Elige el [archivo de Studio](https://en.help.roblox.com/hc/en-us/articles/360016022492-How-to-Retrieve-Roblox-Studio-Logs) más reciente por fecha de modificación entre los nombres `*_Studio_*.log`. Busca en `appdata/Roblox/logs` de [Vinegar](https://github.com/vinegarhq/vinegar/blob/617dc5ffedb8e21cad57f64609bca8fcf4e4cf5e/cmd/vinegar/app_wine.go#L75) y `RobloxStudio/logs` de [TuxBlox](https://tuxblox.net/docs/troubleshooting/logs). También puedes especificar `vinegar-flatpak` o `tuxblox-flatpak`. Si hay varias ventanas, identifica la correcta con `--list` y usa `--file`. El nombre del registro no identifica el lugar.
+- **Lectura.** Busca las últimas 200 líneas físicas dentro de los 8 MiB finales. Cambia el número con `--tail` hasta 10 000. En una consulta devuelve los últimos 50 eventos que pasan los filtros. `--limit` acepta de 1 a 10 000. Sin `--messages` muestra niveles y ubicaciones, omite los mensajes informativos sin ubicación y deja fuera el texto de consola. Los mensajes pueden contener datos privados. Se recortan a 1 024 caracteres y se omiten líneas de más de 64 KiB.
+- **Seguimiento.** `--follow` mantiene la ruta aunque se vacíe o se reemplace el archivo. Espera al final de cada línea. Para cambiar de sesión con otro nombre, vuelve a iniciar el comando. El seguimiento termina con Ctrl+C, al llegar a `--limit` eventos o al agotar `--timeout` segundos. Usa `--tail 0` para empezar solo con líneas nuevas.
+- **Filtros.** `--level warning` incluye avisos y errores. Con `--level error` también se conserva la pila de un error si se reconoce el bloque en ese hilo. `--frames-only` exige una ubicación de script. El formato del registro puede cambiar entre versiones. Si te faltan líneas de pila, amplía `--tail` para incluir el inicio del error.
+- **Código.** Con proyecto, Lunarc consulta Rojo al encontrar trazas y usa las mismas reglas que [`trace`](#ir-de-output-a-la-línea-original). `--place` limita la búsqueda de rutas, sin filtrar los mensajes por juego. `--no-map` permite leer el archivo sin ejecutar Rojo. Si generas tareas de VS Code, **Seguir trazas de Studio** abre un seguimiento por mapa sin mostrar mensajes. Con el registro de otro equipo usa una copia o canaliza las líneas con `--file - --jsonl`. Lunarc no inicia una sesión remota.
+
+Para un agente automatizado, separa una consulta breve del seguimiento durante una reproducción.
+
+```bash
+set -o pipefail
+lunarc logs --level error --tail 500 --json | lunarc context --from - --max-bytes 600
+lunarc logs --follow --tail 0 --frames-only --timeout 20 --limit 8 --jsonl
+```
+
+`--json` produce un único informe. `ok` confirma que se pudo leer, incluso si hay errores del juego. `trimmed` indica que hay líneas anteriores fuera de la ventana, `limited` que se omitieron eventos y `oversized` cuenta las líneas demasiado largas. Cada elemento de `events` lleva un nivel. Si hay ubicación, incluye los mismos campos que `trace` y una fila relativa a la ventana leída. `--jsonl` entrega cada evento en su propia línea. En seguimiento o con una tubería y `--jsonl`, `--limit` termina al llegar al número pedido. Un seguimiento sin resultados no demuestra que haya terminado una partida sin errores.
+
 ## Probar módulos sin abrir Studio
 
 Todas las plantillas incluyen `tests/config.test.luau`. Lune ejecuta cada archivo `.test.luau` o `.test.lua` de `tests/` y sus subcarpetas en un proceso separado. Los archivos se ordenan por ruta. Se omiten enlaces simbólicos.

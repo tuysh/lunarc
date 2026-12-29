@@ -53,6 +53,8 @@ Puedes [comprobar tipos y pruebas antes de sincronizar](docs/lunarc.md#comprobar
 
 **Depurar.** Prueba [`lunarc trace 'ServerScriptService.Main.main:5'`](docs/lunarc.md#ir-de-output-a-la-línea-original) para localizar una línea de Output en tus fuentes. También puedes pasar una traza completa con `lunarc trace < salida.txt`.
 
+**Output en directo.** Con [`lunarc logs --follow`](docs/lunarc.md#seguir-output-en-directo) verás avisos, errores y líneas de código de Studio en tu terminal. Usa `--messages` para leer los mensajes en privado. Para un agente, empieza por `lunarc logs --level error --json | lunarc context --from -`.
+
 **Skills opcionales.** Busca entre [18 guías para desarrollar y probar juegos](docs/skills.md) con `lunarc skills search "diseño de niveles"`. Usa `lunarc new Isla --skills-pack design` para crear un juego con seis guías de diseño. Para un proyecto existente, prueba `lunarc skills install --only lunarc-studio`. Puedes elegir Codex, Claude Code, VS Code o Cursor.
 
 **Ahorrar contexto.** `lunarc context` muestra las rutas de un juego sin ejecutar sus scripts. Para [resumir un informe](docs/contexto.md) usa `lunarc context --from informe.json`. Puedes instalar solo las guías de lectura, revisión y depuración con `lunarc skills install --pack lean`.

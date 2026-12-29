@@ -169,7 +169,7 @@ pub(super) const CATALOG: &[Skill] = &[
 		Lean,
 		"debug",
 		"Aislar fallos, trazas y semillas sin volcar los registros",
-		"error bug depurar depuracion output ci traceback stacktrace logs diagnostico pruebas intermitentes"
+		"error bug depurar depuracion output ci traceback stacktrace logs follow directo vivo jsonl registros diagnostico pruebas intermitentes"
 	),
 ];
 

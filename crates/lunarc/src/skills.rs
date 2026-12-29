@@ -407,8 +407,9 @@ fn inspect(root: &Path, relative: &Path, name: &str, text: &str) -> Result<State
 			let file = relative.file_name().and_then(|n| n.to_str()).unwrap_or_default();
 			let fingerprint = crate::sha256(&contents)?;
 			return Ok(match (name, file, fingerprint.as_str()) {
-				// Original guides from v0.12.0 and v0.15.0 through v0.19.0.
-				(
+				// Original guides from v0.12.0 through v0.20.0.
+				("lunarc-debug", "SKILL.md", "08c4320e8f581cb82839da991d6604ddf8210b0108dfbe3e0b9e1421f1978ce7")
+				| (
 					"lunarc-modeling",
 					"SKILL.md",
 					"d6c7640b47b3416b828756706d83db86919b732b963a0c05b4861ec0a0c7c33a"
