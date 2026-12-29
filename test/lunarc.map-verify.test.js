@@ -76,6 +76,9 @@ test("model verify refuses untrusted paths, partial maps, duplicate IDs, inconsi
 		(d) => d.zones[0].triangles++,
 		(d) => d.zones[0].meshes[0].id = d.zones[1].meshes[0].id,
 		(d) => d.zones[0].meshes[0].size[0] = -2,
+		(d) => d.zones[0].meshes[0].textureChannels = ["color","color"],
+		(d) => d.zones[0].meshes[0].textureChannels = ["normal","alpha"],
+		(d) => d.zones[0].meshes[0].textureChannels = ["private"],
 		(d) => d.zones[1].id = "Z001",
 		(d) => d.zones[0].file = "../../secret",
 		(d) => d.artifacts.pop(),
@@ -118,6 +121,8 @@ test("model verify avoids following symbolic links and does not wait on a named 
 
 test("model verify validates the requested scope and input type even before Lune is started", (t) => {
 	const { bad, write, file, args, cli } = delivery(t);
+	assert.match(bad("--check-textures").error, /--input/);
+	assert.match(bad("--input", "old.rbxl", "--check-textures").error, /canales por malla/);
 	for (const flag of ["--scope", "--zone", "--root"]) {
 		assert.match(bad(flag, flag === "--scope" ? "markers" : "Z001").error, /--input/);
 	}

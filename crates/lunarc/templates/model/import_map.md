@@ -32,6 +32,8 @@ Selecciona el mapa o varias zonas importadas. Si quieres una comprobación autom
 
 También puedes guardar una copia del lugar en modo de edición y comprobarla con `lunarc model verify . --input Copia.rbxlx`. Usa `--zone Z001` para una zona y `--scope all` si también insertaste los marcadores. Si hay un desplazamiento o una escala común, comprueba el origen y las unidades antes de mover piezas. El archivo guardado permite revisar el montaje, pero los recursos visuales y las colisiones en movimiento requieren una prueba en Studio.
 
+Añade `--check-textures` para detectar propiedades sin asignar y recortes que usan otro modo alfa. Se revisa la presencia de referencias, sin descargar recursos. Si falta una imagen, abre **Materiales** en `Vista.html` cuando esté disponible y busca la pieza por su identificador. Guarda las imágenes necesarias y asígnalas a las propiedades que indica el visor. Usa **Transparency** para que la parte transparente se vea a través de la malla. **Overlay** muestra el color de la pieza en esos puntos.
+
 Comprueba uniones, colisiones, escalones y recorridos con un avatar. Repite la entrada y la reaparición con streaming si lo utilizas. La iluminación, el terreno nativo, los scripts y la jugabilidad se preparan en Studio. Un archivo local no concede permisos sobre un recurso de Roblox.
 
 [Importador de Studio](https://create.roblox.com/docs/studio/importer) · [Unidades](https://create.roblox.com/docs/physics/units)

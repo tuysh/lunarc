@@ -137,7 +137,7 @@ def verify_binding(stream, start, doc, target, reference, cache, temp):
 
 def verify(path, objects, report):
     sources = {obj.name.partition(" ")[0]: obj for obj in objects}
-    stats = {"materials": 0, "textureChannels": 0, "embeddedImages": 0}
+    stats = {"materials": 0, "textureChannels": 0, "embeddedImages": 0, "byMesh": {k: [] for k in sources}}
     with path.open("rb") as stream, TemporaryDirectory(dir=path.parent) as temp:
         header = stream.read(20)
         if header[:4] != b"glTF" or header[16:] != b"JSON":
@@ -167,6 +167,7 @@ def verify(path, objects, report):
                 verify_binding(stream, start, doc, target, reference, exported_cache, temp)
                 stats["materials"] += 1
                 stats["textureChannels"] += len(reference[1])
+                stats["byMesh"][key] = sorted(reference[1])
             except (ValueError, RuntimeError, KeyError, IndexError) as exc:
                 report["issues"].append(dict(audit.issue(
                     "MAP_CHANNEL", f"{exc} Revisa las imágenes del material y sus conexiones.",

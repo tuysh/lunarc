@@ -36,6 +36,14 @@ pub(super) fn verification(data: &Value, digest: &mut Digest, shown: u64) -> Res
 	digest.push(format!(
 		"montaje={matched}/{expected} ausentes={missing} diferencias={failures}"
 	));
+	if !check["textureChecks"].is_null() {
+		let checked = number(&check["textureChecks"])?;
+		let problems = number(&check["textureFailures"])?;
+		if problems > failures || problems > checked {
+			return Err(INVALID.into());
+		}
+		digest.push(format!("canales revisados={checked} diferencias de textura={problems}"));
+	}
 	for (group, label) in [("meshes", "mallas"), ("markers", "marcadores")] {
 		let transform = &check["transforms"][group];
 		if !transform.is_null() {
@@ -153,6 +161,10 @@ fn piece_summary(piece: &Value, digest: &mut Digest) -> Result<()> {
 	digest.push(format!("tamaño={} studs", vector(&piece["size"])?));
 	if !piece["pivot"].is_null() {
 		digest.push(format!("pivote={} studs", vector(&piece["pivot"])?));
+	}
+	if let Some(textures) = piece["textureChannels"].as_array().filter(|items| !items.is_empty()) {
+		let names = textures.iter().map(key).collect::<Result<Vec<_>>>()?;
+		digest.push(format!("texturas={}", names.join(", ")));
 	}
 	Ok(())
 }

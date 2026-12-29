@@ -438,6 +438,29 @@ test("map catches procedural channels, extra UVs and several materials before wr
 		assert.equal(data.channels.embeddedImages, model === "pbr" ? 3 : 1);
 		assert.deepEqual(data.meshes[0].appearance.channels,
 			model === "pbr" ? ["color", "metalness", "normal", "roughness"] : ["alpha", "color"]);
+		assert.deepEqual(data.zones[0].meshes[0].textureChannels, data.meshes[0].appearance.channels);
+		const lune = path.resolve(import.meta.dirname, "../target/lunarc/bin/lune");
+		const run = spawnSync(fs.existsSync(lune) ? lune : "lune",
+			["run", path.join(import.meta.dirname, "lunarc.map-materials.luau"), file(model)],
+			{encoding:"utf8", ...options});
+		assert.equal(run.status, 0, run.stderr + run.stdout);
+		const count = data.channels.textureChannels;
+		for (const ext of ["rbxm", "rbxmx"]) {
+			for (const [name, errors] of [["correct",0], ["fault",1], ["color-only",count-1], ["missing",count]]) {
+				const cmd = ["model","verify",model,"--json","--input",file(model, name+"."+ext)];
+				if (errors) ok(cmd, options);
+				const saved = cli([...cmd,"--check-textures"],options);
+				assert.equal(saved.status, errors ? 1 : 0, saved.stdout + saved.stderr);
+				assert.doesNotMatch(saved.stdout, /123456789/);
+				const check = JSON.parse(saved.stdout);
+				assert.equal(check.comparison.textureChecks,count);
+				assert.equal(check.comparison.textureFailures,errors);
+				if (name === "fault") assert.equal(check.issues[0].code,model==="pbr"?"MAP_TEXTURE":"MAP_ALPHA");
+				const summary = cli(["context","--from","-"], {input:saved.stdout});
+				assert.equal(summary.status,saved.status);
+				assert.match(summary.stdout, new RegExp("diferencias de textura="+errors));
+			}
+		}
 	}
 	const channels = spawnSync(blender, ["-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "4",
 		"--python", path.join(import.meta.dirname, "lunarc.channels.py"), "--",

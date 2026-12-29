@@ -241,9 +241,19 @@ fn verifier(report: &Value) -> Result<String> {
 			}
 			let [x, y, z] = vector(&mesh["center"])?;
 			let [width, height, depth] = vector(&mesh["size"])?;
+			let channels: Vec<String> = serde_json::from_value(mesh["textureChannels"].clone()).map_err(|_| INVALID)?;
+			if !bundle::valid_channels(&channels) {
+				return Err(INVALID.into());
+			}
+			// Only a fixed vocabulary is interpolated into the Command Bar source.
+			let names = channels
+				.iter()
+				.map(|name| format!("\"{name}\""))
+				.collect::<Vec<_>>()
+				.join(", ");
 			writeln!(
 				lines,
-				"\t{key} = {{ Vector3.new({x:.6}, {y:.6}, {z:.6}), Vector3.new({width:.6}, {height:.6}, {depth:.6}) }},"
+				"\t{key} = {{ Vector3.new({x:.6}, {y:.6}, {z:.6}), Vector3.new({width:.6}, {height:.6}, {depth:.6}), {{{names}}} }},"
 			)?;
 		}
 	}

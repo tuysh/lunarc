@@ -21,6 +21,9 @@ pub(super) struct Saved {
 	/// Compara el mapa con una copia .rbxl, .rbxlx, .rbxm o .rbxmx usando Lune.
 	#[usage(long, value_name = "COPIA", value_hint = usage_rs::ValueHint::FilePath)]
 	input: Option<PathBuf>,
+	/// Comprueba las asignaciones de textura y el modo alfa en las mallas de la copia guardada.
+	#[usage(long)]
+	check_textures: bool,
 	/// Revisa las mallas (meshes), los marcadores (markers) o ambos (all) con --input.
 	#[usage(long, choices("meshes", "markers", "all"))]
 	scope: Option<String>,
@@ -38,8 +41,8 @@ pub(super) struct Saved {
 impl Saved {
 	pub(super) fn compare(&self, zones: &[Zone], report: &mut Value) -> Result<()> {
 		let Some(path) = &self.input else {
-			if self.zone.is_some() || self.root.is_some() || self.scope.is_some() {
-				return Err("Indica --input COPIA para usar --scope, --root o --zone.".into());
+			if self.zone.is_some() || self.root.is_some() || self.scope.is_some() || self.check_textures {
+				return Err("Indica --input COPIA para usar --scope, --root, --zone o --check-textures.".into());
 			}
 			return Ok(());
 		};
@@ -58,7 +61,20 @@ impl Saved {
 		{
 			return Err("No hay piezas para esta selección. Revisa --scope y --zone.".into());
 		}
-		let mut spec = json!({"scope":scope,"model":format.starts_with("rbxm"),"zones":zones});
+		if self.check_textures {
+			if scope == "markers" {
+				return Err("Para revisar texturas selecciona las mallas con --scope meshes o all.".into());
+			}
+			if zones
+				.iter()
+				.flat_map(|z| &z.meshes)
+				.any(|m| m.texture_channels.is_none())
+			{
+				return Err("Falta la lista de canales por malla. Regenera la entrega con lunarc model map antes de usar --check-textures.".into());
+			}
+		}
+		let mut spec =
+			json!({"scope":scope,"model":format.starts_with("rbxm"),"zones":zones,"checkTextures":self.check_textures});
 		if let Some(name) = &self.root {
 			if name.trim().is_empty() {
 				return Err("Indica un nombre de objeto en --root.".into());

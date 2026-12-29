@@ -105,6 +105,19 @@ pub(super) struct Mesh {
 	center: [f64; 3],
 	size: [f64; 3],
 	triangles: u32,
+	#[serde(default, rename = "textureChannels", skip_serializing_if = "Option::is_none")]
+	pub(super) texture_channels: Option<Vec<String>>,
+}
+
+pub(super) fn valid_channels(channels: &[String]) -> bool {
+	channels.len() <= 6
+		&& channels.windows(2).all(|pair| pair[0] < pair[1])
+		&& channels.iter().all(|name| {
+			matches!(
+				name.as_str(),
+				"alpha" | "color" | "roughness" | "metalness" | "normal" | "emissive"
+			)
+		})
 }
 
 #[derive(Deserialize, Serialize)]
@@ -201,6 +214,7 @@ impl Bundle {
 					|| !valid_center(mesh.center)
 					|| !mesh.size.iter().all(|n| (0.0..=2048.0).contains(n))
 					|| mesh.triangles == 0
+					|| mesh.texture_channels.as_deref().is_some_and(|c| !valid_channels(c))
 				{
 					return Err(BAD_MAP.into());
 				}

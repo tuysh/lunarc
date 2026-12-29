@@ -42,6 +42,10 @@ local results = {
 	failures = 0, omitted = 0,
 }
 local issues = {}
+if input.checkTextures then
+	results.textureChecks = 0
+	results.textureFailures = 0
+end
 local samples = { meshes = {}, markers = {} }
 
 -- Diagnose a common unit or origin mismatch only when every measurement in
@@ -153,6 +157,11 @@ local function inspect(obj)
 	else
 		local size, center = Vector3.new(table.unpack(spec.size)), Vector3.new(table.unpack(spec.center))
 		local extent = checkMesh(key, obj, center, size, issue)
+		if input.checkTextures then
+			local checks, failures = checkTextures(key, obj, spec.textureChannels, issue)
+			results.textureChecks += checks
+			results.textureFailures += failures
+		end
 		table.insert(samples.meshes, {
 			size = size, center = center, position = obj.CFrame.Position,
 			extent = extent, tolerance = math.max(0.05, size.Magnitude * 0.001),

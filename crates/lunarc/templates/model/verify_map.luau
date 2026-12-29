@@ -10,6 +10,7 @@ if #selection == 0 then
 end
 
 local checked, failures, missing, other = 0, 0, 0, 0
+local textureChecks, textureFailures = 0, 0
 local visited, seen = {}, {}
 local function issue(key, _code, message)
 	failures += 1
@@ -36,6 +37,9 @@ local function inspect(obj)
 	seen[key] = true
 	checked += 1
 	checkMesh(key, obj, spec[1], spec[2], issue)
+	local channels, failed = checkTextures(key, obj, spec[3], issue)
+	textureChecks += channels
+	textureFailures += failed
 end
 
 for _, root in selection do
@@ -48,4 +52,6 @@ end
 if other > 0 then warn("Mallas sin identificador reconocido en la selección", other) end
 if missing > 0 then warn("Comprobación parcial. Piezas del mapa fuera de la selección o sin identificar", missing) end
 print("Lunarc · mallas comprobadas", checked, "· diferencias", failures, "· pendientes", missing, "· otras", other)
-return { checked = checked, failures = failures, missing = missing, other = other }
+if textureChecks > 0 then print("Lunarc · canales de textura revisados", textureChecks, "· diferencias", textureFailures) end
+return { checked = checked, failures = failures, missing = missing, other = other,
+	textureChecks = textureChecks, textureFailures = textureFailures }

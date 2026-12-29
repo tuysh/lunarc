@@ -265,6 +265,10 @@ def generate(job, report, grouped, meters, export, load):
             raise ValueError(f"Cambió la escala o la posición de {path.name} al evaluar los modificadores.")
         export(copies, path)
         target["channels"] = map_channels.verify(path, copies, report)
+        channels = target["channels"].pop("byMesh")
+        if target is not report:
+            for part in target["meshes"]:
+                part["textureChannels"] = channels[part["id"]]
         target["bytesGLB"] = path.stat().st_size
         if target["bytesGLB"] > 20_000_000:
             report["issues"].append(audit.issue("UPLOAD_SIZE", "Supera 20 MB para Open Cloud. "

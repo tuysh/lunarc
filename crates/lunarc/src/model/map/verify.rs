@@ -98,6 +98,13 @@ fn summary(report: &Value) -> Result<()> {
 				)?;
 			}
 		}
+		if let Some(checked) = check["textureChecks"].as_u64() {
+			writeln!(
+				out,
+				"Canales de textura revisados · {checked} · diferencias {} · sin descargar recursos",
+				check["textureFailures"]
+			)?;
+		}
 	}
 	if let Some(issues) = report["issues"].as_array() {
 		for issue in issues.iter().take(20) {
