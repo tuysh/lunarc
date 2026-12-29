@@ -41,6 +41,8 @@ Para [abrir el lugar local](docs/studio.md#abrir-un-lugar-local) desde la termin
 
 **Sincronización protegida.** En las plantillas de Luau, [`lunarc dev --safe-sync --build`](docs/lunarc.md#mantener-la-última-revisión-válida) mantiene en Rojo la última revisión válida si guardas un error de sintaxis o incumples una regla del lugar.
 
+Puedes [comprobar tipos y pruebas antes de sincronizar](docs/lunarc.md#comprobar-tipos-y-pruebas-al-guardar) con `lunarc dev --safe-sync --with-types --with-tests`. Omite `--with-tests` si no has revisado el código de las pruebas, que puede acceder a tus archivos y a la red.
+
 **VS Code.** Con `lunarc editor vscode` puedes [preparar el editor](docs/lunarc.md#configurar-vs-code) para iniciar cada lugar, consultar dónde aparece el archivo activo y ejecutar las pruebas desde la paleta de comandos.
 
 **Antes de compartir.** En proyectos de confianza, [`lunarc verify`](docs/lunarc.md#verificar-antes-de-compartir) comprueba tipos y pruebas, genera lugares temporales y revisa sus scripts sin sustituir los archivos de Studio. Las [reglas del lugar](docs/lunarc.md#reglas-para-el-lugar-empaquetado) ayudan a detectar eventos ausentes y copias de código privado fuera del servidor.

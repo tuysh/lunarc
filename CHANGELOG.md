@@ -4,6 +4,21 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.10.0] - 2026-12-29
+
+Para actualizar, ejecuta `git pull --ff-only` y repite `./lunarc setup` con tus opciones. Los proyectos actuales mantienen su comportamiento. En Luau con rutas en el TOML, añade `--with-types` o `--with-tests` a `lunarc dev --safe-sync` para activar las comprobaciones nuevas. Usa `--with-tests` solo si confías en el proyecto.
+
+### Añadido
+
+- `lunarc dev --safe-sync --with-types` comprueba los tipos de Roblox en cada mapa de Luau seleccionado. El analizador respeta las rutas y las configuraciones de Luau de la revisión y señala los archivos originales.
+- Con `--with-tests`, Lunarc ejecuta las pruebas de confianza una vez por revisión en una copia desechable. Se puede combinar con `--with-types`. Los cambios de pruebas y datos también pueden desbloquear una revisión.
+- La guía de la primera misión en Luau incluye un ejercicio para observar qué recibe Rojo cuando un cambio compila y falla una prueba.
+
+### Corregido
+
+- La sincronización protegida descarta las revisiones superadas por otro guardado incluso durante el primer arranque. En Linux cancela las pruebas pendientes al guardar, al cortar el túnel SSH o al pulsar Ctrl+C.
+- La vigilancia se recupera al sustituir una carpeta superior de las fuentes y mantiene la revisión anterior si encuentra un enlace simbólico.
+
 ## [v0.9.0] - 2026-12-29
 
 Para actualizar, ejecuta `git pull --ff-only` y repite `./lunarc setup` con tus opciones. Puedes usar `lunarc test --watch` en proyectos existentes. Para añadir las nuevas tareas a tu editor, revisa `lunarc editor vscode --print`. Si tienes un servicio de pruebas compartido entre archivos, inícialo en otra terminal.
@@ -132,7 +147,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.9.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.10.0...dev
+[v0.10.0]: https://github.com/tuysh/lunarc/compare/v0.9.0...v0.10.0
 [v0.9.0]: https://github.com/tuysh/lunarc/compare/v0.8.0...v0.9.0
 [v0.8.0]: https://github.com/tuysh/lunarc/compare/v0.7.0...v0.8.0
 [v0.7.0]: https://github.com/tuysh/lunarc/compare/v0.6.0...v0.7.0

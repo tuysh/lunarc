@@ -22,6 +22,8 @@ Desde `v0.8.0`, con el [ensayo local](lunarc.md#ensayar-sin-una-cuenta) puedes r
 
 Desde `v0.9.0`, la [segunda misión del tutorial](lunarc.md#reproducir-una-ronda-con-retrasos) combina la reproducción de una ronda a partir de datos con el ensayo de redes inestables. Puedes repetir la misma entrega con un reloj virtual y cambiar los retrasos, duplicados y desconexiones del archivo de prueba. [Las pruebas al guardar](lunarc.md#probar-al-guardar) permiten ver el resultado de cada cambio.
 
+Desde `v0.10.0`, puedes [comprobar tipos y pruebas al guardar](lunarc.md#comprobar-tipos-y-pruebas-al-guardar). La misión de saltos permite ver cómo una revisión que compila puede fallar por las reglas del juego. Prueba también a corregir solo un archivo de datos de `tests/` mientras Rojo sigue conectado.
+
 ## Próximos experimentos
 
 ### Entender un juego sin abrir Studio

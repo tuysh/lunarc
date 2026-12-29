@@ -1,0 +1,12 @@
+
+## Probar un cambio antes de enviarlo a Rojo
+
+Detén la sesión anterior. Si confías en el código de estas pruebas, inicia la siguiente sesión.
+
+```bash
+lunarc dev main --safe-sync --with-types --with-tests --build
+```
+
+Guarda `gap = 12` en `src/shared/config.luau`. La sintaxis y los tipos son válidos, pero la prueba de distancia falla. Rojo sigue sirviendo la revisión anterior. Cambia el valor a 6 y guarda de nuevo. Verás el número de la revisión aceptada en la terminal.
+
+Con `--with-tests`, las pruebas se ejecutan en una copia temporal y tienen acceso a los archivos y a la red de tu equipo. Omite esa opción para comprobar solo la sintaxis, los lugares, las reglas y los tipos.

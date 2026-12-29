@@ -29,6 +29,7 @@ for (const language of ["luau", "typescript"]) {
 		const args = ["new", "game", "--template", "tutorial", "--language", language, "--name", 'Islas "Nube" ⛅', "--yes"];
 		if (!lua) args.push("--install");
 		ok(args, { timeout: 120000 });
+		assert.equal(read("game/README.md").includes("--safe-sync --with-types --with-tests"), lua);
 		assert.match(read(config), /Islas \\"Nube\\" ⛅/);
 		ok(["check"], { cwd });
 		if (lua) ok(["analyze"], { cwd });

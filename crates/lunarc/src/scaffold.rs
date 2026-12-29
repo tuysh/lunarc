@@ -186,6 +186,9 @@ impl New {
 		let mut guide = readme(&name, places, port, language);
 		if tutorial {
 			guide.push_str(include_str!("../templates/tutorial/mission.md.template"));
+			if language == Language::Luau {
+				guide.push_str(include_str!("../templates/tutorial/safe-sync.md.template"));
+			}
 		}
 		write(&target, "README.md", &guide)?;
 		let aliases: Vec<_> = places.iter().map(|&alias| (alias, true)).collect();

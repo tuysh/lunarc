@@ -170,7 +170,7 @@ Ejecuta una de las líneas y detén la sesión con Ctrl+C. Sin alias, `dev` abre
 - `--auto-port` elige puertos temporales solo para los que ya estén ocupados en Linux. Usa los puertos que muestra la sesión. `lunarc list` y `doctor --live` siguen consultando el TOML original. Puedes trabajar así en dos copias del juego.
 - `--tunnel` espera a que cada mapa de Rojo responda antes de iniciar SSH. Si se interrumpe el túnel, también se detienen el compilador y los servidores. Consulta la [guía de Studio remoto](studio.md#studio-en-otro-equipo).
 
-`serve` admite las mismas opciones salvo `--build`, `--open`, `--launcher` y `--safe-sync`. Utiliza los archivos existentes sin arrancar el compilador.
+`serve` admite las mismas opciones salvo `--build`, `--open`, `--launcher`, `--safe-sync`, `--with-types` y `--with-tests`. Utiliza los archivos existentes sin arrancar el compilador.
 
 ### Mantener la última revisión válida
 
@@ -190,7 +190,29 @@ En cada revisión, Lunarc copia la carpeta de fuentes, comprueba la sintaxis y e
 - Se excluyen las carpetas de herramientas como `.git`, `.lunarc` y `node_modules`. Los enlaces simbólicos, archivos especiales y proyectos de Rojo anidados impiden validar una revisión. Para TypeScript o proyectos `.project.json` usa `lunarc dev`.
 - La copia y el empaquetado añaden trabajo al guardar. Lunarc mantiene temporalmente hasta dos revisiones y la candidata en una carpeta privada. Ctrl+C elimina las copias. Usa `TMPDIR` fuera de las fuentes y con espacio para los lugares temporales.
 - Para llevar cambios de Studio a las fuentes, guarda una copia del lugar y revisa [`syncback`](#revisar-cambios-guardados-en-studio). Los cambios que hagas en las copias temporales se perderán al cerrar la sesión.
-- La sincronización protegida deja los tipos y las pruebas para `lunarc verify`. Comprueba el funcionamiento en Play.
+- La sincronización protegida básica omite el análisis de tipos y la ejecución de pruebas. Puedes activarlos por separado. Usa `lunarc verify` para revisar el proyecto completo y comprueba el funcionamiento en Play.
+
+### Comprobar tipos y pruebas al guardar
+
+Con las plantillas de Luau puedes elegir qué debe pasar antes de enviar cada revisión. Detén la sesión anterior con Ctrl+C y elige una de estas opciones.
+
+```bash
+# Revisa las referencias y tipos de cada mapa sin ejecutar las pruebas
+lunarc dev --safe-sync --with-types
+
+# Ejecuta las pruebas de un proyecto de confianza al guardar
+lunarc dev --safe-sync --with-tests
+
+# Combina ambas comprobaciones y genera el lugar inicial y el mapa del editor
+lunarc dev main --safe-sync --with-types --with-tests --build --sourcemap
+```
+
+En la [primera misión](#tu-primera-misión), prueba la tercera orden. En `src/shared/config.luau`, cambia `gap = 4` por `gap = 12`. Es un número válido, pero `tests/route.test.luau` detecta que la separación supera el límite de la misión. Rojo conserva la última revisión aprobada. Guarda `gap = 6` y comprueba el nuevo número de revisión sin reconectar el plugin.
+
+- `--with-types` usa el mismo analizador que [`lunarc analyze`](#tipos-de-roblox-y-mapas-del-editor). Revisa cada mapa seleccionado con su propio árbol de instancias. Mantiene las rutas relativas de las fuentes y las configuraciones de Luau de la raíz y las carpetas intermedias. Los diagnósticos señalan los archivos originales.
+- `--with-tests` requiere una carpeta `tests/` separada de las fuentes con al menos una prueba `.test.luau` o `.test.lua`. Tras validar todos los mapas, ejecuta el conjunto una sola vez por revisión, en orden y hasta el primer fallo. Cada archivo tiene 30 segundos. Modificar solo una prueba o sus datos también inicia una revisión.
+- **Ejecuta solo pruebas de confianza.** Lune tiene acceso al sistema y a la red. Las pruebas reciben una copia desechable de `project.source` y `tests/`. Los archivos escritos con rutas relativas en esa copia se descartan. Si necesitas otros archivos del proyecto o servicios compartidos, usa [`lunarc test --watch`](#probar-al-guardar) en otra terminal. Guarda los datos de prueba en `tests/` y los lugares y `TMPDIR` fuera de ambas carpetas.
+- En Linux, un guardado posterior cancela las pruebas en curso y valida la edición más reciente. Al arrancar por primera vez, Lunarc espera a que pase la revisión antes de escribir el lugar, iniciar Rojo o abrir Studio y SSH. Si falla, corrige el problema y vuelve a iniciar la sesión. Una vez conectado, basta con guardar la corrección.
 
 ## Tipos de Roblox y mapas del editor
 
