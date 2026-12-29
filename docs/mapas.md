@@ -72,6 +72,14 @@ Los prefijos se aplican solo a vacíos de tipo cubo. Las mallas visibles se sigu
 
 Cuando hay al menos un `COL_`, los bloques que representan las mallas en la maqueta son visuales y solo los marcadores definen las colisiones. Cubre todo el recorrido, incluido el suelo bajo cada aparición. Sin `COL_` se usan las cajas de las mallas como aproximación sólida. Una caja que rodea una casa también puede cerrar su puerta. Es preferible marcar por separado suelo, laterales y dintel.
 
+### Probar la escalera del faro
+
+En una nueva escena de Costa, prueba la subida desde el puente hasta la puerta cerrada. En la maqueta debes pisar los cuatro volúmenes de `COL_Peldaño_0` a `COL_Peldaño_3`. En la copia con las mallas importadas revisa también los bordes de las piedras. Si la piedra y su caja están activas para colisión a la vez, prueba cada una por separado.
+
+En v0.19.0 los marcadores de la plantilla usan la profundidad, la anchura y la altura de cada escalón. Con las unidades predeterminadas sus superficies superiores quedan en Y = 2,071, 2,929, 3,786 y 4,929 studs. El rellano llega al umbral. La puerta es decorativa. Comprueba la subida y la bajada con los avatares de tu juego.
+
+La corrección solo se aplica al crear una isla nueva. Para conservar un mapa anterior, abre una copia y compara sus cuatro vacíos con los de otra escena creada con `lunarc model new Referencia.blend --template island`. Ajusta esos vacíos a tu geometría antes de volver a exportar. `model verify` compara el lugar guardado con los marcadores declarados. Una coincidencia indica que se respetó el montaje, aunque una caja mal situada en Blender seguirá mal situada en Studio.
+
 ## Revisar la carpeta nueva
 
 | Archivo | Uso |

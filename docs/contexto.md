@@ -100,9 +100,9 @@ También medimos el inventario de [Costa](mapas.md) en v0.19.0, generado con `--
 
 | Consulta | Tokens de entrada en el archivo | Resumen de texto | Resumen con `--json` |
 | --- | ---: | ---: | ---: |
-| `context --from Entrega/map.json` | 31 123 | 126 | 150 |
-| Mismo archivo con `--focus Z003_0007` | 31 123 | 90 | 111 |
-| Informe simulado de `model verify` con un `NormalMap` ausente | 181 | 70 | 88 |
+| `context --from Entrega/map.json` | 31 128 | 126 | 150 |
+| Mismo archivo con `--focus Z003_0007` | 31 128 | 90 | 111 |
+| Informe simulado de `model verify` con un `NormalMap` ausente | 174 | 70 | 88 |
 
 La primera columna numérica cuenta los tokens que consumiría pegar el archivo completo. Lunarc lee el archivo localmente. Las otras dos columnas cuentan solo el texto que devuelve cada consulta.
 

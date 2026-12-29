@@ -17,6 +17,7 @@ Actualiza con `git pull --ff-only` y `./lunarc setup`. Genera una carpeta nueva 
 
 ### Corregido
 
+- [Escalones de la isla de ejemplo](docs/mapas.md#probar-la-escalera-del-faro). En las nuevas escenas de Costa los cuatro marcadores se calculan con las medidas de las piedras. El rellano alcanza el umbral de la puerta. Las escenas ya guardadas conservan sus marcadores.
 - [Colores lineales que se oscurecían en el GLB](docs/fidelidad.md#si-el-color-se-oscurece). En las imágenes compatibles, `model map` convierte el color base y la emisión a sRGB en una copia, sin cambiar las UV, la resolución, el alfa ni los canales de datos. `--dry-run` cuenta las mallas afectadas y la skill de mapas explica cómo comprobarlas.
 - [Relieve de los materiales](docs/fidelidad.md#si-el-relieve-se-ve-al-revés). Los GLB de `model map` incluyen y comprueban las tangentes donde hay un mapa de normales. El visor conserva la orientación bajo escalas negativas y corrige la dirección del canal verde al estimarla en GLB anteriores.
 - `model preview` y `Comparar.html` eliminan los metadatos de texto, EXIF y fecha de los renders PNG que genera Blender. Vuelve a generar las vistas antiguas antes de compartirlas para evitar revelar la ruta local del archivo.
