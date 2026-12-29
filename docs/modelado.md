@@ -62,6 +62,8 @@ La cámara ortográfica encuadra las mallas seleccionadas con iluminación de es
 
 ## Visor 3D portátil
 
+![Visor de Lunarc con el faro, la lista de mallas y las dimensiones del GLB](assets/modelado.png)
+
 ```bash
 lunarc model export arte/fuentes/Puente.blend -o arte/salidas/Puente.glb
 lunarc model export arte/fuentes/Caja.blend -o arte/salidas/Caja.glb
