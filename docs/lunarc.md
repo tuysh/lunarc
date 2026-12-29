@@ -344,6 +344,10 @@ Después de `lunarc build`, puedes pedirle a Studio que ejecute una copia con do
 
 Ejecuta `lunarc ui probe Mision/Progreso -o Medir.luau` para el contador del tutorial. Usa la consulta en el cliente de Play con dos tamaños de pantalla y guarda las líneas `LunarcUI1` en `Medidas.log`. `lunarc ui check Medidas.log --min-screens 2 -o Pantallas` compara las medidas. La [guía de interfaz](interfaz.md) enseña a identificar texto que no cabe, botones fuera de la zona segura y recortes en una lista. Para probar el visor sin Studio, usa `lunarc ui check --example -o Ejemplo`. Devuelve 1 por dos avisos deliberados.
 
+## Comparar el rendimiento en Play
+
+[Compara los fotogramas lentos, la física y la memoria](rendimiento.md) con `lunarc profile probe` y `lunarc profile diff Base.log Nueva.log -o Datos`. Para explorar el informe con dos versiones simuladas usa `lunarc profile diff --example -o Ejemplo`. El agente puede revisar un único `profile.json` con `lunarc agent --profile Datos`.
+
 ## Probar módulos sin abrir Studio
 
 Todas las plantillas incluyen `tests/config.test.luau`. Lune ejecuta cada archivo `.test.luau` o `.test.lua` de `tests/` y sus subcarpetas en un proceso separado. Los archivos se ordenan por ruta. Se omiten enlaces simbólicos.

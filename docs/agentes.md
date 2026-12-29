@@ -66,6 +66,7 @@ Para que el usuario decida en Studio, entrégale los argumentos JSON de `lunarc_
 | `lunarc_logs` | `{"level":"error","place":"main"}` | Solo con `--log`. Agrupa ubicaciones locales y recuentos, sin texto de mensajes. |
 | `lunarc_smoke` | `{}` o `{"cursor":"CURSOR"}` | Solo con `--smoke CARPETA --log REGISTRO`. [Prueba de arranque](arranque.md) de cliente y servidor con el mapa, la fase y los estados de cada lado. |
 | `lunarc_ui` | `{}` o `{"focus":"C1"}` | Solo con `--ui Pantallas`. Avisos por pantalla y control. Con foco incluye la ruta del control y sus dimensiones si caben. |
+| `lunarc_profile` | `{}` | Solo con `--profile Datos`. Medianas por vuelta, variación de tiempos, memoria y presupuestos de una [comparación de rendimiento](rendimiento.md). |
 | `lunarc_map` | `{"focus":"Z001_0006"}` | Solo con `--map`. Examina una zona, pieza o marcador. Con `{}` devuelve un resumen de la entrega. |
 
 Desde v0.25.0, `lunarc_project` incluye [las capacidades de la edición instalada](portatil.md#comprobar-la-edición-desde-un-agente) en `installation`.
@@ -103,6 +104,17 @@ lunarc agent --config codex --ui Ejemplo
 Prueba a pedir «Usa `lunarc_ui` con `{}`. Si hay avisos, consulta solo el primer control con `focus`. Indica el dispositivo, cuánto sobresale el botón y cómo confirmarías el ajuste». `lunarc_project.uiBound` indica si autorizaste un informe. `example` identifica las medidas simuladas. `ok` y `counts` corresponden al conjunto completo, incluso al centrarse en un control.
 
 El servidor lee solo el `ui.json` indicado, de hasta 1 MiB, y vuelve a calcular los avisos. El agente puede solicitar todas las rutas del informe una por una. Usa etiquetas y nombres de controles que puedas compartir. No necesita ver el registro de Studio, el texto del juego ni las imágenes que superpongas en el comparador.
+
+## Revisar el rendimiento
+
+Entra en un proyecto de confianza y prueba dos revisiones simuladas. El ejemplo incumple el límite de 2 ms y la primera orden devuelve 1.
+
+```bash
+lunarc profile diff --example --max-regression-ms 2 -o Datos
+lunarc agent --config zed --profile Datos
+```
+
+Pide «Usa `lunarc_profile` y explica qué ocurrió con los fotogramas lentos. Distingue el cambio observado de su posible causa». `lunarc_project.profileBound` indica si autorizaste el archivo. La herramienta solo admite `{}`. Valida los resúmenes y vuelve a calcular las diferencias y los presupuestos de `profile.json` (hasta 128 KiB). El agente recibe el diagnóstico sin los nombres de revisión o del equipo. Comprueba siempre `example` antes de sacar conclusiones. Para crear un informe real sigue la [guía de medición en Play](rendimiento.md).
 
 ## Para integrar un cliente
 

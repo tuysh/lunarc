@@ -15,6 +15,7 @@ mod live;
 mod luau;
 mod manifest;
 mod model;
+mod profile;
 mod prompt;
 mod rehearse;
 mod rojo;
@@ -106,6 +107,7 @@ fn execute() -> Result<u8> {
 				| "test"
 				| "smoke"
 				| "ui"
+				| "profile"
 				| "scene"
 				| "verify"
 				| "contract"

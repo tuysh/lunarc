@@ -146,6 +146,7 @@ impl Server {
 		digest["installation"] = crate::doctor::installation();
 		digest["logBound"] = json!(self.log.is_some());
 		digest["mapBound"] = json!(self.map.is_some());
+		digest["profileBound"] = json!(self.profile.is_some());
 		digest["uiBound"] = json!(self.ui.is_some());
 		digest["smokeBound"] = json!(self.smoke.is_some());
 		if let Some(binding) = &self.smoke {
@@ -153,6 +154,24 @@ impl Server {
 		}
 		digest["scope"] = json!("Manifiesto local. No se han ejecutado pruebas ni consultado Roblox.");
 		Ok(digest)
+	}
+
+	pub(super) fn performance(&self, file: &Path) -> Answer {
+		let hint = "Revisa el informe local con lunarc profile diff.";
+		if !regular(file) {
+			return Err(hint);
+		}
+		let input = crate::trace::logs::open_file(file).map_err(|_| hint)?;
+		if input.metadata().map_err(|_| hint)?.len() > 128 * 1024 {
+			return Err(hint);
+		}
+		let data = read(input).map_err(|_| hint)?;
+		if data["kind"] != "profile" {
+			return Err(hint);
+		}
+		let mut result = context::agent_report(&data, None, self.budget).map_err(|_| hint)?;
+		result["example"] = data["example"].clone();
+		Ok(result)
 	}
 
 	pub(super) fn interface(&self, file: &Path, focus: Option<&str>) -> Answer {
