@@ -18,3 +18,5 @@ description: Colocar, mover, orientar, encajar o duplicar piezas y modelos en Ro
 En terminal usa `lunarc scene list --input Plaza.rbxlx` y `lunarc scene place Banco --input Plaza.rbxlx --on Plaza --preview Plano.svg`.
 
 Para Studio sustituye `--input ARCHIVO` por `--studio-id ID`. Comprueba la ventana en edición. `--allow-edit` permite al agente cambiarla. Exige que `history` sea `committed`. Si hay desconexión, revisa el historial antes de repetir.
+
+Para revisión humana en el complemento local entrega solo los argumentos JSON de `lunarc_place`. También puedes generar el archivo con `lunarc scene intent Banco --on Plaza --near Fuente -o Pedido.json`. El usuario revisa y aplica dentro de Studio.

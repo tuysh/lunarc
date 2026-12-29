@@ -67,6 +67,44 @@ Cada aplicación consume la propuesta de esa sesión. Si hay un error o una desc
 
 La skill opcional se puede leer con `lunarc skills show lunarc-scene`. En un proyecto con `lunarc.toml`, revisa su instalación con `lunarc skills install --only lunarc-scene --dry-run`. Omite `--dry-run` para instalarla. El grupo `design` también la incluye.
 
+## Revisar una propuesta dentro de Studio
+
+Para que una persona decida cada cambio en Studio puedes usar el complemento local de Lunarc. Funciona sin servidor MCP, sin abrir puertos y sin claves. Es especialmente útil si `execute_luau` tiene permisos limitados. El complemento usa los permisos de plugin de Studio y requiere una acción manual para aplicar.
+
+### Instalar el complemento opcional
+
+Desde una carpeta nueva crea el archivo de código, un lugar de prueba y una petición. El complemento es el mismo para todos los proyectos. Las otras dos órdenes son para el ejemplo.
+
+```bash
+lunarc scene plugin -o LunarcScene.lua
+lunarc scene demo -o Plaza.rbxlx
+lunarc scene intent Banco --copy "Banco Este" --on Plaza \
+  --beside Camino --side right --gap 1 --face Fuente --find-free -o Banco.json
+```
+
+1. Revisa `LunarcScene.lua`. El archivo contiene el panel, el cálculo geométrico y la operación con historial. Lunarc nunca lo instala por su cuenta.
+2. Abre la carpeta de [plugins locales](https://create.roblox.com/docs/studio/plugins) desde el menú **Plugins** de Studio, mediante **Plugins Folder**. Copia allí el [archivo `.lua`](https://create.roblox.com/docs/release-notes/release-notes-659) revisado. En Vinegar y TuxBlox usa la carpeta del prefijo que abre esa instancia. Para un Studio remoto transfiere el archivo al equipo que ejecuta Studio. Una vez instalado, basta con compartir el JSON en cada propuesta.
+3. Reinicia Studio y busca **Lunarc → Colocar** en la barra de plugins. Puedes desinstalarlo retirando el archivo con Studio cerrado. Para actualizar, genera otro archivo, compara el código y conserva una sola versión activa.
+
+### Colocar el banco
+
+1. Abre una copia de `Plaza.rbxlx` en edición y pulsa **Colocar**. Usa **Abrir JSON** para leer `Banco.json` desde el equipo de Studio. También puedes pegar la petición o pulsar **Ejemplo** con la plaza abierta.
+2. Pulsa **Revisar**. La vista dibuja cajas de las piezas dentro de un [ViewportFrame](https://create.roblox.com/docs/reference/engine/classes/ViewportFrame) con su propia cámara. El verde indica la propuesta. El azul indica las referencias. Los obstáculos se muestran en naranja. Una flecha blanca marca el frente cuando se puede proyectar sobre X/Z. El panel no crea objetos temporales en Workspace.
+3. Compara **Ver origen** y **Ver destino**. **Girar vista** y **Planta** cambian la cámara del panel. El encuadre se centra en el modelo en cada vista. Para medir el desplazamiento usa el plano SVG o las coordenadas.
+4. Comprueba si la propuesta dice **Mover** o **Duplicar**, el nombre y la ventana. Pulsa **Aplicar en Studio** solo si coincide con el cambio deseado. Es una operación de edición real. Quedan activos el guardado automático y Team Create si los usas. Comprueba el lugar y usa **Deshacer** para revertir.
+
+**Desde un agente de IA.** Pídele los argumentos JSON de `lunarc_place`. El complemento admite un objeto de hasta 12 KiB. Por ejemplo, pega lo siguiente para duplicar el banco cerca de la fuente.
+
+```json
+{"object":"Banco","copy":"Banco Este","on":"Plaza","near":"Fuente","face":"Fuente"}
+```
+
+`scene intent` prepara la petición sin explorar el lugar. El complemento resuelve las rutas en la ventana actual. No incluyas código, archivos de salida, una huella, `studio_id` ni la respuesta completa del agente. Al compartir peticiones, los nombres de los objetos sí son visibles.
+
+**Desde el Explorador.** Con la entrada vacía selecciona el modelo y pulsa **Objeto**. Selecciona una base y pulsa **Apoyo**. Selecciona la fuente y pulsa **Cerca** y **Mira a**. **Frente** acepta una pieza o Attachment del modelo. **+Grupo** añade el segundo objeto. Cada botón actualiza el JSON. Para duplicar incluye `copy` antes de revisar. Si lo omites se mueve el original.
+
+Cambiar el texto, cerrar el panel o iniciar Play invalida la revisión. Se comprueba otra vez la geometría antes de aplicar. Si el historial no está disponible, usa la alternativa con `--input` en un archivo local. La verificación automática simula los servicios de Studio. La apariencia y los permisos del complemento están pendientes de validación en Studio real.
+
 ## Trabajar en una ventana de Studio
 
 La conexión directa es experimental. Necesitas el [perfil MCP de Studio](studio.md#elegir-la-conexión) del proyecto y una ventana en **modo edición**. Detén Play aunque esté en pausa. Usa una copia de prueba y conserva una versión anterior. Si estás en Team Create, los demás participantes pueden ver los cambios. Desactiva la sincronización que pueda sobrescribir los objetos mientras pruebas.

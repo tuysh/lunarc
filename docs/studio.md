@@ -154,6 +154,10 @@ Si solo puedes abrir SSH **desde Windows hacia Linux**, usa el [reenvío local d
 
 Ejecuta `lunarc mcp studios` y después `lunarc scene list --studio-id ID` para explorar una ventana en edición. [Prueba la plaza desde la terminal o un agente](escenas.md#trabajar-en-una-ventana-de-studio). La integración directa es experimental. El agente necesita `--allow-edit` para cambiar el lugar desde el servidor de escenas. Si Studio deniega el historial de cambios, usa una copia local en formato XML.
 
+## Revisar en 3D sin conectar al agente
+
+Con `lunarc scene plugin -o LunarcScene.lua` puedes generar el [complemento local de colocación](escenas.md#revisar-una-propuesta-dentro-de-studio). La IA entrega una petición JSON y la persona que tiene abierto Studio revisa la vista 3D, aplica el cambio y lo puede deshacer. También permite crear la propuesta desde el Explorador.
+
 ## Revisar y subir un modelo desde Linux
 
 Desde el proyecto, separa la inspección local, la consulta de permisos y la subida. El archivo se interpreta desde el directorio de la terminal. Puedes indicar el proyecto después del archivo. Las consultas usan el mismo transporte configurado para Vinegar, TuxBlox o SSH.

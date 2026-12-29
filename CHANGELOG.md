@@ -4,6 +4,12 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- [Complemento local de Studio](docs/escenas.md#revisar-una-propuesta-dentro-de-studio) generado con `lunarc scene plugin`. Permite preparar una colocación con la selección del Explorador y revisar el origen, destino y obstáculos en una vista 3D independiente.
+- `lunarc scene intent` prepara los argumentos JSON para el complemento sin acceder al juego. Es posible revisar una propuesta de IA sin conceder al agente permisos de edición ni acceso al MCP de Roblox.
+- Aplicación manual con el historial de Studio, comprobación de la geometría e invalidación de la propuesta si cambia la entrada o el modo de Studio. Las pruebas simulan las interfaces del editor.
+
 ## [v0.32.0] - 2026-12-29
 
 Actualiza el [paquete para Linux](docs/portatil.md) o ejecuta `git pull --ff-only` y `./lunarc setup`. Puedes usar una maqueta exportada en una versión anterior. Revisa los [grupos vinculados](docs/escenas.md#mover-también-las-colisiones-de-blender) antes de mover una zona.

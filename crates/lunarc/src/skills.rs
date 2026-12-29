@@ -439,7 +439,8 @@ fn inspect(root: &Path, relative: &Path, name: &str, text: &str) -> Result<State
 					"lunarc-scene",
 					"SKILL.md",
 					"b6b3d8303e6542a96046c258753162a2aed0ce1a6ba9cc7e1815c93e9720f983"
-					| "343629bef3ec86568eb0bd8f18299cbde2122ff4af7a8e969fe4a348d56dd405",
+					| "343629bef3ec86568eb0bd8f18299cbde2122ff4af7a8e969fe4a348d56dd405"
+					| "f100963c3fdac0579feeb395ca00f918b4e9d457840def86583f7a6067223f6c",
 				)
 				| (
 					"lunarc-playtest",
