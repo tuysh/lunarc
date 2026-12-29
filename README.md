@@ -55,7 +55,7 @@ Puedes [comprobar tipos y pruebas antes de sincronizar](docs/lunarc.md#comprobar
 
 **Interfaz en varias pantallas.** Genera un [comparador sin conexión](docs/interfaz.md) con `lunarc ui check --example -o Ejemplo`. El ejemplo trae dos avisos y devuelve 1. Para medir el contador del tutorial desde el cliente de Play, empieza por `lunarc ui probe Mision/Progreso`.
 
-**Blancos quemados y reflejos.** Si al salir al sol desaparecen las juntas de la pared, [prueba un cambio de luz a la vez](docs/iluminacion.md). Genera un patio sin scripts con `lunarc lighting kit -o TallerLuz` o consulta `lunarc skills show lunarc-lighting`. La IA puede revisar las mediciones sin recibir tus capturas.
+**Blancos quemados y reflejos.** Si al salir al sol desaparecen las juntas de la pared, [prueba un cambio de luz a la vez](docs/iluminacion.md). Genera un patio sin scripts con `lunarc lighting kit -o TallerLuz` o consulta `lunarc skills show lunarc-lighting`. La IA puede revisar las mediciones sin recibir tus capturas. Si una malla parece de plástico, [mide la rugosidad y el metal](docs/iluminacion.md#revisar-el-glb-antes-de-entrar-a-studio) con `lunarc lighting pbr Mapa.glb --focus P1`.
 
 **Rendimiento en Play.** [Compara el mismo recorrido](docs/rendimiento.md) antes y después de añadir modelos. Prueba `lunarc profile diff --example -o Datos` y abre `Datos/Comparar.html`. Comparte solo el resumen con tu agente mediante `--profile Datos`.
 

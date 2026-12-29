@@ -79,6 +79,10 @@ En esta vista oblicua del azulejo de prueba, la diferencia media de color pasó 
 - Esta ruta admite `Non-Color`, `Raw` y `Linear Rec.709` con espacio de trabajo lineal Rec.709 y alfa recto o desactivado. Si la malla requiere horneado por otro motivo, Cycles evalúa el material completo. Sigue el diagnóstico para otros espacios de color e imágenes en coma flotante. Revisa a mano los valores HDR fuera de 0–1.
 - Contrasta el albedo y la emisión por separado. Al convertir valores de 8 bits puede haber redondeo y cambios de filtrado en los bordes. Usa `--compare-mesh` con el nombre de la pieza. Evita volver a aplicar una corrección de gamma en Studio.
 
+### Si la madera refleja como plástico
+
+Prueba `lunarc lighting pbr Entrega/Mapa.glb --focus P1`. Elige la pieza en **Materiales** de `Vista.html`. Compara la rugosidad y la metalicidad con los mapas separados y revisa si el color por vértice multiplica el albedo. En la vista por piezas se oculta ese tinte para distinguir la geometría. [Prueba con el relieve de calibración](iluminacion.md#revisar-el-glb-antes-de-entrar-a-studio).
+
 ### Si el relieve se ve al revés
 
 En `Vista.html` alterna entre **Albedo** y la vista iluminada. Si el dibujo sigue alineado y solo cambian los relieves, revisa `NormalMap` y las costuras en vez de volver a pintar el color. Usa una luz lateral y comprueba un detalle cuyo relieve conozcas, como el marco de una puerta. Si la imagen original viene de DirectX, convierte el canal verde a la convención OpenGL una sola vez en una copia.

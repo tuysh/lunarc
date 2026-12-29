@@ -16,4 +16,11 @@ Mueve solo la cámara. Un brillo que viaja al cambiar el ángulo apunta a una re
 4. Verifica las asignaciones de `SurfaceAppearance` después de la importación. Una fuente asignada no confirma la carga ni el contenido. Si hay emisión, prueba `EmissiveStrength` y su máscara sin apagar todas las luces. Revisa transparencias y bordes.
 5. Si varios materiales fallan, compara el entorno reflejado y `EnvironmentSpecularScale`. A cero se pierde la contribución del mapa metálico. Conserva un objeto de metal como control. Evita compensar una textura equivocada apagando los reflejos del juego.
 
+## Si tienes el GLB estático
+
+- Pide `lunarc_pbr` con `{"focus":"P1"}` o usa `lunarc lighting pbr Mapa.glb --focus P1`. Elige la pieza en **Materiales** del visor o usa su código de entrega, por ejemplo `Z001_0004`. El orden puede cambiar al exportar de nuevo.
+- Compara los percentiles 5, 50 y 95 por superficie. El albedo describe el material sin luz. Las cifras de rugosidad y metal ya incluyen los factores. Si los extremos difieren, localiza la zona sobre la textura.
+- En el patrón de calibración, la brújula P4 tiene luminancia lineal mediana 0,024 y p95 de 0,745. Comprueba que sigan viéndose las marcas. En P6, la rugosidad va de 0,271 a 0,922 entre p05 y p95 y hay metal junto al acabado mate. Una corrección global estropearía el contraste.
+- Son muestras del área de la malla sin oclusión de cámara. Confirma el resultado en Studio con una vista frontal y otra rasante.
+
 [SurfaceAppearance](https://create.roblox.com/docs/reference/engine/classes/SurfaceAppearance) · [Texturas PBR](https://create.roblox.com/docs/art/modeling/surface-appearance) · [Materiales glTF](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#materials)

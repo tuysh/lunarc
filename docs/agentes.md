@@ -67,6 +67,7 @@ Para que el usuario decida en Studio, entrégale los argumentos JSON de `lunarc_
 | `lunarc_smoke` | `{}` o `{"cursor":"CURSOR"}` | Solo con `--smoke CARPETA --log REGISTRO`. [Prueba de arranque](arranque.md) de cliente y servidor con el mapa, la fase y los estados de cada lado. |
 | `lunarc_ui` | `{}` o `{"focus":"C1"}` | Solo con `--ui Pantallas`. Avisos por pantalla y control. Con foco incluye la ruta del control y sus dimensiones si caben. |
 | `lunarc_lighting` | `{}` | Solo con `--lighting ARCHIVO`. [Iluminación, materiales o comparación de capturas](iluminacion.md) sin imágenes ni identificadores de recursos. |
+| `lunarc_pbr` | `{}` o `{"focus":"P6"}` | Solo con `--pbr ARCHIVO`. [Albedo, rugosidad y metalicidad](iluminacion.md#revisar-el-glb-antes-de-entrar-a-studio) por superficie. También acepta un código de entrega único. |
 | `lunarc_profile` | `{}` | Solo con `--profile Datos`. Medianas por vuelta, variación de tiempos, memoria y presupuestos de una [comparación de rendimiento](rendimiento.md). |
 | `lunarc_map` | `{"focus":"Z001_0006"}` | Solo con `--map`. Examina una zona, pieza o marcador. Con `{}` devuelve un resumen de la entrega. |
 
@@ -118,6 +119,17 @@ lunarc agent --config zed --lighting Luz.json
 Pide «Usa `lunarc_skill` con `{"name":"lunarc-lighting"}` y `lunarc_lighting` con `{}`. Explica qué medirías para separar un problema de exposición de un halo de Bloom. Propón una única prueba reversible. Dime qué detalle del interior debemos conservar».
 
 `lunarc_project.lightingBound` indica si se autorizó el archivo. Puedes elegir un mapa local, un registro de la consulta o el JSON de `lighting audit` o `lighting diff`. Lunarc vuelve a calcular los mensajes desde las cifras. Esta herramienta solo lee el archivo autorizado. [Los ensayos de Play](iluminacion.md) se hacen por separado.
+
+## Consultar el material de una pieza
+
+```sh
+lunarc lighting pbr Entrega/Mapa.glb -o Materiales.json
+lunarc agent --config zed --lighting Luz.json --pbr Materiales.json
+```
+
+Con `--pbr` también puedes dar acceso directo a un GLB estático. Para consultas repetidas conviene medirlo una vez y compartir el JSON. Si solo quieres exponer una pieza, genera ese informe con `--focus P6`. `lunarc_project.pbrBound` y `lightingBound` son independientes. La respuesta contiene cifras e identificadores de pieza, sin imágenes, rutas ni nombres del artista.
+
+Pide «Consulta `lunarc_pbr` con `{"focus":"P6"}` y `lunarc_lighting` con `{}`. Dime qué aporta el material al brillo y qué falta comprobar en Studio. Si hay metal junto a pintura mate, conserva la diferencia». Sustituye P6 por el código de **Materiales** para ese GLB. Vuelve a generar el informe si la malla cambia.
 
 ## Revisar el rendimiento
 

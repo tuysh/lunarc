@@ -2,6 +2,8 @@
 
 Aísla la colección más pequeña que reproduce el problema. Comprueba el mismo detalle en Blender, el GLB reimportado y Studio. Guarda una copia antes de editar los materiales.
 
+Para separar problemas del material y de la luz, usa `lunarc lighting pbr Entrega/Mapa.glb --focus Z001_0004` o pide `lunarc_pbr` con ese código. Sustitúyelo por el de la pieza afectada. Revisa el albedo, la rugosidad y la metalicidad con sus factores aplicados. Si el brillo cambia con la cámara o al sol, consulta `lunarc skills show lunarc-lighting --reference materiales`.
+
 1. **Blanco o magenta.** Revisa `File → External Data → Report Missing Files`. Reenlaza los originales y empaquétalos. Comprueba que `Image Texture` alimenta el color base del `Principled BSDF` conectado a la salida activa. Un archivo presente puede estar desconectado.
 2. **Dibujo o rugosidad perdidos.** Con `MAP_BAKE_REQUIRED` prueba `lunarc model map Mundo.blend --collection Puerto --bake 1024 --compare -o Prueba`. El horneado crea otra UV, reúne los materiales compatibles y transforma los nodos en imágenes. Empieza con una zona. Revisa las costuras a corta distancia. Sube a 2048 si falta resolución o divide la pieza si el atlas pierde detalle. Si utilizas materiales con transmisión, volumen o desplazamiento, prepara una alternativa explícita en Blender.
 3. **Relieve invertido o metal incorrecto.** Usa sRGB para color y Non-Color para datos. Conecta normales OpenGL de espacio tangente mediante `Normal Map`. En el glTF, la rugosidad ocupa el verde y el metal el azul. Si reasignas esos mapas en Studio necesitas imágenes de grises separadas. No uses la imagen combinada completa en ambas propiedades.

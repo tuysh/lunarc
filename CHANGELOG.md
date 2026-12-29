@@ -4,6 +4,15 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- `lunarc lighting pbr Mapa.glb --focus P1` mide albedo, rugosidad y metalicidad en las zonas de la textura que cubre la malla. La [guía de iluminación](docs/iluminacion.md#revisar-el-glb-antes-de-entrar-a-studio) enseña a interpretar las cifras con la brújula, la rejilla y el relieve de calibración.
+- `lunarc agent --pbr` comparte un GLB o su informe con `lunarc_pbr` en modo lectura. Admite consultas por pieza, incluso junto a `lunarc_lighting`. Las skills de iluminación y mapas de Blender explican cuándo revisar el material.
+
+### Corregido
+
+- El visor WebGL conserva los colores de vértice, identifica las piezas en **Materiales** y filtra los mapas de color y de emisión en espacio lineal. Si una misma imagen también define la rugosidad o el metal, conserva los valores de esos canales.
+
 ## [v0.37.0] - 2026-12-29
 
 Actualiza el [paquete para Linux](docs/portatil.md) o ejecuta `git pull --ff-only` y `./lunarc setup`. Practica con `lunarc lighting kit -o TallerLuz` y abre [la guía de iluminación](docs/iluminacion.md). Para instalar solo esta skill en tu proyecto, usa `lunarc skills install --only lunarc-lighting`.

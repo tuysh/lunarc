@@ -72,6 +72,31 @@ En [el servidor MCP](agentes.md#conservar-detalle-en-fachadas-blancas), `lunarc_
 - Las piezas de plástico claro tienen los tres canales de color en 240 o más y no muestran una textura o variante reconocida por la consulta. Una sustitución del material puede cambiar el acabado.
 - Una fuente de rugosidad o metalicidad asignada a `SurfaceAppearance` puede fallar al cargar o contener datos equivocados. Revisa los mapas reales sobre sus UV. Si la consulta carece de acceso, trata esas fuentes como desconocidas.
 
+## Revisar el GLB antes de entrar a Studio
+
+Si solo brilla una pieza, compara primero el material de origen. En el repositorio puedes ensayar con [el patrón de Blender](assets/calibracion.glb).
+
+```sh
+lunarc model view docs/assets/calibracion.glb -o Vista.html
+lunarc lighting pbr docs/assets/calibracion.glb -o Materiales.json
+lunarc context --from Materiales.json --focus P6
+lunarc lighting pbr docs/assets/calibracion.glb --focus Z001_0006 --json
+```
+
+En **Materiales** de `Vista.html`, elige el número de pieza `P6`. También sirve su identificador de entrega si es único. En este modelo, ambos seleccionan el relieve. Cada superficie aparece por separado como `S1`, `S2`… El orden `P` depende del GLB. Vuelve a comprobarlo después de exportar.
+
+| Qué observas | Qué verificar |
+| --- | --- |
+| P4 · La brújula tiene una mediana de luminancia lineal de 0,024 y un p95 de 0,745. | Busca las marcas claras en la textura antes de oscurecer todo el objeto. |
+| P5 · Solo parte de la rejilla supera el corte de transparencia. | Comprueba la máscara y el modo alfa de Studio. Los huecos quedan fuera de la medición de color. |
+| P6 · El 5.º y el 95.º percentil de rugosidad son 0,271 y 0,922. La metalicidad pasa de 0 a 1. | Conserva las dos zonas al separar los canales de la textura. Revisa la orientación de las normales con luz rasante. |
+
+**Leer el resultado.** El resumen indica medianas. Con `--focus` verás los percentiles 5, 50 y 95. `Y` mide la luminancia relativa del albedo lineal antes de iluminar, con la textura, el tinte del material y el color por vértice. Una fachada clara puede quedar bien expuesta y una oscura puede tener reflejos intensos. La rugosidad y la metalicidad incorporan los factores de glTF. Si el canal azul da 1 y `metallicFactor` da 0, el resultado es 0. Comprueba las [imágenes separadas](fidelidad.md#recuperar-las-imágenes-para-studio) antes de cambiar la luz.
+
+**Qué se mide.** Lunarc reparte hasta 8192 muestras por superficie según el área de los triángulos transformados, con un máximo total de 2 097 152. Lee la primera UV, aplica la repetición y el filtro de ampliación del material y convierte el color de sRGB a lineal antes de interpolar. Descarta recortes y puntos transparentes. Los semitransparentes cuentan una vez, sin componerlos sobre el fondo. Las superficies ocultas por otras piezas también cuentan. Las marcas diminutas pueden quedar entre muestras.
+
+**Alcance.** Usa un GLB 2.0 estático de hasta 80 MiB con triángulos sin compresión e imágenes PNG o JPEG integradas. Hornea transformaciones de textura y UV adicionales. Se señala la presencia de normales, emisión o extensiones del material sin simular su iluminación. Comprueba las asignaciones en `SurfaceAppearance` y repite las vistas en Studio. [El agente puede consultar una sola pieza](agentes.md#consultar-el-material-de-una-pieza).
+
 ## Probar un cambio temporal
 
 ```bash

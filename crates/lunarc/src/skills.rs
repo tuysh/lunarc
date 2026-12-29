@@ -12,6 +12,7 @@ use crate::manifest::ProjectDir;
 use crate::{Result, prompt};
 
 mod catalog;
+mod history;
 
 use catalog::{CATALOG, Pack, find};
 
@@ -456,80 +457,10 @@ fn inspect(root: &Path, relative: &Path, name: &str, text: &str) -> Result<State
 			// unrelated file must not be mistaken for an upgradeable original.
 			let file = relative.file_name().and_then(|n| n.to_str()).unwrap_or_default();
 			let fingerprint = crate::sha256(&contents)?;
-			return Ok(match (name, file, fingerprint.as_str()) {
-				// Known originals, including pre-release guides on dev.
-				(
-					"lunarc-dev",
-					"SKILL.md",
-					"35384a81e6369eee107e85877e7fc4ee54e317bd577426842eed66a9e88aa8dd"
-					| "09af8a797bb97dbed18727d17f7a535af07098bb777a55bbef5fd91d31ff3aee",
-				)
-				| ("lunarc-assets", "SKILL.md", "bfbe0b03722cea73cf836c5e67866f37f5c268710b57bffbe240dfa34c87afea")
-				| ("lunarc-debug", "SKILL.md", "08c4320e8f581cb82839da991d6604ddf8210b0108dfbe3e0b9e1421f1978ce7")
-				| (
-					"lunarc-performance",
-					"SKILL.md",
-					"95136d73b59fd82bd4bcc11f20edd80bea20c95fc0fd71cd9e42a7e24ced1203",
-				)
-				| ("lunarc-ui", "SKILL.md", "06356adf8a6f5594243e860fbc0473bf082a0f24c3dccafdb55cd236e6b1fc24")
-				| (
-					"lunarc-scene",
-					"SKILL.md",
-					"b6b3d8303e6542a96046c258753162a2aed0ce1a6ba9cc7e1815c93e9720f983"
-					| "343629bef3ec86568eb0bd8f18299cbde2122ff4af7a8e969fe4a348d56dd405"
-					| "f100963c3fdac0579feeb395ca00f918b4e9d457840def86583f7a6067223f6c"
-					| "7d318e8c32430ddea258a84161dcab8a5c5157d540f8c4a227e123584e64d914"
-					| "5dafe4d233d9307c7f4494bb974c15793467876f92722df77838abbcb4328663",
-				)
-				| (
-					"lunarc-playtest",
-					"SKILL.md",
-					"163d867b5e0a1fc2ecd48892fdcc86697a3db9bd6fb3a9d5f2e5e06c8692acf0"
-					| "2f119d00226d318e55ddb734a5aea347a215008002f72bfd4db7d76f1ed7f5fc",
-				)
-				| (
-					"lunarc-release",
-					"SKILL.md",
-					"cdde4d170f58b7a516435d46e2e2483ece48f29b966a1264b78c6ef11a1904c1"
-					| "58af879df60e93df1b18838051114ae67bf44e16477555b5070ce0e43b3f1395",
-				)
-				| (
-					"lunarc-modeling",
-					"SKILL.md",
-					"d6c7640b47b3416b828756706d83db86919b732b963a0c05b4861ec0a0c7c33a"
-					| "2d630ea917e8cc111e64fa9b16e07b313e4e402d5a069077886fe5ad29e754b9"
-					| "72d7657959bb733b057b041072bc6e4ab6225ae7cbe7fa93efbf1e239d5223ff",
-				)
-				| (
-					"lunarc-blender-map",
-					"SKILL.md",
-					"b4c1b8a51e90fd438ea1601a8d6d0d2e16c4455d41a788180f1f67224a70bac4"
-					| "b1dafea6b486e7120718f9fa52bdf9eb2abd92f79bc644e80b6b32abd2178668"
-					| "a93f5525f40bedcbd17f6e3c1217d36441cf6fd8a283bc2785afffda0628ed88"
-					| "c48a15bc4ead5416140341edb0fe6846e2d299baa430b40e37a7ea1381b2b57c"
-					| "26d53e2fc207d50240e863a899168162d02996924a991cd0a958d45f3ac919b3",
-				)
-				| (
-					"lunarc-blender-map",
-					"materiales.md",
-					"c9979cd2bf708df5aa47b4d4521c971e28ceb2cd387cdae1a0427c166b63089f"
-					| "d5ed6efdbc00ccead8775813c64f5f7545a00e3ba519361cd5db3f243a1bd06d"
-					| "0657b10c9d9712af6232f16e633f71657a1f447659f4bd8fcf7b4f97a8039ea8",
-				)
-				| (
-					"lunarc-blender-map",
-					"formas.md",
-					"61539b6609a3120292283c9184298640d7db7c66a1858cfdcef8da56e01ca5da"
-					| "802ed5d9407102e042e0ab1a0fbe5d3d8d3da30cb2454f5044fc35bb49a97971",
-				)
-				| (
-					"lunarc-blender-map",
-					"studio.md",
-					"76d08ac2edc8113dee3fa5c98570353e303ce39e3d8dfa29f9c5dab56c741f63"
-					| "7f0606c5c7614fcdfeca9ff3656be4768b70ed3b122742d12b399aed00b18b84"
-					| "dedafe320d66fa2a4ba674c666784969afba430f0880c30884a3f88891ffbc6f",
-				) => State::Outdated,
-				_ => State::Custom,
+			return Ok(if history::original(name, file, &fingerprint) {
+				State::Outdated
+			} else {
+				State::Custom
 			});
 		}
 		if !meta.is_dir() {

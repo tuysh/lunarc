@@ -109,7 +109,7 @@ pub(super) const CATALOG: &[Skill] = &[
 		Design,
 		"lighting",
 		"Iluminación, blancos quemados al sol, brillo y reflejos de plástico",
-		"luz luces iluminacion ciega cegar deslumbramiento deslumbrante sol reflejo plastico plastic bloom halo halos exposicion sobreexposicion pantalla saturacion contraluz sombras resplandor glare sunrays rugosidad roughness metalness reflectance pbr surfaceappearance screenshots capturas png"
+		"luz luces iluminacion ciega cegar deslumbramiento deslumbrante sol reflejo plastico plastic bloom halo halos exposicion sobreexposicion pantalla saturacion contraluz sombras resplandor glare sunrays rugosidad roughness metalness reflectance pbr surfaceappearance screenshots capturas png glb albedo texel metallicfactor roughnessfactor glossiness"
 	),
 	skill!(
 		Design,

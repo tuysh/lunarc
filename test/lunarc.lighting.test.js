@@ -361,6 +361,9 @@ test("the lighting skill is discoverable in Spanish, installs only on request an
 	const discovery = rpc(ok, [], "lunarc_skill_search", { query: "reflejos de plástico y sol" }).result
 		.structuredContent;
 	assert.equal(discovery.skills[0].name, name);
+	assert.match(entry.text, /lunarc_pbr/);
+	const pbr = rpc(ok, [], "lunarc_skill_search", { query: "albedo metallicFactor" }).result.structuredContent;
+	assert.equal(pbr.skills[0].name, name);
 	const install = ["skills", "install", "game", "--only", name];
 	ok([...install, "--dry-run"]);
 	assert(!fs.existsSync(file(folder)));
