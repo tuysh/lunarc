@@ -41,7 +41,7 @@ test("Tab completes commands, enum flags and project maps without launching code
 	for (const line of ["new --editor ", "init --editor ", "editor status --editor "]) {
 		assert.deepEqual(complete(line), ["neovim", "vscode", "zed"]);
 	}
-	assert.deepEqual(complete("scene "), ["demo", "list", "mcp", "place"]);
+	assert.deepEqual(complete("scene "), ["demo", "intent", "kit", "list", "mcp", "place", "plugin"]);
 	assert.deepEqual(complete("scene place --side "), ["back", "front", "left", "right"]);
 	assert.deepEqual(complete("editor "), ["neovim", "nvim", "status", "vscode", "zed"]);
 	assert(complete("lsp --ini").includes("--init-map"));
