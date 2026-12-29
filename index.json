@@ -4,6 +4,26 @@
   "platform": "linux",
   "releases": [
     {
+      "version": "v0.26.0",
+      "sourceCommit": "d329087e16c279f07877b3f1c2426ecc14b47e31",
+      "packages": [
+        {
+          "arch": "x86_64",
+          "path": "v0.26.0/lunarc-v0.26.0-linux-x86_64.tar.gz",
+          "bytes": 2529695,
+          "sha256": "1b6f15a1353fcfe90f9ec329e0a93e41341577301a6170d8290d603cae1f5213",
+          "managerSha256": "175b2631956cc9ae6a47b936c86b8a2e8ce9232790c14c61ce41544b233b894d"
+        },
+        {
+          "arch": "aarch64",
+          "path": "v0.26.0/lunarc-v0.26.0-linux-aarch64.tar.gz",
+          "bytes": 2363525,
+          "sha256": "8483a1afc73823ef66195348472aabd8ff345e07f4e99c3254b2f8d21317c286",
+          "managerSha256": "26d6a6b93820b835f370afbc5c81980a80b671adbd57d375117253a59a0011bb"
+        }
+      ]
+    },
+    {
       "version": "v0.25.0",
       "sourceCommit": "eebc898b5d4ce978dacf04d4b8bc98c68c7ea446",
       "packages": [
