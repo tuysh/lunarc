@@ -143,9 +143,9 @@ def inspect(obj, graph):
         evaluated.to_mesh_clear()
 
 
-def plan(objects, report):
+def plan(objects, report, resolution):
     graph = bpy.context.evaluated_depsgraph_get()
-    needs = 0
+    needs = set()
     for obj, record in zip(objects, report["meshes"]):
         material, errors, warnings = inspect(obj, graph)
         record["appearance"] = material
@@ -154,9 +154,14 @@ def plan(objects, report):
         for text in warnings:
             report["issues"].append(audit.issue("MAP_SAMPLING", text, obj.name))
         if material["reasons"]:
-            needs += 1
+            needs.add(obj.name)
+            if resolution:
+                continue
             detail = ", ".join(material["reasons"])
             report["issues"].append(audit.issue(
-                "MAP_BAKE_REQUIRED", f"Revisa {detail}. Hornea a imágenes sobre una sola UV o separa las piezas.",
+                "MAP_BAKE_REQUIRED", f"Revisa {detail}. Prueba --bake 1024 en una copia o prepara las imágenes en Blender.",
                 obj.name, error=True))
-    report["appearance"] = {"requiresBake": needs, "baked": 0}
+    if resolution and needs:
+        report["issues"] = [i for i in report["issues"]
+                            if i["object"] not in needs or i["code"] not in {"NO_UV", "MATERIALS"}]
+    report["appearance"] = {"requiresBake": len(needs), "baked": 0, "resolution": resolution}

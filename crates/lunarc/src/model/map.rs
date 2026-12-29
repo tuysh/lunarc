@@ -41,6 +41,9 @@ pub(super) struct Map {
 	/// Studs por unidad de Blender. Por defecto se usa la escala de la escena y 0,28 m por stud.
 	#[usage(long, value_name = "FACTOR")]
 	studs_per_unit: Option<f64>,
+	/// Hornea materiales no portátiles con Cycles en una copia. Resolución por malla de 128 a 2048.
+	#[usage(long, value_name = "PX")]
+	bake: Option<u16>,
 	/// Exporta las zonas separadas sin crear el GLB combinado.
 	#[usage(long)]
 	zones_only: bool,
@@ -62,10 +65,16 @@ impl Map {
 			return Err("Indica un factor positivo de hasta 1000000 studs por unidad.".into());
 		}
 		self.limits.validate()?;
+		if self
+			.bake
+			.is_some_and(|px| !(128..=2048).contains(&px) || !px.is_power_of_two())
+		{
+			return Err("Usa --bake con una resolución de 128, 256, 512, 1024 o 2048 píxeles.".into());
+		}
 		let job = json!({
 			"action": "map", "collection": self.collection, "studsPerUnit": self.studs_per_unit,
 			"strict": self.limits.strict, "maxTriangles": self.limits.max_triangles,
-			"zonesOnly": self.zones_only, "dryRun": self.dry_run,
+			"zonesOnly": self.zones_only, "dryRun": self.dry_run, "bake": self.bake,
 		});
 		let output = if self.dry_run { None } else { self.output.as_deref() };
 		self.settings.run(job, Some(&self.source), output)
@@ -114,6 +123,13 @@ pub(super) fn summary(report: &Value, out: &mut impl Write) -> Result<()> {
 			"  {file} · {} · {}",
 			name.replace(char::is_control, " "),
 			crate::cli::count(zone["triangles"].as_u64().ok_or(INVALID)?, "triángulo", "triángulos")
+		)?;
+	}
+	if let Some(needs) = report["appearance"]["requiresBake"].as_u64().filter(|&n| n > 0) {
+		writeln!(
+			out,
+			"Materiales · {needs} mallas requieren horneado · {} horneadas",
+			report["appearance"]["baked"]
 		)?;
 	}
 	if report["dryRun"] == true {

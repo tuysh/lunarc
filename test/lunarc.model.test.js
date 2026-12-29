@@ -167,6 +167,7 @@ test("map rejects invalid factors, non-Blender input and occupied destinations w
 		["map.blend"], ["map.glb", "-o", "bad"], ["map.blend", "-o", "present"], ["map.blend", "-o", "alias/sub"],
 		["map.blend", "-o", "link"], ["map.blend", "--dry-run", "--max-triangles", "20001"],
 		...["0", "NaN", "inf", "1000001", "-1"].map((n) => ["map.blend", "--dry-run", "--studs-per-unit", n]),
+		...["0", "32", "510", "4096"].map((n) => ["map.blend", "--dry-run", "--bake", n]),
 	]) {
 		const result = cli([...args, ...flags], { env });
 		assert.notEqual(result.status, 0, flags.join(" "));
@@ -397,6 +398,24 @@ test("map catches procedural channels, extra UVs and several materials before wr
 		assert.equal(data.appearance.requiresBake, 1);
 		assert.match(data.issues.find((issue) => issue.code === "MAP_BAKE_REQUIRED").message, why);
 		assert.ok(!fs.existsSync(file("must-not-exist")));
+	}
+	for (const [model, required] of [["checker", ["color"]], ["two", ["color", "roughness", "metalness", "normal"]]]) {
+		const original = fs.readFileSync(file(model + ".blend"));
+		const data = JSON.parse(ok(args(model, "--bake", "256", "--strict", "-o", model), options));
+		assert.equal(data.appearance.baked, 1);
+		assert.deepEqual(data.meshes[0].appearance.baked, required);
+		assert.deepEqual(fs.readFileSync(file(model + ".blend")), original);
+		const glb = fs.readFileSync(file(model, "Mapa.glb"));
+		const doc = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
+		assert.equal(doc.materials.length, 1);
+		assert.equal(doc.meshes[0].primitives.length, 1);
+		assert.deepEqual(Object.keys(doc.meshes[0].primitives[0].attributes).filter((k) => k.startsWith("TEXCOORD_")), ["TEXCOORD_0"]);
+		assert.ok(doc.images.every((image) => image.uri === undefined && Number.isInteger(image.bufferView)));
+		assert.ok(doc.materials[0].pbrMetallicRoughness.baseColorTexture);
+		if (model === "two") {
+			assert.ok(doc.materials[0].pbrMetallicRoughness.metallicRoughnessTexture);
+			assert.ok(doc.materials[0].normalTexture);
+		}
 	}
 	for (const model of ["pbr", "alpha"]) {
 		const data = JSON.parse(ok(args(model, "--dry-run", "--strict"), options));

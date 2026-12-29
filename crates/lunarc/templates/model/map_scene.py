@@ -92,7 +92,7 @@ def plan(grouped, report, factor, zones_only):
     return zones
 
 
-def bake(objects, specs, meters):
+def bake(objects, specs, meters, materials, appearance):
     """Make unparented, axis-aligned copies of evaluated meshes in a temporary collection."""
     graph = bpy.context.evaluated_depsgraph_get()
     baked = []
@@ -103,6 +103,12 @@ def bake(objects, specs, meters):
             if i < len(mesh.materials) and slot.link == "OBJECT":
                 mesh.materials[i] = slot.material
         matrix = evaluated.matrix_world.copy()
+        surface = materials[obj.name]
+        if surface["reasons"]:
+            import map_bake
+            surface["baked"] = map_bake.flatten(mesh, evaluated, part["id"], appearance["resolution"])
+            appearance["baked"] += 1
+            graph = bpy.context.evaluated_depsgraph_get()
         linear = matrix.to_3x3() * meters
         mesh.transform(linear.to_4x4())
         if linear.determinant() < 0:
@@ -140,9 +146,10 @@ def generate(job, report, grouped, meters, export, load):
     bpy.context.view_layer.update()
     all_objects = []
     batches = []
+    materials = {mesh["name"]: mesh["appearance"] for mesh in report["meshes"]}
     for zone, (_, objects, _) in zip(report["zones"], grouped):
         if objects:
-            copies = bake(objects, zone["meshes"], meters)
+            copies = bake(objects, zone["meshes"], meters, materials, report["appearance"])
             batches.append((zone, copies))
             all_objects.extend(copies)
     scene = bpy.context.scene
@@ -188,7 +195,7 @@ def run(job, export, load):
     grouped, visible = groups(job.get("collection"))
     items = [o for _, objects, _ in grouped for o in objects]
     report = audit.inspect(items, visible, job.get("maxTriangles", 20000), exporting=True)
-    map_material.plan(items, report)
+    map_material.plan(items, report, job.get("bake"))
     units = bpy.context.scene.unit_settings
     meters = units.scale_length if units.system != "NONE" else 1
     factor = job.get("studsPerUnit")
