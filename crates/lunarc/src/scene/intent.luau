@@ -41,7 +41,7 @@ local function decode(body)
 			if type(value)~="number" or value~=value or value<range[1] or value>range[2] then
 				return nil,"Revisa el número de " .. field .. "."
 			end
-		elseif field == "findFree" or field == "opposed" then
+		elseif field == "findFree" or field == "opposed" or field == "keepContacts" then
 			if type(value) ~= "boolean" then return nil,"Usa true o false para " .. field .. "." end
 		else
 			return nil,"Solo se admiten los campos de lunarc_place."
@@ -56,6 +56,7 @@ local function parseIntent(body)
 	if not args then return nil,problem end
 	if not args.object then return nil,"Elige un objeto o modelo." end
 	if args.with == args.object then return nil,"El segundo grupo debe ser independiente." end
+	if args.copy and args.keepContacts then return nil,"keepContacts solo se aplica al mover." end
 	if args.copy and (#args.copy > 100 or string.match(args.copy,"^%s") or string.match(args.copy,"%s$")) then
 		return nil,"Usa un nombre de copia de hasta 100 bytes sin espacios en los extremos."
 	end

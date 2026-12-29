@@ -338,6 +338,15 @@ test("map exports the example island in world space and checks the real place an
 	assert.equal(JSON.parse(blocked.stdout).reason, "linkedZone");
 	const pair = [...single, "--with", peer];
 	const rotation = JSON.parse(ok(pair, options));
+	assert.equal(rotation.contactCount, 2);
+	assert.equal(rotation.lostCount, 2);
+	assert.deepEqual(rotation.lostContacts.toSorted(), [
+		"Colisiones/01 Partida/COL_Suelo_01 Partida_0", "Colisiones/03 Faro/COL_Suelo_03 Faro_0",
+	]);
+	const protect = cli([...pair, "--keep-contacts"], options);
+	assert.equal(protect.status, 1);
+	assert.equal(JSON.parse(protect.stdout).reason, "lostContacts");
+	assert.equal(JSON.parse(protect.stdout).confirmation, undefined);
 	const saved = JSON.parse(ok([...pair, "--apply", "--confirm", rotation.confirmation, "-o", "Ensayo.rbxlx"], options));
 	assert.equal(saved.applied, true);
 	assert.equal(saved.parts, zone.find(obj => obj.path === bridge).parts + zone.find(obj => obj.path === peer).parts);

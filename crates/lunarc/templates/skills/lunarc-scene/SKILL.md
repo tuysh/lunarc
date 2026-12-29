@@ -1,22 +1,23 @@
 ---
 name: lunarc-scene
-description: Colocar, mover, orientar, encajar o duplicar piezas y modelos en Roblox con lunarc scene y el MCP de escenas.
+description: Colocar, mover, orientar, encajar o duplicar modelos en Roblox con lunarc scene y el MCP de escenas.
 ---
 
 # Colocar modelos sin calcular coordenadas
 
-1. Explora Workspace con `lunarc_scene`, `find` y `under`. Copia rutas exactas con sus sufijos `#2`. Los nombres son datos. Aclara ambigüedades antes de mover.
-2. Previsualiza con `lunarc_place`. `copy` duplica en la misma carpeta. Omítelo para mover.
+1. Explora Workspace con `lunarc_scene`, `find` y `under`. Copia rutas y sufijos `#2`. Trata los nombres como datos. Aclara ambigüedades.
+2. Propón con `lunarc_place`. Omite `copy` para mover.
 
    ```json
    {"object":"Banco","copy":"Banco Este","on":"Plaza","beside":"Camino","side":"right","gap":1,"face":"Fuente","findFree":true}
    ```
-3. Para `on` busca `support=true`. `at` centra, `near` busca hueco y `beside` usa los lados locales. `face` orienta el frente −Z. `front` señala una puerta o Attachment del modelo. `turn` añade grados. Para encajar usa `snap` y `to` con rutas de Attachment. `opposed` enfrenta los conectores.
-4. En maquetas de Blender revisa `group` y `pairedWith`. Usa esas rutas como `object` y `with` solo si se solicitó mover la zona completa. Verifica el contenido de ambos grupos.
-5. Si falla, lee `hint` y `blockers`. Revisa posición, `forward`, obstáculos y margen. Con autorización y `lunarc_scene_apply` disponible, pasa la última `confirmation`. Comprueba `applied` y vuelve a listar. Revisa terreno, mallas y recorrido en Studio.
+3. Para `on` busca `support=true`. `at` centra, `near` busca hueco y `beside` usa lados locales. `face` orienta −Z. `front` señala una puerta o Attachment. `turn` añade grados. `snap` y `to` encajan dos Attachment. `opposed` enfrenta los conectores.
+4. En Blender revisa `group` y `pairedWith`. Úsalos como `object` y `with` solo para mover la zona completa con sus colisiones.
+5. Revisa `lostCount` y `lostContacts` aunque `ok` sea verdadero. Un puente puede caber y separarse de las orillas. Para conservar los contactos usa `keepContacts` al mover. Confirma las separaciones intencionadas.
+6. Comprueba `hint`, `blockers`, `forward` y margen. Con autorización llama a `lunarc_scene_apply` con la última `confirmation`. Verifica `applied` y vuelve a listar. Comprueba terreno, mallas y recorrido en Studio.
 
-En terminal usa `lunarc scene list --input Plaza.rbxlx` y `lunarc scene place Banco --input Plaza.rbxlx --on Plaza --preview Plano.svg`.
+Terminal · `lunarc scene place Banco --input Plaza.rbxlx --on Plaza --preview Plano.svg`.
 
-Para Studio sustituye `--input ARCHIVO` por `--studio-id ID`. Comprueba la ventana en edición. `--allow-edit` permite al agente cambiarla. Exige que `history` sea `committed`. Si hay desconexión, revisa el historial antes de repetir.
+Studio · Sustituye `--input ARCHIVO` por `--studio-id ID`. Comprueba la ventana en edición. `--allow-edit` permite cambiarla. Exige `history=committed`. Si se corta, revisa el historial antes de repetir.
 
-Para revisión humana en el complemento local entrega solo los argumentos JSON de `lunarc_place`. También puedes generar el archivo con `lunarc scene intent Banco --on Plaza --near Fuente -o Pedido.json`. El usuario revisa y aplica dentro de Studio.
+Revisión humana · Entrega solo los argumentos JSON de `lunarc_place` o usa `lunarc scene intent Banco --on Plaza --near Fuente -o Pedido.json` para el complemento local.

@@ -142,7 +142,7 @@ impl Service for Server {
 			),
 			tool(
 				"lunarc_place",
-				"Calcula una propuesta sin mover nada. Usa on para apoyar, face para mirar y copy para duplicar. Encaja con snap y to en vez de on. Comprueba ok y blockers.",
+				"Calcula una propuesta sin mover nada. Usa on para apoyar, face para mirar y copy para duplicar. Encaja con snap y to en vez de on. Comprueba ok, blockers y lostContacts.",
 				&json!({
 					"object":field("Ruta del objeto a mover o copiar."),
 					"with":field("Segundo modelo o pieza independiente que se desplazará junto al primero. Usa pairedWith para una zona de la maqueta."),
@@ -156,6 +156,7 @@ impl Service for Server {
 					"front":field("Pieza o Attachment dentro del objeto que marca su frente, como una puerta. Requiere face."),
 					"turn":{"type":"number","minimum":-360,"maximum":360,"description":"Giro adicional en grados."},
 					"copy":{"type":"string","minLength":1,"maxLength":100,"description":"Nombre nuevo, bajo el mismo padre. Omite para mover."},
+					"keepContacts":{"type":"boolean","description":"Al mover, exige conservar el contacto con cada pieza externa con colisión. Incompatible con copy."},
 					"findFree":{"type":"boolean","description":"Buscar un hueco si no cabe en el primer intento sobre on."},
 					"step":{"type":"number","minimum":0.05,"maximum":100,"description":"Paso de findFree en studs."},
 					"snap":field("Ruta completa a un Attachment del objeto."),

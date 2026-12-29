@@ -30,11 +30,16 @@ Uso desde Linux
   lunarc ui probe RUTA…                   Muestra una consulta Luau de solo lectura para Play
   lunarc ui devices                       Genera la consulta de dispositivos de Studio
   lunarc ui sweep RUTA… --phone ID        Genera un recorrido por varias pantallas en un Play
-  lunarc scene demo -o Plaza.rbxlx        Crea una plaza para ensayar colocaciones
-  lunarc scene list --input LUGAR         Explora Workspace y sus puntos de encaje
-  lunarc scene place OBJETO --input LUGAR --on BASE   Previsualiza una colocación
   lunarc ui check ARCHIVO… [-o CARPETA]   Compara la interfaz medida en varias pantallas
   lunarc ui check --example -o CARPETA    Genera un ejemplo sin Studio con dos avisos deliberados
+  lunarc scene kit -o Taller              Prepara una plaza, cuatro ejercicios y el complemento de Studio
+  lunarc scene demo -o Plaza.rbxlx        Crea una plaza para ensayar colocaciones
+  lunarc scene list --input LUGAR         Explora Workspace y sus puntos de encaje
+  lunarc scene place OBJETO --input LUGAR --on BASE [--keep-contacts]  Propone una posición
+  lunarc scene mcp --input LUGAR          Inicia el servidor de escenas de solo lectura para IA
+  lunarc scene intent OBJETO --on BASE    Genera una petición JSON sin abrir el juego
+  lunarc scene plugin -o LunarcScene.lua  Exporta el panel de revisión para Studio
+    Usa --studio-id ID en lugar de --input LUGAR en list, place o mcp para una ventana de Studio.
   lunarc rehearse [--json]                Ensaya en local con dos mapas y SSH y MCP simulados
   lunarc new [CARPETA] [--name NOMBRE]    Crea un juego con --language typescript o luau
     --editor vscode|zed|neovim              Configura el editor también con lunarc init

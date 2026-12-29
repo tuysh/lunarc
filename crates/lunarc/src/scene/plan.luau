@@ -1,6 +1,7 @@
 local attempts = 0
 local candidate = if request.on then supportPlane() else alignment
-local delta, hits, inside, fit
+local delta, hits, inside, fit, contact
+local best = -1
 local function try(x, y)
 	attempts += 1
 	local d, valid = candidate(x, y)
@@ -8,12 +9,14 @@ local function try(x, y)
 	-- positions can still be valid when searching around that landmark.
 	if not d then return false end
 	validFrame(d)
-	local collisions = if valid ~= false then blockers(d) else {}
-	local clear = valid ~= false and #collisions == 0
-	if not delta or clear or (valid ~= false and not inside) then
-		delta, hits, inside = d, collisions, valid ~= false
+	local collisions, tested = {}, nil
+	if valid ~= false then collisions, tested = inspectBoxes(d) end
+	local detached = request.keepContacts and tested and tested.missing > 0
+	local rank = if valid == false then 0 elseif #collisions > 0 then 1 elseif detached then 2 else 3
+	if rank > best then
+		best, delta, hits, inside, contact = rank, d, collisions, valid ~= false, tested
 	end
-	return clear
+	return rank == 3
 end
 fit = try(0, 0)
 if not fit and request.findFree then
@@ -72,8 +75,15 @@ if other then
 	report.with = request.with
 	report.withDestination = destination(other)
 end
+if contact then
+	report.contactCount = contact.count
+	if contact.missing > 0 then
+		report.lostCount = contact.missing
+		report.lostContacts = contact.paths
+	end
+end
 if not fit then
-	report.reason = if inside then "collision" else "outside"
+	report.reason = if best == 2 then "lostContacts" elseif inside then "collision" else "outside"
 	if #hits > 0 then report.blockers = hits end
 end
 
@@ -96,10 +106,21 @@ if request.draw then
 		end
 	end
 	for _, b in obstacles do
-		if table.find(hits, pathOf(b.part)) then highlighted[b.part] = "blocked" end
-		local nearby = (center - b.cf.Position).Magnitude < size.Magnitude * 4 + b.half.Magnitude + 20
-		if highlighted[b.part] or nearby then
-			if #boxes < 400 then add(b.part, nil, highlighted[b.part] or "context") else report.clipped = true end
+		if table.find(hits, pathOf(b.part)) or (contact and table.find(contact.paths, pathOf(b.part))) then
+			highlighted[b.part] = "blocked"
+		end
+	end
+	-- Reserve space for collisions and lost contacts even when the first
+	-- few hundred items in Workspace are scenery.
+	for _, kind in {"blocked", "base", "reference", "context"} do
+		for _, b in obstacles do
+			if (highlighted[b.part] or "context") ~= kind then continue end
+			if kind == "context" and (center - b.cf.Position).Magnitude >= size.Magnitude * 4 + b.half.Magnitude + 20 then continue end
+			if #boxes >= 400 then
+				report.clipped = true
+				break
+			end
+			add(b.part, nil, kind)
 		end
 	end
 	for _, part in parts do

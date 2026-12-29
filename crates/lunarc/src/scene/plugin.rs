@@ -29,7 +29,8 @@ impl Intent {
 		let mut data = self.placement.request()?;
 		if let Some(fields) = data.as_object_mut() {
 			fields.retain(|k, v| {
-				k != "action" && !(v == &Value::Bool(false) && matches!(k.as_str(), "opposed" | "findFree"))
+				k != "action"
+					&& !(v == &Value::Bool(false) && matches!(k.as_str(), "opposed" | "findFree" | "keepContacts"))
 			});
 		}
 		let mut json = serde_json::to_vec_pretty(&data)?;

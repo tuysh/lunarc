@@ -342,3 +342,53 @@ test("paired Blender groups move and copy together, with a door defining the vis
 	assert.deepEqual(rows("Copy.rbxlx").find(row => row.path === house), row(house));
 	assert.equal(read("Scene.rbxlx"), initial);
 });
+
+test("moving surfaces reports lost contacts and can require them in the CLI and agent", t => {
+	const { plan, apply, cli, ok, read, file } = scene(t);
+	const proposal = plan(light);
+	assert.equal(proposal.contactCount, 1);
+	assert.equal(proposal.lostCount, 1);
+	assert.deepEqual(proposal.lostContacts, ["Plaza"]);
+	const guarded = [...light, "--keep-contacts"];
+	const blocked = plan([...guarded, "--preview", "Base.svg"], 1);
+	assert.equal(blocked.reason, "lostContacts");
+	assert.deepEqual(blocked.lostContacts, ["Plaza"]);
+	assert.equal(blocked.confirmation, undefined);
+	assert.match(read("Base.svg"), /Cambio bloqueado/);
+	assert.match(read("Base.svg"), /Plaza/);
+	assert.match(ok(["scene", "place", ...light, ...input]), /Contactos que se pierden · 1 de 1/);
+	const write = cli(["scene", "place", ...guarded, ...input, "--apply", "--confirm", proposal.confirmation, "-o", "Detached.rbxlx"]);
+	assert.notEqual(write.status, 0);
+	assert.equal(fs.existsSync(file("Detached.rbxlx")), false);
+	assert.equal(cli(["scene", "place", ...guarded, ...input, "--copy", "Otro"]).status, 2);
+	const safe = ["Banco", "--on", "Plaza", "--near", "Fuente", "--keep-contacts"];
+	const moved = plan(safe);
+	assert.equal(moved.contactCount, 1);
+	assert.equal(moved.lostContacts, undefined);
+	assert.equal(apply(safe, moved.confirmation, "Cerca.rbxlx").applied, true);
+	const args = { object: "Farol", snap: "Farol/Base", to: "Farola/Arriba", keepContacts: true };
+	assert.deepEqual(JSON.parse(ok(["scene", "intent", ...guarded])), args);
+	const response = ok(["scene", "mcp", ...input], { input: JSON.stringify(call(1, "lunarc_place", args)) + "\n" });
+	const reply = data(JSON.parse(response));
+	assert.equal(reply.reason, "lostContacts");
+	assert.deepEqual(reply.lostContacts, ["Plaza"]);
+	assert.equal(reply.confirmation, undefined);
+});
+
+test("the nearest free cell can break a contact, so search continues on a rotated, tilted floor", t => {
+	const { report, dir } = scene(t);
+	const fixture = fileURLToPath(new URL("lunarc.scene-contacts.luau", import.meta.url));
+	const create = spawnSync(lune, ["run", fixture], { cwd: dir, encoding: "utf8" });
+	assert.equal(create.status, 0, create.stderr + create.stdout);
+	const args = ["place", "Caja", "--input", "Caja.rbxlx", "--on", "Piso", "--near", "Señal"];
+	const loose = report(args);
+	assert.equal(loose.attempts, 1);
+	assert.equal(loose.contactCount, 2);
+	assert.deepEqual(loose.lostContacts, ["Pilar"]);
+	const tight = report([...args, "--keep-contacts"]);
+	assert(tight.attempts > 1);
+	assert.equal(tight.contactCount, 2);
+	assert.equal(tight.lostContacts, undefined);
+	near(Math.hypot(...tight.after.map((n, i) => n - loose.after[i])), 2);
+	near(Math.hypot(...tight.after.map((n, i) => n - tight.before[i])), 1);
+});

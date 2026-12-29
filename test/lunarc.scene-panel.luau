@@ -136,7 +136,17 @@ return function(globals,services,trace)
 		assert(not ui.Apply.Active and previewCount()==0)
 		click("Apply")
 		assert(#trace==0)
+		ui.Intent.Text = '{"object":"Farol","snap":"Farol/Base","to":"Farola/Arriba"}'
+		click("Review")
+		assert(ui.Apply.Active and string.find(ui.Details.Text,"Plaza"),ui.Details.Text)
+		ui.Intent.Text = '{"object":"Farol","snap":"Farol/Base","to":"Farola/Arriba","keepContacts":true}'
+		click("Review")
+		assert(not ui.Apply.Active and string.find(ui.Details.Text,"contactos"),ui.Details.Text)
+		click("Apply")
+		assert(#trace==0)
 		for _,text in {
+			'{"object":"Farol","turn":1,"keepContacts":1}',
+			'{"object":"Farol","turn":1,"keepContacts":true,"copy":"Otro"}',
 			'{"object":"Banco","on":"Plaza","code":"print(1)"}',
 			'{"object":"Banco","on":"Plaza","confirmation":"token"}',
 			'{"object":"Banco","on":"Plaza","copy":null}',

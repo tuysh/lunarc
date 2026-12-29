@@ -25,6 +25,8 @@ struct Plan {
 	clipped: bool,
 	#[serde(default)]
 	blockers: Vec<String>,
+	#[serde(default)]
+	lost_contacts: Vec<String>,
 	boxes: Vec<Shape>,
 }
 
@@ -176,7 +178,18 @@ pub(super) fn save(path: &Path, data: &Value) -> Result<()> {
 		return Err(super::reason(data["reason"].as_str().unwrap_or("")).into());
 	}
 	let plan: Plan = serde_json::from_value(data.clone())?;
-	let (ink, status, note, detail) = if plan.ok {
+	let (ink, status, note, detail) = if let Some(first) = plan.lost_contacts.first() {
+		(
+			"#a55200",
+			if plan.ok {
+				"Revisa los apoyos"
+			} else {
+				"Cambio bloqueado"
+			},
+			"Se pierde contacto con",
+			label(first, 24),
+		)
+	} else if plan.ok {
 		(
 			"#007260",
 			"Cabe en la posición",
@@ -224,6 +237,11 @@ pub(super) fn save(path: &Path, data: &Value) -> Result<()> {
 			.map_or_else(String::new, |name| format!("   /   + {}", label(name, 26))),
 		ink = ink,
 		status = status,
+		legend = if plan.lost_contacts.is_empty() {
+			"Obstáculos"
+		} else {
+			"Contactos perdidos"
+		},
 		parts = super::count(plan.parts, "pieza"),
 		attempts = super::count(plan.attempts, "intento"),
 		note = note,

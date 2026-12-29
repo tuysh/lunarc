@@ -178,6 +178,7 @@ Las rutas parten de `Workspace`, sin el prefijo. Usa la ruta exacta devuelta por
 | Orientar una puerta | `--front Casa/Puerta --face Torre` toma como frente la dirección desde el centro de la casa hasta la puerta proyectada sobre el plano local X/Z. Admite una pieza o un Attachment del objeto principal. |
 | Mover junto con otro objeto | `--with "Colisiones/02 Puente"` conserva el desplazamiento y la orientación relativos de ambos grupos. |
 | Buscar sitio | `--find-free` prueba hasta 128 alternativas a lo largo del borde o 288 sobre la base. `--step` controla la separación en studs. La búsqueda es finita. Sin lado fijo se prueban las celdas de una cuadrícula de 17 × 17 desde la más cercana. |
+| Conservar apoyos | `--keep-contacts` exige conservar el contacto con cada pieza externa detectada. Si se busca un sitio con `--find-free` o `--near`, descarta posiciones que separan esos contactos. |
 | Encajar | `--snap Farol/Base --to Farola/Arriba` alinea ambos `Attachment`, que deben estar bajo piezas. `--opposed` gira el conector 180° sobre Y antes del encaje. |
 
 Para pedir «cerca de la fuente y mirando hacia ella» usa `{"object":"Banco","on":"Plaza","near":"Fuente","face":"Fuente"}` con `lunarc_place`. Si el centro no da una dirección válida, Lunarc continúa con las otras posiciones. La distancia se mide hasta el centro proyectado de la referencia. Para controlar la separación entre bordes usa `beside`, `side` y `gap`.
@@ -203,19 +204,35 @@ lunarc scene place "Maqueta/02 Puente" --input "$mapa" \
 
 ![La rotación mueve juntas las cajas visibles del puente y las superficies de paso](escenas/Puente.svg)
 
-La prueba gira el puente un cuarto de vuelta. **Ya no conecta las dos orillas**, aunque sigue cabiendo y las 21 piezas se mantienen juntas. Esta diferencia entre caber y poder jugar es una buena razón para comprobar el recorrido con un avatar.
+La prueba gira el puente un cuarto de vuelta. **Ya no conecta las dos orillas**, aunque sigue cabiendo y las 21 piezas se mantienen juntas. Lunarc avisa de los dos contactos que se pierden. El naranja indica en qué piezas de las orillas apoyaba el puente.
 
-El agente puede pedir la misma propuesta con `lunarc_place`.
+Para evitar que el agente aplique este cambio pide «gira el puente solo si conserva los dos contactos». Puede usar `lunarc_place` con esta petición.
 
 ```json
-{"object":"Maqueta/02 Puente","with":"Colisiones/02 Puente","turn":90}
+{"object":"Maqueta/02 Puente","with":"Colisiones/02 Puente","turn":90,"keepContacts":true}
 ```
+
+La terminal acepta `--keep-contacts` con la misma colocación. En este ejemplo devuelve `ok: false`, `reason: "lostContacts"` y las dos rutas, sin una confirmación que permita aplicarla.
 
 - La herramienta reconoce la estructura de las maquetas de Lunarc con modelos de zona homónimos bajo `Maqueta` y `Colisiones` y marcadores `COL_` o `SPAWN_`. La respuesta sugiere `group` y `pairedWith`. Si se intenta mover solo una parte de la zona devuelve `linkedZone`. **El segundo grupo se debe indicar explícitamente**. En mapas reorganizados o en otros importadores hay que identificar manualmente los grupos.
 - Revisa qué contiene cada modelo. Una zona puede incluir varios edificios, suelo, vegetación o apariciones. Si solo quieres mover una casa, sepárala con sus colisiones antes de continuar. `--with` admite dos objetos independientes sin relación de ascendencia. Con `--copy` deben tener padres distintos y ambos duplicados reciben el mismo nombre.
 - La posición y la búsqueda toman en cuenta el conjunto de las piezas. El primer objeto determina el pivote de giro. La salida `forward` indica hacia dónde apunta el frente elegido, incluido `turn`. Para `--front` usa una marca apartada del centro. Si el modelo ya mira por el eje −Z, basta con `--face`.
 - En Studio se solicita una sola entrada de historial para ambos grupos. En un lugar XML se comprueban los dos cambios antes de guardar la nueva copia. Editar la maqueta no cambia los GLB, `map.json`, el archivo Blender ni las mallas ya publicadas.
 - En `scene list --json` y `lunarc_scene`, `support` indica si la forma es compatible con `on`. Comprueba que la superficie se pueda pisar en el juego. Una caja de la maqueta puede ser puramente visual.
+
+## Proteger los contactos
+
+Por defecto, una separación intencionada se puede aprobar. Por ejemplo, cuando encajas el farol en la farola tiene que dejar de tocar el suelo. Para ensayarlo usa el siguiente comando primero sin la última opción y después con ella.
+
+```bash
+lunarc scene place Farol --input Plaza.rbxlx \
+  --snap Farol/Base --to Farola/Arriba --keep-contacts
+```
+
+- En una posición sin cruces, `contactCount` cuenta **piezas externas** con `CanCollide` que tocaban o solapaban una o más cajas del conjunto móvil con `CanCollide`. Dos patas sobre una misma losa cuentan como un contacto. Se comprueban las cajas orientadas con una tolerancia de 0,001 studs.
+- Si se pierde alguno, `lostCount` indica cuántos y `lostContacts` recoge las primeras cinco rutas. El aviso también aparece en la consola, el plano y el complemento local generado con esta versión. Una copia deja intacto el objeto original y no admite `keepContacts`.
+- Con `keepContacts` cada una de esas piezas tiene que seguir tocando alguna pieza móvil. Puede ser otra del mismo conjunto. Si el conjunto no tocaba ninguna al empezar, la opción no añade restricciones. Para exigir un apoyo nuevo usa `on`.
+- Una punta, una esquina o un lateral que roce también cuenta. El cálculo no simula gravedad, materiales, grupos de colisión, mallas huecas, Terrain ni el espacio que necesita un avatar. Prueba el recorrido en Studio.
 
 ## Qué comprueba
 
