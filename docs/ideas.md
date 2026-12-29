@@ -34,6 +34,8 @@ Desde `v0.21.0`, el [seguimiento de Output](lunarc.md#seguir-output-en-directo) 
 
 Desde `v0.22.0` la [publicación por entorno](open-cloud.md) comprueba el lugar y el destino antes de guardar o publicar. En `v0.23.0` la [sincronización de recursos](open-cloud.md#sincronizar-recursos) aprovecha los contenidos ya subidos y genera referencias tipadas. Los ensayos se hacen con respuestas simuladas y HTTPS local. Para probar permisos y moderación hace falta una cuenta de Roblox.
 
+En `v0.24.0`, el [MCP local de Lunarc](agentes.md) expone las revisiones y el catálogo de guías a agentes sin acceso a una terminal. Las pruebas usan los cuatro formatos de cliente y comprueban que el agente solo reciba las trazas nuevas de un registro elegido por la persona que desarrolla el juego.
+
 ## Cómo elegimos las próximas herramientas
 
 Priorizamos acciones del ciclo diario que puedan repetirse desde una terminal, un editor o un agente. Cada operación de escritura en Roblox necesita una vista previa local y una confirmación vinculada a lo revisado. Para leer datos basta con un comando acotado y una salida que permita decidir el siguiente paso.

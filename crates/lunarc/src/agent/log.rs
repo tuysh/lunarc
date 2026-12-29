@@ -13,6 +13,7 @@ use crate::{Result, context, sha256};
 
 const MAX: u64 = 2 * 1024 * 1024;
 const ROWS: usize = 1000;
+const ANCHOR: usize = 128;
 const HINT: &str = "Comprueba el registro autorizado, el mapa local y las herramientas de Lunarc.";
 
 struct Window {
@@ -27,7 +28,7 @@ struct Window {
 
 fn mark(identity: &str, offset: u64, bytes: &[u8]) -> Result<String> {
 	let mut stamp = format!("{identity}:{offset}:").into_bytes();
-	stamp.extend_from_slice(&bytes[bytes.len().saturating_sub(128)..]);
+	stamp.extend_from_slice(&bytes[bytes.len().saturating_sub(ANCHOR)..]);
 	Ok(sha256(&stamp)?[..24].to_owned())
 }
 
@@ -36,39 +37,64 @@ fn window(path: &Path, cursor: Option<&str>, scope: &str) -> Result<Window> {
 		return Err(HINT.into());
 	}
 	let mut file = logs::open_file(path)?;
-	let stat = file.metadata()?;
+	let metadata = file.metadata()?;
 	#[cfg(unix)]
 	let identity = {
 		use std::os::unix::fs::MetadataExt as _;
-		format!("{scope}:{}:{}", stat.dev(), stat.ino())
+		format!("{scope}:{}:{}", metadata.dev(), metadata.ino())
 	};
 	#[cfg(not(unix))]
-	let identity = format!("{scope}:{:?}", stat.created().ok());
-	let mut offset = stat.len().saturating_sub(MAX);
+	let identity = format!("{scope}:{:?}", metadata.created().ok());
+	// Keep a small anchor outside the readable window so a boundary cursor
+	// still matches when exactly ROWS new lines arrived since the last poll.
+	let tail = metadata.len().saturating_sub(MAX);
+	let offset = tail.saturating_sub(ANCHOR as u64);
 	file.seek(SeekFrom::Start(offset))?;
 	let mut data = Vec::new();
-	file.take(stat.len() - offset).read_to_end(&mut data)?;
-	if data.len() as u64 != stat.len() - offset {
+	file.take(metadata.len() - offset).read_to_end(&mut data)?;
+	if data.len() as u64 != metadata.len() - offset {
 		return Err(HINT.into());
 	}
 	let end = data.iter().rposition(|b| *b == b'\n').map_or(0, |n| n + 1);
 	let partial = end != data.len();
 	data.truncate(end);
-	let first = match data.iter().enumerate().rev().filter(|(_, b)| **b == b'\n').nth(ROWS) {
-		Some((n, _)) => n + 1,
-		None if offset > 0 => data.iter().position(|b| *b == b'\n').map_or(0, |n| n + 1),
-		None => 0,
+	let next = mark(&identity, offset + end as u64, &data)?;
+	if cursor == Some(next.as_str()) && (end != 0 || offset == 0) {
+		// Avoid asking Rojo to resolve the same old locations on idle polls.
+		return Ok(Window {
+			data: Vec::new(),
+			next,
+			reset: false,
+			trimmed: false,
+			partial,
+			previous: 0,
+			long: 0,
+		});
+	}
+	let lower = usize::try_from(tail - offset)?.min(end);
+	let start = if lower == 0 || data[lower - 1] == b'\n' {
+		lower
+	} else {
+		data[lower..]
+			.iter()
+			.position(|b| *b == b'\n')
+			.map_or(end, |n| lower + n + 1)
 	};
-	data.drain(..first);
-	offset += first as u64;
+	let first = data[start..]
+		.iter()
+		.enumerate()
+		.rev()
+		.filter(|(_, b)| **b == b'\n')
+		.nth(ROWS)
+		.map_or(start, |(n, _)| start + n + 1);
 	let mut found = match cursor {
 		None => true,
-		Some(id) => offset == 0 && id == mark(&identity, 0, &[])?,
+		Some(id) => id == mark(&identity, offset + first as u64, &data[..first])?,
 	};
 	let mut previous = 0;
 	let mut long = 0;
-	let mut n = 0;
-	for (index, row) in data.split_inclusive(|&b| b == b'\n').enumerate() {
+	let mut n = first;
+	for (index, row) in data[first..].split_inclusive(|&b| b == b'\n').enumerate() {
 		n += row.len();
 		long += usize::from(row.len() > 64 * 1024 + 1);
 		if !found
@@ -80,12 +106,12 @@ fn window(path: &Path, cursor: Option<&str>, scope: &str) -> Result<Window> {
 			found = true;
 		}
 	}
-	let next = mark(&identity, offset + data.len() as u64, &data)?;
+	data.drain(..first);
 	Ok(Window {
 		data,
 		next,
 		reset: !found,
-		trimmed: offset > 0 && previous == 0,
+		trimmed: (offset > 0 || first > 0) && cursor.is_none(),
 		partial,
 		previous,
 		long,
@@ -125,6 +151,7 @@ impl Server {
 		result["nextCursor"] = json!(window.next);
 		result["reset"] = json!(window.reset);
 		result["incompleteLine"] = json!(window.partial);
+		result["trimmed"] = data["trimmed"].clone();
 		result["scope"] = json!("Solo trazas con ubicación. La ausencia de trazas no confirma que el juego arrancó.");
 		Ok(result)
 	}

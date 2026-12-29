@@ -364,3 +364,37 @@ test("local and paired MCP configs survive a move with consent, while edited con
 		assert.equal(read(path), custom);
 	}
 });
+
+test("an MCP log cursor survives a full 1000-line window and signals gaps without replaying stale traces", t => {
+	const { run, file, write } = setup(t);
+	const path = file("Salida.log");
+	const line = n => "Script 'ServerScriptService.Main.main', Line " + n + "\n";
+	const query = (cursor, place) => data(run([call(1,"lunarc_logs", { cursor, place })], optIn)[0]);
+	write("Salida.log", secret.repeat(9) + "\n" + line(3));
+	const first = query();
+	assert.equal(first.frames, 1);
+	assert.equal(first.trimmed, false);
+	fs.appendFileSync(path, "x\n".repeat(999) + line(4));
+	const full = query(first.nextCursor);
+	assert.equal(full.reset, false);
+	assert.equal(full.trimmed, false);
+	assert.equal(full.frames, 1);
+	assert.match(full.items[0], /main.server.luau:4/);
+	fs.appendFileSync(path, "x\n".repeat(999) + line(7));
+	const idle = query(full.nextCursor);
+	assert.equal(idle.reset, false);
+	assert.equal(idle.frames, 1);
+	assert.equal(query(idle.nextCursor).frames, 0);
+	assert.equal(query(idle.nextCursor, "main").reset, true);
+	fs.appendFileSync(path, line(3) + "x\n".repeat(1000) + line(8));
+	const gap = query(idle.nextCursor);
+	assert.equal(gap.reset, true);
+	assert.equal(gap.trimmed, true);
+	assert.equal(gap.frames, 1);
+	assert.equal(query().trimmed, true);
+	fs.appendFileSync(path, "x".repeat(2 * 1024 * 1024) + line(5) + line(9));
+	const huge = query(gap.nextCursor);
+	assert.equal(huge.reset, true);
+	assert.equal(huge.frames, 1);
+	assert.match(huge.items[0], /main.server.luau:9/);
+});

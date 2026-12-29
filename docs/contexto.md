@@ -2,6 +2,8 @@
 
 Si el agente solo necesita saber qué falló, puedes empezar por el resumen de Lunarc y volver al informe original cuando necesites el mensaje exacto. El comando funciona localmente. Resume archivos en el equipo sin iniciar Studio, consultar credenciales, ejecutar el código del juego ni enviar datos.
 
+Para un agente sin terminal, [`lunarc agent`](agentes.md) utiliza estos mismos resúmenes mediante MCP. Puedes limitar el presupuesto del diagnóstico y autorizar un registro o una entrega de Blender concretos. En `lunarc_logs` pasa el último `nextCursor` como `cursor` y comprueba `reset` y `trimmed` para distinguir las novedades de una lectura parcial.
+
 ## Orientarse en un proyecto
 
 ```bash

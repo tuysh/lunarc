@@ -2,6 +2,8 @@
 
 Rojo sincroniza el código de cada lugar. El servidor [MCP integrado en Studio](https://create.roblox.com/docs/studio/mcp) permite que un cliente de IA inspeccione y modifique el lugar abierto. Puedes usar Rojo sin MCP y decidir más tarde si quieres habilitarlo.
 
+El [MCP de Lunarc](agentes.md) se ejecuta en Linux y solo ofrece consultas locales. Con `--with-agent --client vscode` puedes usarlo por sí solo o añadirlo a una conexión de Studio. El perfil de Studio y las rutas de sus clientes se revisan con `lunarc mcp status --check-clients`.
+
 ## Preparar el plugin de Rojo
 
 `lunarc setup` descarga el [plugin oficial de Rojo 7.8.1](https://github.com/rojo-rbx/rojo/releases/tag/v7.8.1) al directorio de herramientas de Lunarc y comprueba su SHA-256. Para ver su ruta y las carpetas locales que Lunarc ha detectado, ejecuta `lunarc studio plugin`. Con `--json` puedes consultar las rutas desde otra herramienta.
@@ -97,9 +99,9 @@ lunarc mcp repair --client vscode --apply    # actualiza las dos rutas y reinici
 lunarc mcp status --check-clients
 ```
 
-Sustituye `vscode` por `codex`, `cursor` o `claude` según el archivo que uses. La reparación automática requiere un perfil activo y un archivo idéntico al que genera Lunarc con las rutas anteriores. Si añadiste un comentario, otro servidor o cualquier ajuste, conserva el archivo y combina la entrada de `lunarc mcp config --format vscode` a mano.
+Sustituye `vscode` por `codex`, `cursor` o `claude` según el archivo que uses. La reparación automática requiere un archivo idéntico al que genera Lunarc con las rutas anteriores. Si incluye Studio, configura primero un perfil activo para esa carpeta. Si solo incluye el MCP local de Lunarc, puedes repararlo sin un perfil de Studio. Si añadiste un comentario, otro servidor o cualquier ajuste, conserva el archivo y combina la entrada de `lunarc mcp config --format vscode` a mano.
 
-`status` y `doctor` comprueban la entrada `roblox-studio` de los cuatro archivos de la tabla. Admiten comentarios en JSON, omiten enlaces simbólicos y limitan la lectura a 1 MiB por archivo. No prueban los comandos del cliente. En `mcp status --json`, cada elemento de `clients` indica el cliente, el archivo relativo, el estado y si coincide con la plantilla (`generated`). `ready` sigue describiendo el ejecutable del perfil local.
+`status` y `doctor` comprueban las entradas `roblox-studio` y `lunarc` de los cuatro archivos de la tabla. Admiten comentarios en JSON, omiten enlaces simbólicos y limitan la lectura a 1 MiB por archivo. No prueban los comandos del cliente. En `mcp status --json`, cada elemento de `clients` indica el cliente, el archivo relativo, el estado y si coincide con la plantilla (`generated`). El campo opcional `servers` vale `local` para Lunarc y `both` para los dos servidores. `enabled` y `ready` siguen describiendo solo el perfil de Studio.
 
 Con `--check-clients` el comando también falla si detecta `projectMoved`, `launcherMoved`, `disabled`, `linked` o `unreadable`. Las rutas vigentes (`current`) y los comandos externos (`external`) no provocan errores. Revisa los comandos externos por tu cuenta. Si ningún archivo contiene la entrada, no necesitas crear uno para usar la configuración manual.
 

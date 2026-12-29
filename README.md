@@ -59,6 +59,8 @@ Puedes [comprobar tipos y pruebas antes de sincronizar](docs/lunarc.md#comprobar
 
 **Output en directo.** Con [`lunarc logs --follow`](docs/lunarc.md#seguir-output-en-directo) verás avisos, errores y líneas de código de Studio en tu terminal. Usa `--messages` para leer los mensajes en privado. Para un agente, empieza por `lunarc logs --level error --json | lunarc context --from -`.
 
+**Agentes de IA.** Con [`lunarc agent`](docs/agentes.md) un agente puede consultar el proyecto, revisar recursos y planes de publicación y pedir una sola guía sin acceso a la terminal. Usa `lunarc new Isla --language luau --with-agent --client codex --yes` para configurarlo. Si eliges un registro o una entrega de Blender, también puede pedir solo las nuevas trazas o una pieza del mapa.
+
 **Skills opcionales.** Busca entre [19 guías para desarrollar y probar juegos](docs/skills.md) con `lunarc skills search "diseño de niveles"`. Usa `lunarc new Isla --skills-pack design` para crear un juego con seis guías de diseño. Para un proyecto existente, prueba `lunarc skills install --only lunarc-studio`. Puedes elegir Codex, Claude Code, VS Code o Cursor.
 
 **Ahorrar contexto.** `lunarc context` muestra las rutas de un juego sin ejecutar sus scripts. Para [resumir un informe](docs/contexto.md) usa `lunarc context --from informe.json`. Puedes instalar solo las guías de lectura, revisión y depuración con `lunarc skills install --pack lean`.

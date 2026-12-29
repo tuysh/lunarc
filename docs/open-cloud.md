@@ -2,6 +2,8 @@
 
 Puedes [sincronizar imágenes, sonidos y modelos](#sincronizar-recursos) o seguir estos pasos para revisar una copia existente de un lugar y decidir si quieres guardarla o publicarla. Funciona con Luau y TypeScript, sin abrir Studio ni configurar MCP. Para validar un modelo usando los permisos de una sesión de Studio, consulta [la guía de MCP](studio.md#revisar-y-subir-un-modelo-desde-linux).
 
+Desde un cliente de IA puedes consultar [`lunarc_assets` y `lunarc_publish`](agentes.md#qué-puede-pedir-el-agente) sin compartir la clave ni dar acceso a la terminal. Devuelven el resumen del plan local. Reserva la confirmación y la subida para tu terminal.
+
 ## Elegir el destino
 
 Añade estos apartados a `lunarc.toml` **en la raíz del juego**. Sustituye los números de ejemplo por los **ID de lugar** que ves en Creator Dashboard. Cada clave de `places` es un alias de `[rojo]`. Para varios mapas usa, por ejemplo, `places = { lobby = 111111, game = 222222 }`.

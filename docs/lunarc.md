@@ -100,6 +100,8 @@ Abre `dist/lobby.rbxlx` o `dist/game.rbxlx` en Studio. Conecta el plugin de Rojo
 
 La plantilla predeterminada `game` crea el mapa `main` en `dist/main.rbxlx`. `--port` selecciona el primer puerto y `--profile` ajusta el compilador. El asistente admite `--interactive` con entrada redirigida. Con `--yes` o sin terminal, Lunarc solo instala paquetes si indicas `--install`. Para crear los archivos sin acceso a la red usa `--no-install`. La carpeta de destino debe estar vacía, salvo por un posible `.git`.
 
+Para consultar el proyecto desde un cliente MCP sin conceder acceso a la terminal, activa el [servidor local de Lunarc](agentes.md). Por ejemplo, `lunarc new Archipielago --language luau --with-agent --client claude --yes` prepara un proyecto para Claude Code. También admite Codex, VS Code y Cursor.
+
 ### Elegir guías para el asistente
 
 Las [skills](skills.md) son opcionales y funcionan con o sin MCP. Prueba `lunarc skills search "primer minuto"` o `lunarc skills list --pack quality` para descubrir guías. En el asistente puedes pulsar Intro para omitirlas, responder «sí» para añadir las tres básicas o escribir el nombre de un grupo.

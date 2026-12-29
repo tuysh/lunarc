@@ -38,6 +38,8 @@ La guía de mapas instala tres referencias de texto en su propia carpeta `refere
 | `lean` | [lunarc-review](../crates/lunarc/templates/skills/lunarc-review/SKILL.md) | Revisar el parche y las funciones afectadas con poco contexto. |
 | `lean` | [lunarc-debug](../crates/lunarc/templates/skills/lunarc-debug/SKILL.md) | [Seguir Output](lunarc.md#seguir-output-en-directo) con límites de tiempo y eventos, agrupar trazas y reproducir un fallo con su semilla. |
 
+Con el [servidor de Lunarc](agentes.md) un agente también puede buscar por tema con `lunarc_skill_search` y pedir el texto de una guía o una de sus referencias con `lunarc_skill`. No es necesario instalar el grupo entero. Para actualizar la guía principal del proyecto usa `lunarc skills install --only lunarc-dev --update`.
+
 ## Al crear o importar
 
 Los asistentes de `new`, `init` y `mcp setup` ofrecen añadir las guías al final. Pulsa Intro para omitirlas, responde «sí» para añadir `core` o escribe el nombre de otro grupo. También puedes usar `--no-skills` para saltar la pregunta. `--yes` por sí solo deja las skills desactivadas. La selección de MCP y la de skills son independientes.
