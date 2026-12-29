@@ -161,7 +161,9 @@ const fs = require("node:fs");
 setTimeout(() => process.exit(0), 10000);
 fetch("http://127.0.0.1:${port}/api/rojo").then(async (res) => {
 	const server = Buffer.from(await res.arrayBuffer()).includes("isla-main");
-	fs.writeFileSync("window.json", JSON.stringify({ server, pid: process.pid, place: fs.existsSync(process.argv[3]) }));
+	// Announce readiness only once the waiting process can read a complete record.
+	fs.writeFileSync("window.tmp", JSON.stringify({ server, pid: process.pid, place: fs.existsSync(process.argv[3]) }));
+	fs.renameSync("window.tmp", "window.json");
 });
 `, 0o755);
 	const args = ["dev", "--open", "--launcher", "tuxblox"];
