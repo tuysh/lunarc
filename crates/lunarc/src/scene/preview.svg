@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 720" width="1080" height="720" role="img" aria-labelledby="title detail">
+  <title id="title">{name} · {status}</title>
+  <desc id="detail">Vista en planta en studs. X hacia la derecha y Z hacia abajo. La flecha indica el frente del pivote.</desc>
+  <defs>
+    <clipPath id="sheet"><rect x="32" y="108" width="680" height="535" rx="14"/></clipPath>
+    <pattern id="grid" x="{ox:.2}" y="{oy:.2}" width="{step:.2}" height="{step:.2}" patternUnits="userSpaceOnUse">
+      <path d="M0 0 H{step:.2} M0 0 V{step:.2}" stroke="#b8cbc7" stroke-width="1.2" fill="none"/>
+    </pattern>
+    <pattern id="stripe" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(40)">
+      <path d="M0 0 V8" stroke="#476bec" stroke-width="3"/>
+    </pattern>
+  </defs>
+  <rect width="1080" height="720" fill="#fbfaf6"/>
+  <g fill="#122f39" font-family="DejaVu Sans, sans-serif">
+    <text x="34" y="39" font-size="14" font-weight="700" letter-spacing="2.2">LUNARC   /   VISTA EN PLANTA</text>
+    <text x="32" y="81" font-size="33" font-weight="700">{name}</text>
+    <rect x="757" y="36" width="286" height="49" rx="24.5" fill="{ink}"/>
+    <text x="900" y="67" text-anchor="middle" fill="white" font-size="18" font-weight="700">{status}</text>
+    <g clip-path="url(#sheet)">
+      <rect x="32" y="108" width="680" height="535" fill="#f0f2ec"/>
+      {base}
+      <rect x="32" y="108" width="680" height="535" fill="url(#grid)"/>
+      {shapes}
+    </g>
+    <rect x="32" y="108" width="680" height="535" rx="14" fill="none" stroke="#a7beb8"/>
+    <g font-size="16">
+      <path d="M37 683 v-10 M37 678 h{step:.1} M{end:.1} 683 v-10" fill="none" stroke="#14333d" stroke-width="2"/>
+      <text x="{label:.1}" y="684">{unit} studs</text>
+      <text x="708" y="684" text-anchor="end">X →    Z ↓</text>
+    </g>
+    <g transform="translate(746,119)">
+      <g font-size="14" font-weight="700" letter-spacing="1.7" fill="#47626b">
+        <text y="17">CENTRO EN STUDS</text>
+        <text x="132" y="57">X</text><text x="202" y="57">Y</text><text x="272" y="57">Z</text>
+      </g>
+      <g font-size="16">
+        <text y="89">Antes</text><text y="126" font-weight="700">Después</text>
+        {coordinates}
+      </g>
+      <path d="M0 153 H300 M0 335 H300 M0 463 H300" stroke="#bcccca"/>
+      <g font-size="17">
+        <rect y="180" width="35" height="19" rx="3" fill="url(#stripe)" stroke="#385bd5"/>
+        <text x="52" y="196">Posición inicial</text>
+        <rect y="215" width="35" height="19" rx="3" fill="{ink}"/>
+        <text x="52" y="231">Propuesta y frente</text>
+        <rect y="250" width="35" height="19" rx="3" fill="#a3c1c3" stroke="#45676b"/>
+        <text x="52" y="266">Referencias</text>
+        <rect y="285" width="35" height="19" rx="3" fill="#ffbc60" stroke="#9b4d18"/>
+        <text x="52" y="301">Obstáculos</text>
+      </g>
+      <text y="374" font-size="18" font-weight="700">{parts} · {attempts}</text>
+      <text y="407" font-size="16">{note}</text>
+      <text y="436" font-size="16">{note2}</text>
+      <g fill="#48656b" font-size="15">
+        <text y="498">Las cajas aproximan las formas.</text>
+        <text y="523">Comprueba el terreno y los</text>
+        <text y="548">contactos en Roblox Studio.</text>
+      </g>
+    </g>
+  </g>
+</svg>

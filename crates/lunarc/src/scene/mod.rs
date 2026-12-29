@@ -2,6 +2,7 @@
 //! `CFrame`, Luau code or an arbitrary edit to the `DataModel`.
 mod local;
 mod mcp;
+mod preview;
 mod xml;
 
 use std::io::{self, Write as _};
@@ -94,6 +95,9 @@ struct Place {
 	source: Source,
 	#[usage(flatten)]
 	placement: Placement,
+	/// Guarda un plano SVG de la propuesta en un archivo nuevo.
+	#[usage(long,value_name="PLANO.svg",value_hint=usage_rs::ValueHint::FilePath, conflicts="--apply")]
+	preview: Option<PathBuf>,
 	/// Confirma la propuesta. Requiere --confirm y una salida nueva.
 	#[usage(long)]
 	apply: bool,
@@ -275,6 +279,18 @@ fn decorate(report: &mut Value) {
 	}
 }
 
+fn count(n: u32, noun: &str) -> String {
+	let suffix = if n == 1 { "" } else { "s" };
+	format!("{n} {noun}{suffix}")
+}
+
+fn amount(value: &Value, noun: &str) -> String {
+	count(
+		value.as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or_default(),
+		noun,
+	)
+}
+
 fn show(mut report: Value, json: bool) -> Result<u8> {
 	decorate(&mut report);
 	let mut out = io::stdout().lock();
@@ -288,7 +304,7 @@ fn show(mut report: Value, json: bool) -> Result<u8> {
 			}
 		}
 	} else if report["action"] == "list" {
-		writeln!(out, "Workspace · {} resultados", report["count"])?;
+		writeln!(out, "Workspace · {}", amount(&report["count"], "resultado"))?;
 		for row in report["items"].as_array().into_iter().flatten() {
 			writeln!(
 				out,
@@ -305,10 +321,10 @@ fn show(mut report: Value, json: bool) -> Result<u8> {
 		};
 		writeln!(
 			out,
-			"{status} · {} · {} piezas · {} intentos",
+			"{status} · {} · {} · {}",
 			report["destination"].as_str().unwrap_or("?"),
-			report["parts"],
-			report["attempts"]
+			amount(&report["parts"], "pieza"),
+			amount(&report["attempts"], "intento")
 		)?;
 		let p = &report["after"];
 		writeln!(
@@ -352,10 +368,18 @@ impl Scene {
 					(true, Some(code), Some(path)) => Some((code, path)),
 					_ => return Err("Para aplicar la propuesta usa --apply --confirm HUELLA -o NUEVO.rbxlx.".into()),
 				};
-				show(
-					local::execute(&p.source.input, &p.placement.request()?, apply)?,
-					p.source.json,
-				)
+				let mut request = p.placement.request()?;
+				if p.preview.is_some() {
+					request["draw"] = Value::Bool(true);
+				}
+				let mut report = local::execute(&p.source.input, &request, apply)?;
+				if let Some(path) = p.preview {
+					preview::save(&path, &report)?;
+					if let Some(map) = report.as_object_mut() {
+						map.remove("boxes");
+					}
+				}
+				show(report, p.source.json)
 			}
 		}
 	}

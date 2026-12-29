@@ -204,3 +204,60 @@ test("an authorized MCP session chains confirmed copies, rejects replay and stop
 	assert.deepEqual(await done, [0, null]);
 	assert.equal(read(original), source);
 });
+
+test("SVG floor plans distinguish an obstacle, escape XML and keep preview data out of confirmations", t => {
+	const { plan, read, file, cli } = scene(t);
+	const blocked = plan([...bench, "--preview", "Blocked.svg"], 1);
+	assert.equal(blocked.boxes, undefined);
+	assert.match(read("Blocked.svg"), /Hay un obstáculo/);
+	assert.match(read("Blocked.svg"), /Farola/);
+	const named = free.map(x => x === "Banco Este" ? "<script>bad()</script>" : x);
+	const preview = plan([...named, "--preview", "plan.svg"]);
+	assert.equal(preview.confirmation, plan(named).confirmation);
+	const image = read("plan.svg");
+	assert(!image.includes("<script"));
+	assert(!image.includes(file()));
+	assert.match(image, /&lt;script&gt;/);
+	assert.match(image, /<polygon points=/);
+	assert.match(image, /Cabe en la posición/);
+	assert.doesNotMatch(image, /href=|NaN|Infinity/);
+	for (const extra of [["--preview", "plan.svg"], ["--preview", "bad.svg", "--apply", "--confirm", preview.confirmation, "-o", "bad.rbxlx"]]) {
+		assert.notEqual(cli(["scene", "place", ...named, ...input, ...extra]).status, 0);
+	}
+	assert.equal(read("plan.svg"), image);
+	assert(!fs.existsSync(file("bad.rbxlx")));
+});
+
+test("placement preserves hollow models and rotated boxes, follows tilted supports and refuses external welds", t => {
+	const { file, dir, report, cli } = scene(t);
+	const sample = fileURLToPath(new URL("lunarc.scene.luau", import.meta.url));
+	const made = spawnSync(lune, ["run", sample], { cwd: dir, encoding: "utf8" });
+	assert.equal(made.status, 0, made.stderr);
+	const play = (args, status = 0, ext = "rbxlx") => report(["place", ...args, "--input", "Cases." + ext], status);
+	const box = ["Caja", "--on", "Suelo"];
+	assert.deepEqual(play(box).after, [0, 1, 0]); // Between the arch's posts.
+	assert(play(["Barra", "--turn", "0"]).ok);
+	assert.equal(play(["Barra", "--turn", "90"], 1).reason, "collision");
+	for (const model of ["Cartel", "Arco"]) {
+		const args = [model, "--on", "Rampa"];
+		const result = play(args);
+		if (model === "Cartel") assert.deepEqual(result.previousPivot.slice(0, 3), [31, 1, -3]);
+		near(result.pivot[7], Math.cos(20 * Math.PI / 180));
+		near(result.pivot[4], -Math.cos(35 * Math.PI / 180) * Math.sin(20 * Math.PI / 180));
+		const out = model + ".rbxlx";
+		assert(play([...args, "--apply", "--confirm", result.confirmation, "-o", out]).applied);
+		const next = report(["place", ...args, "--input", out]);
+		next.pivot.forEach((v, i) => near(v, result.pivot[i]));
+	}
+	assert.equal(play(["P~1~2~0", "--on", "Suelo"], 1).reason, "locked");
+	assert.equal(play(["Atada", "--on", "Suelo"], 1).reason, "externalLink");
+	assert.equal(play(["Robot", "--on", "Suelo", "--copy", "Nuevo"], 1).reason, "unsafeCopy");
+	assert.equal(play(["Caja", "--on", "Caja"], 1).reason, "selfReference");
+	assert.equal(play(["Arco", "--on", "Suelo", "--face", "Arco/Pilar#1"], 1).reason, "selfReference");
+	const binary = play(box, 0, "rbxl");
+	assert.equal(binary.editable, false);
+	assert.equal(binary.confirmation, undefined);
+	const writing = cli(["scene", "place", ...box, "--input", "Cases.rbxl", "--apply", "--confirm", "1".repeat(64), "-o", "Wrong.rbxlx"]);
+	assert.notEqual(writing.status, 0);
+	assert(!fs.existsSync(file("Wrong.rbxlx")));
+});

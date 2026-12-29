@@ -108,11 +108,13 @@ end
 local target = if request.face then centerOf(fixed(request.face)) else nil
 local turn = CF.Angles(0, math.rad(request.turn or 0), 0)
 local function orientation(center, up)
-	if target then
-		local forward = tangent(target - center, up)
-		return CF.fromMatrix(V3.new(), forward:Cross(up), up, -forward) * turn
+	if not target and not request.on then return initial.Rotation * turn end
+	local look = if target then target - center else initial.LookVector
+	if not target and look:Cross(up).Magnitude <= tolerance then
+		look = up:Cross(initial.XVector)
 	end
-	return initial.Rotation * turn
+	local forward = tangent(look, up)
+	return CF.fromMatrix(V3.new(), forward:Cross(up), up, -forward) * turn
 end
 
 local function alignment()
