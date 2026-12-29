@@ -4,6 +4,17 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.15.0] - 2026-12-29
+
+Actualiza con `git pull --ff-only` y `./lunarc setup`. Consulta [el flujo de mapas](docs/mapas.md) y prueba `lunarc model map Mundo.blend --dry-run` con Blender 4 o posterior. En el juego usa `lunarc skills install --only lunarc-blender-map` si quieres la nueva guía.
+
+### Añadido
+
+- La guía opcional `lunarc-blender-map` explica cómo llevar un mapa de Blender a Studio y probar la escala y la jugabilidad. Se incluye en `design` y se puede instalar por separado. El catálogo alcanza 18 guías.
+- `lunarc model new --template island` genera una escena editable de cuatro zonas con un puente, un faro y dos islas. Usa `lunarc model map` para preparar tus propias escenas, comprobar la escala y reimportar el mapa y las zonas en Blender.
+- Las entregas locales incluyen la maqueta `Maqueta.rbxlx`, los GLB, un inventario de archivos y la guía del importador. Los vacíos de tipo cubo `COL_` y `SPAWN_` definen colisiones y apariciones de Roblox. La maqueta y el modelo de colisiones no contienen scripts.
+- El visor sin conexión permite cambiar de zona y consultar centros en studs. El archivo opcional `Comprobar.luau` revisa la selección de Studio sin cambiar el lugar. `lunarc context --from Entrega/map.json` extrae un resumen de la entrega.
+
 ## [v0.14.0] - 2026-12-29
 
 Actualiza con `git pull --ff-only` y `./lunarc setup`. Para explorar las nuevas guías sin instalar nada, prueba `lunarc skills search "ahorrar tokens"`. En un proyecto de confianza puedes resumir pruebas con `lunarc test --json | lunarc context --from -`.
@@ -196,7 +207,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.14.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.15.0...dev
+[v0.15.0]: https://github.com/tuysh/lunarc/compare/v0.14.0...v0.15.0
 [v0.14.0]: https://github.com/tuysh/lunarc/compare/v0.13.0...v0.14.0
 [v0.13.0]: https://github.com/tuysh/lunarc/compare/v0.12.0...v0.13.0
 [v0.12.0]: https://github.com/tuysh/lunarc/compare/v0.11.0...v0.12.0

@@ -32,6 +32,7 @@ lunarc context --from informe.json --max-bytes 900
 | `contract --json` | Reglas, incumplimientos y rutas de instancias afectadas. |
 | `inspect --json` | Scripts, errores de sintaxis y tamaños. |
 | `model check --json` o `model export --json` | Mallas, triángulos, incidencias y malla de mayor coste. |
+| `model map --json` o el archivo `map.json` | Estado de la exportación, zonas, colisiones, apariciones e incidencias del mapa. |
 | `mcp upload --json` | Si se intentó un envío, sus permisos cuando se conocen y si queda pendiente. Nunca inicia ni repite una subida. |
 
 ### Conservar el original para investigar

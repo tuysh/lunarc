@@ -1,10 +1,11 @@
 # Skills opcionales para tu juego
 
-Lunarc incluye 17 guías en español que puedes leer sin crear un juego, instalar herramientas externas ni abrir una cuenta de Roblox. Elige una por tarea o un grupo completo. Si solo quieres que un agente aprenda a resumir diagnósticos, empieza por [lunarc-context](../crates/lunarc/templates/skills/lunarc-context/SKILL.md).
+Lunarc incluye 18 guías en español que puedes leer sin crear un juego, instalar herramientas externas ni abrir una cuenta de Roblox. Elige una por tarea o un grupo completo. Si solo quieres que un agente aprenda a resumir diagnósticos, empieza por [lunarc-context](../crates/lunarc/templates/skills/lunarc-context/SKILL.md).
 
 ```bash
 lunarc skills search "ahorrar tokens"
 lunarc skills search "móvil"
+lunarc skills search "mapa de Blender a Studio"
 lunarc skills list --pack design
 lunarc skills show lunarc-playtest
 ```
@@ -18,6 +19,7 @@ lunarc skills show lunarc-playtest
 | `core` | [lunarc-modeling](../crates/lunarc/templates/skills/lunarc-modeling/SKILL.md) | Preparar mallas y revisar escala, materiales y exportaciones de Blender. |
 | `design` | [lunarc-loop](../crates/lunarc/templates/skills/lunarc-loop/SKILL.md) | Convertir una idea en un primer minuto que invite a volver a jugar. |
 | `design` | [lunarc-level](../crates/lunarc/templates/skills/lunarc-level/SKILL.md) | Probar obstáculos, bifurcaciones, cámara y reaparición antes de decorar. |
+| `design` | [lunarc-blender-map](../crates/lunarc/templates/skills/lunarc-blender-map/SKILL.md) | [Pasar un mapa de Blender a Studio](mapas.md) por zonas y comprobar medidas, colisiones y aparición. |
 | `design` | [lunarc-feel](../crates/lunarc/templates/skills/lunarc-feel/SKILL.md) | Ajustar los tiempos y las señales de un salto o golpe con latencia. |
 | `design` | [lunarc-ui](../crates/lunarc/templates/skills/lunarc-ui/SKILL.md) | Adaptar menús y controles a móvil, mando, teclado y texto grande. |
 | `design` | [lunarc-balance](../crates/lunarc/templates/skills/lunarc-balance/SKILL.md) | Comparar economía, dificultad y probabilidades con las mismas semillas. |

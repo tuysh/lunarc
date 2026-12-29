@@ -53,7 +53,7 @@ Puedes [comprobar tipos y pruebas antes de sincronizar](docs/lunarc.md#comprobar
 
 **Depurar.** Prueba [`lunarc trace 'ServerScriptService.Main.main:5'`](docs/lunarc.md#ir-de-output-a-la-línea-original) para localizar una línea de Output en tus fuentes. También puedes pasar una traza completa con `lunarc trace < salida.txt`.
 
-**Skills opcionales.** Busca entre [17 guías para desarrollar y probar juegos](docs/skills.md) con `lunarc skills search "diseño de niveles"`. Usa `lunarc new Isla --skills-pack design` para crear un juego con cinco guías de diseño. Para un proyecto existente, prueba `lunarc skills install --only lunarc-studio`. Puedes elegir Codex, Claude Code, VS Code o Cursor.
+**Skills opcionales.** Busca entre [18 guías para desarrollar y probar juegos](docs/skills.md) con `lunarc skills search "diseño de niveles"`. Usa `lunarc new Isla --skills-pack design` para crear un juego con seis guías de diseño. Para un proyecto existente, prueba `lunarc skills install --only lunarc-studio`. Puedes elegir Codex, Claude Code, VS Code o Cursor.
 
 **Ahorrar contexto.** `lunarc context` muestra las rutas de un juego sin ejecutar sus scripts. Para [resumir un informe](docs/contexto.md) usa `lunarc context --from informe.json`. Puedes instalar solo las guías de lectura, revisión y depuración con `lunarc skills install --pack lean`.
 
@@ -69,6 +69,18 @@ lunarc model check Faro.blend
 lunarc model export Faro.blend -o Faro.glb
 lunarc model view Faro.glb -o Taller.html
 ```
+
+### Pasar un mapa de Blender a Studio
+
+[Prepara una escena por zonas](docs/mapas.md), recorre una maqueta local de Roblox y comprueba las posiciones antes de publicar. Para empezar con tu propio archivo, omite el primer comando y sustituye `Costa.blend`.
+
+```bash
+lunarc model new Costa.blend --template island
+lunarc model map Costa.blend --dry-run
+lunarc model map Costa.blend -o Entrega
+```
+
+Abre `Entrega/Vista.html` y sigue `Entrega/IMPORTAR.md`. En un proyecto de Lunarc puedes añadir solo la [skill para llevar mapas a Studio](crates/lunarc/templates/skills/lunarc-blender-map/SKILL.md) con `lunarc skills install --only lunarc-blender-map`.
 
 ## Usar un proyecto existente
 

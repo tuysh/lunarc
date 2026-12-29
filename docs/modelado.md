@@ -13,6 +13,10 @@ lunarc model doctor
 
 Lunarc usa el Python de Blender y sus exportadores. La instalación normal de Lunarc no descarga Blender. El modo en segundo plano utiliza preferencias temporales, configuración de fábrica, ejecución automática de scripts desactivada y, desde Blender 4.2, el modo sin conexión. **Abre solo archivos de confianza.** Estas precauciones no aíslan Blender del resto del sistema de archivos.
 
+## Trabajar con un mapa completo
+
+Si ya tienes una escena en Blender, [prepara el mapa por zonas](mapas.md) con `lunarc model map Mundo.blend -o Entrega`. Puedes probar un ejemplo de dos islas con `lunarc model new Mundo.blend --template island`. La maqueta de Roblox, los GLB y las indicaciones de importación se guardan en la carpeta nueva.
+
 ## Crear un modelo editable
 
 Desde la terminal, dentro o fuera de un proyecto, crea una carpeta para las fuentes y otra para los resultados.
@@ -29,8 +33,9 @@ lunarc model new arte/fuentes/Caja.blend --template crate --palette dusk
 | `lighthouse` | `Lighthouse` | Escalinata, puerta, ojos de buey, barandilla, linterna y banderín |
 | `bridge` | `Bridge` | Tablones, pilares, travesaños, cuerdas y anillos de latón |
 | `crate` | `Crate` | Listones, herrajes, asas y una brújula en relieve |
+| `island` | Partida, Puente, Faro y Bahía | Dos islas con vegetación, un recorrido y marcadores de colisión y aparición |
 
-Puedes combinar cualquiera de las tres plantillas con `harbor`, `alpine` o `dusk`. Cada pieza tiene un nombre, un material y un mapa UV. Abre el `.blend` en Blender para modificarlo. Los comandos de Lunarc usan archivos de salida nuevos en carpetas existentes. Si ya hay un resultado con el mismo nombre, elige otro, por ejemplo `Faro-v2.glb`.
+Puedes combinar cualquiera de las cuatro plantillas con `harbor`, `alpine` o `dusk`. Cada pieza tiene un nombre, un material y un mapa UV. Abre el `.blend` en Blender para modificarlo. Los comandos de Lunarc usan archivos de salida nuevos en carpetas existentes. Si ya hay un resultado con el mismo nombre, elige otro, por ejemplo `Faro-v2.glb`.
 
 ## Revisar y exportar
 

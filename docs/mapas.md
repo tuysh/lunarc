@@ -1,0 +1,91 @@
+# Pasar un mapa de Blender a Roblox Studio
+
+Lunarc prepara mallas estáticas, comprueba la posición de cada pieza y genera una maqueta de Roblox con cajas para ensayar el recorrido. Puedes hacer todo el trabajo de preparación en Linux. La importación final de los GLB y la prueba con un avatar se hacen en Studio.
+
+![Vista del mapa Costa en el visor local con los cuatro sectores, dimensiones en studs y centro de la escena](assets/mapas.png)
+
+## Probar con dos islas
+
+Necesitas [Blender 4 o posterior con glTF](modelado.md#preparar-el-equipo). Usa una carpeta de trabajo vacía. Si ya tienes un mapa de confianza, trabaja sobre una copia, omite `new` y cambia el nombre del archivo en los demás comandos.
+
+```bash
+lunarc model doctor
+lunarc model new Costa.blend --template island
+lunarc model map Costa.blend --dry-run
+lunarc model map Costa.blend -o Entrega --strict
+lunarc context --from Entrega/map.json
+```
+
+En Costa hay una zona de partida con dos cajas, un puente, el faro y la bahía. El mapa completo mide aproximadamente 92,86 × 44,13 × 50 studs en X, Y, Z. Abre `Entrega/Vista.html` para girar el mapa, ver cada zona y comprobar las medidas. Pulsa en una pieza para consultar su centro y elige **Aislar** para ver sus dimensiones. Puedes alternar entre metros y studs.
+
+Para que tu asistente conozca este procedimiento puedes instalar solo la [skill lunarc-blender-map](../crates/lunarc/templates/skills/lunarc-blender-map/SKILL.md) dentro de un proyecto de Lunarc.
+
+```bash
+lunarc skills show lunarc-blender-map
+lunarc skills install --only lunarc-blender-map
+```
+
+Una petición de ejemplo sería «Usa lunarc-blender-map con la colección Mundo de costa.blend. Comprueba que la puerta mide seis studs, identifica zonas duplicadas y prepara una carpeta nueva para Studio. No publiques recursos».
+
+## Preparar tu escena
+
+1. Identifica dos hitos alejados y una medida conocida. Conserva el origen de la escena y la posición relativa de las zonas. Una colección hija por barrio o isla permite cambiar una zona sin exportar manualmente las demás.
+2. Coloca en cada colección sus mallas y sus subcolecciones. Se usa la escena activa y la visibilidad de su capa de vista. Las colecciones ocultas para render, los objetos ocultos y las luces o cámaras no generan mallas. Una pieza vinculada a dos zonas detiene la preparación para evitar duplicaciones.
+3. Si tu árbol empieza por `Mundo` y contiene `Puerto`, `Bosque` y `Faro`, usa `--collection Mundo`. Cada colección hija visible forma una zona. Las mallas sueltas del nivel elegido se agrupan en otra zona. Los identificadores se asignan según el orden de nombres de las colecciones y objetos de esta exportación.
+4. Comprueba UV, texturas y orientación de normales. Usa un material por malla cuando sea posible. El límite habitual es de 20 000 triángulos por malla. Puedes fijar uno menor con `--max-triangles 5000`. Para reducir el tamaño divide el mapa por zonas coherentes con el recorrido.
+5. Conserva los rigs, animaciones, formas clave y objetos móviles en archivos aparte. En la copia estática convierte las curvas e instancias en mallas reales cuando corresponda. Lunarc rechaza exportaciones que perderían esos elementos. Revisa cualquier efecto dependiente del tiempo o del fotograma activo.
+
+### Escala, ejes y pivotes
+
+Con unidades métricas o imperiales Lunarc toma la escala de la escena en metros por unidad. En una escena sin unidades se utiliza un metro por unidad. La conversión sigue la [referencia física de Roblox](https://create.roblox.com/docs/physics/units) de 28 cm por stud. Si acostumbráis a modelar con una unidad de Blender por stud, indica ese criterio explícitamente.
+
+```bash
+lunarc model map Mundo.blend --collection Mundo --studs-per-unit 1 --dry-run
+lunarc model map Mundo.blend --collection Mundo --studs-per-unit 1 -o MiMapa
+```
+
+El valor explícito sustituye la conversión calculada. Con un factor `s`, el punto de Blender `(x, y, z)` pasa a `(x × s, z × s, −y × s)` en studs. Un poste situado en `(20, 50, 60)` con factor uno tendrá su referencia en `(20, 60, −50)`. El GLB siempre se escribe en metros. En Studio selecciona metros también al usar `--studs-per-unit 1`.
+
+Lunarc evalúa los modificadores y las transformaciones de los padres en copias temporales. Las rotaciones y escalas quedan incorporadas a la geometría y se conserva la posición de cada origen. La jerarquía original se mantiene en el archivo editable de Blender. Después de exportar, vuelve a abrir cada GLB, compara sus límites y triángulos y revisa la posición de las mallas. `map.json` incluye el centro de la caja envolvente y el pivote de cada pieza. Pueden ser diferentes.
+
+### Definir colisiones y apariciones
+
+En Blender añade un vacío mediante **Add → Empty → Cube**. Nómbralo según su función y ajusta su posición y escala. El lado de la caja antes de aplicar la transformación mide dos veces el tamaño de visualización del vacío.
+
+| Ejemplo | Resultado en Roblox |
+| --- | --- |
+| `COL_Suelo` | Pieza anclada y sólida sobre la que se puede caminar. |
+| `COL_Rampa` | Caja girada que conserva la inclinación. Usa varios tramos para un puente curvo. |
+| `SPAWN_Inicio` | `SpawnLocation` neutral. Mantén la cara superior horizontal y el eje Z hacia arriba. |
+
+Los prefijos se aplican solo a vacíos de tipo cubo. Las mallas visibles se siguen exportando como geometría. Evita transformaciones reflejadas o con cizallamiento en estos marcadores. Para la maqueta, los lados de cada marcador deben medir entre 0,001 y 2048 studs.
+
+Cuando hay al menos un `COL_`, los bloques que representan las mallas en la maqueta son visuales y solo los marcadores definen las colisiones. Cubre todo el recorrido, incluido el suelo bajo cada aparición. Sin `COL_` se usan las cajas de las mallas como aproximación sólida. Una caja que rodea una casa también puede cerrar su puerta. Es preferible marcar por separado suelo, laterales y dintel.
+
+## Revisar la carpeta nueva
+
+| Archivo | Uso |
+| --- | --- |
+| `IMPORTAR.md` | Instrucciones adaptadas a esa entrega, con las dimensiones esperadas. |
+| `Vista.html` | Visor con colores base, disponible si la geometría cabe en los [límites del visor](modelado.md#visor-3d-portátil). El HTML contiene la geometría. |
+| `Maqueta.rbxlx` | Lugar independiente con bloques aproximados para probar escala, aparición y colisiones sin recursos publicados. |
+| `Colisiones.rbxmx` | Modelo con los marcadores definidos en Blender. Solo aparece si hay marcadores. |
+| `Mapa.glb` | Todas las mallas en un único archivo, salvo si usaste `--zones-only`. |
+| `zonas/Z001.glb` y siguientes | Cada zona con mallas en el sistema de coordenadas del mapa. Con una sola zona basta `Mapa.glb`. |
+| `map.json` | Correspondencia entre zonas y archivos, mallas, ejes, medidas, avisos, comprobaciones y huellas SHA-256. Las medidas en `studs` y en las mallas de `zones` usan ejes de Roblox. Los límites de origen usan ejes de Blender. |
+| `Comprobar.luau` | Comprobador opcional de solo lectura para la barra de comandos de Studio. |
+
+`--dry-run` revisa la escena sin exportar ni verificar una reimportación. `--strict` detiene la entrega si hay avisos. Sin esta opción siguen bloqueando los errores de geometría o pérdidas detectadas. En Linux la carpeta nueva aparece una vez completada la preparación. Usa otro nombre para una segunda versión.
+
+Para un mapa grande, `--zones-only` evita el GLB conjunto. El tiempo de Blender se puede ampliar con `--timeout 900`. Si cambia el orden de nombres, coteja de nuevo las zonas en `map.json`. Los códigos de una entrega no son identificadores permanentes.
+
+## Importar en Studio
+
+1. Abre `Maqueta.rbxlx` por separado. Prueba el recorrido y registra dos referencias de posición. La maqueta y `Colisiones.rbxmx` no llevan scripts. La primera representa la geometría con cajas y sirve para comprobar el diseño general.
+2. En una copia de prueba del lugar de destino, usa **File → Import**. Elige `Mapa.glb` o los GLB de `zonas/`. Usar las dos opciones a la vez duplica el escenario.
+3. En el [importador de Studio](https://create.roblox.com/docs/studio/importer) desactiva **Upload to Roblox** para iterar sin añadir el modelo al inventario. Activa **Add to Workspace**, **Insert Using Scene Position**, **Set Pivot to Scene Origin** y **Anchored**. Usa metros para **Scale Unit** y deja **Merge Meshes** desactivado. Conserva los nombres de las piezas.
+4. Selecciona los modelos importados. Si quieres comprobarlos, revisa el contenido de `Comprobar.luau` y pégalo en la barra de comandos con Studio en modo edición. El informe de Output compara centros, tamaños y anclaje. Usa una tolerancia de 0,05 studs o el 0,1 % de la diagonal de cada pieza, lo que sea mayor. Los objetos sin identificador y las zonas sin seleccionar quedan pendientes.
+5. Si preparaste colisiones, copia el modelo `Colisiones` desde la maqueta conservando su posición o inserta `Colisiones.rbxmx` una vez. Comprueba las posiciones del inventario JSON después de insertar. En las mallas que ya están cubiertas por cajas revisa `CanCollide` para evitar dobles superficies.
+6. Prueba la primera aparición, el salto, las pendientes y las uniones. Recorre el mapa en ambos sentidos con dos clientes y vuelve a aparecer. Si usas [streaming](https://create.roblox.com/docs/workspace/streaming), revisa las entradas desde lejos. Comprueba texturas, iluminación y materiales en el dispositivo de destino.
+
+Una subida de Open Cloud crea un recurso permanente cuando se acepta. La colocación en Workspace es un paso aparte. Si quieres usar MCP, revisa primero [la ventana y los permisos de Studio](studio.md#revisar-y-subir-un-modelo-desde-linux). Para pasar archivos desde Linux a otra computadora, copia la carpeta de entrega explícitamente. La conexión SSH para MCP no comparte archivos.
