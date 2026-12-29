@@ -45,6 +45,7 @@ function gateway() {
 				if (mode === "multiple") studios.push({ studio_id: "id-2", name: "Isla del Café", placeId: 235 });
 				text({ studios: mode === "slow" && !lists++ ? [] : studios });
 			} else if (params.name === "get_permissions") {
+				if (mode === "preflight-timeout") return;
 				if (mode === "changed") fs.appendFileSync(process.env.MODEL, "changed");
 				const scopes = ["asset:read"];
 				if (mode !== "denied") scopes.push("asset:write");
@@ -203,10 +204,18 @@ test("ambiguous, local, mismatched or unapproved targets and changed files canno
 
 test("Studio folder errors, lost replies and HTTP errors never retry or expose private fields", (t) => {
 	const { run, events } = mock(t);
+	const before = run([...apply, "--timeout", "2"], "preflight-timeout", 1);
+	assert.equal(before.uploadAttempted, false);
+	assert.match(before.error, /Sin respuesta/);
+	assert.doesNotMatch(before.error, /No se repetirá/);
+	assert.ok(!events().some(event => event.name === "open_cloud_invoke"));
 	for (const mode of ["folder", "403", "rpc", "malformed", "timeout"]) {
-		const report = run([...apply, "--timeout", mode === "timeout" ? "1" : "5"], mode, 1);
+		// The timer covers process startup and tool discovery as well as
+		// the POST. Allow time to reach the deliberately missing reply,
+		// even when Blender is rendering in a parallel test.
+		const report = run([...apply, "--timeout", "5"], mode, 1);
 		assert.equal(report.ok, false);
-		assert.equal(report.uploadAttempted, true);
+		assert.equal(report.uploadAttempted, true, mode + " " + report.error);
 		assert.match(report.error, /No se repetirá/);
 		if (mode === "folder") assert.match(report.error, /Save.*Add files/);
 		if (mode === "timeout") assert.match(report.error, /Sin respuesta/);
