@@ -84,6 +84,17 @@ fn summary(report: &Value) -> Result<()> {
 			"Montaje · {}/{} piezas identificadas · {} diferencias · {} ausentes · {} repetidas",
 			check["checked"], check["expected"], check["failures"], check["missing"], check["duplicates"]
 		)?;
+		for (group, label) in [("meshes", "mallas"), ("markers", "marcadores")] {
+			let transform = &check["transforms"][group];
+			if let Some(scale) = transform["scale"].as_f64() {
+				let [x, y, z] = super::vector(&transform["offset"])?;
+				writeln!(
+					out,
+					"{} {label} · centro observado ≈ centro esperado × {scale:.5} + ({x:.3}, {y:.3}, {z:.3}) studs",
+					transform["count"]
+				)?;
+			}
+		}
 	}
 	if let Some(issues) = report["issues"].as_array() {
 		for issue in issues.iter().take(20) {

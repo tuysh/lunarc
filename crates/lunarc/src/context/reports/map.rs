@@ -36,6 +36,17 @@ pub(super) fn verification(data: &Value, digest: &mut Digest, shown: u64) -> Res
 	digest.push(format!(
 		"montaje={matched}/{expected} ausentes={missing} diferencias={failures}"
 	));
+	for (group, label) in [("meshes", "mallas"), ("markers", "marcadores")] {
+		let transform = &check["transforms"][group];
+		if !transform.is_null() {
+			let factor = transform["scale"]
+				.as_f64()
+				.filter(|n| *n > 0.0 && *n <= f64::from(f32::MAX))
+				.ok_or(INVALID)?;
+			let offset = vector(&transform["offset"])?;
+			digest.push(format!("{label} escala={factor:.5} desplazamiento={offset} studs"));
+		}
+	}
 	digest.total = digest.total.checked_add(usize::try_from(omitted)?).ok_or(INVALID)?;
 	Ok(())
 }

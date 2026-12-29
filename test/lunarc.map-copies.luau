@@ -32,6 +32,9 @@ for _, zone in data.zones do
 	end
 end
 local rotated = meshes[1]
+local container = add(rotated.Parent, "Model", rotated.Name .. "_Node")
+rotated.Parent = container
+rotated.Name = "Primitive0"
 rotated.Size = Vector3.new(rotated.Size.Z, rotated.Size.Y, rotated.Size.X)
 rotated.CFrame = rotated.CFrame * CFrame.Angles(0, math.pi / 2, 0)
 local ignore = add(world, "MeshPart", "Árbol de otro mapa")
@@ -42,6 +45,19 @@ fs.writeFile(out .. "saved.rbxlx", roblox.serializePlace(game, true))
 fs.writeFile(out .. "saved.rbxl", roblox.serializePlace(game, false))
 fs.writeFile(out .. "saved.rbxmx", roblox.serializeModel({map}, true))
 fs.writeFile(out .. "saved.rbxm", roblox.serializeModel({map}, false))
+
+local translated = map:Clone()
+for _, obj in translated:GetDescendants() do
+	if obj:IsA("MeshPart") then
+		obj.Size *= 2
+		obj.CFrame = CFrame.new(obj.CFrame.Position * 2 + Vector3.new(-3, 2, 7)) * obj.CFrame.Rotation
+	elseif obj:IsA("BasePart") then
+		obj.CFrame += Vector3.new(1, 2, 3)
+	end
+end
+fs.writeFile(out .. "translated.rbxm", roblox.serializeModel({translated}, false))
+translated:FindFirstChildWhichIsA("MeshPart", true).CFrame += Vector3.new(5, 1, 6)
+fs.writeFile(out .. "mixed.rbxm", roblox.serializeModel({translated}, false))
 
 local outside = add(world, "Model", "Otra escena")
 local extra = add(outside, "MeshPart", "Z999_0001 extra")

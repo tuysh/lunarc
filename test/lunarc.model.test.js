@@ -215,6 +215,15 @@ function checkSavedCopies(sandboxed, lune, manifest) {
 	assert.match(fail("ambiguous.rbxlx", "--root", "Costa").error, /único/);
 	assert.match(fail("outside.rbxlx", "--root", "no existe").error, /único/);
 	const missing = fail("prueba/Maqueta.rbxlx");
+	const shifted = fail("translated.rbxm", ...all);
+	const { meshes, markers: volumes } = shifted.comparison.transforms;
+	assert.equal(meshes.count, manifest.meshCount);
+	assert.equal(volumes.count, markers);
+	assert.ok(Math.abs(meshes.scale - 2) < 0.0001);
+	assert.equal(volumes.scale, 1);
+	meshes.offset.forEach((n, i) => assert.ok(Math.abs(n - [-3, 2, 7][i]) < 0.001));
+	volumes.offset.forEach((n, i) => assert.ok(Math.abs(n - [1, 2, 3][i]) < 0.001));
+	assert.equal(fail("mixed.rbxm").comparison.transforms, undefined);
 	assert.equal(missing.comparison.missing, manifest.meshCount);
 	assert.equal(missing.issues.length, Math.min(50, manifest.meshCount));
 	assert.equal(missing.comparison.omitted + missing.issues.length, manifest.meshCount);

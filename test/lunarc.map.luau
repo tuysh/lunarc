@@ -71,6 +71,14 @@ assert(#meshes == data.meshCount and #meshes > 2)
 assert(run({}) == nil)
 local valid = run(meshes)
 assert(valid.checked == #meshes and valid.failures == 0 and valid.missing == 0 and valid.other == 0)
+local node = roblox.Instance.new("Model")
+node.Name = meshes[1].Name .. "_Node"
+local nested = meshes[1]:Clone()
+nested.Name = "Primitive0"
+nested.Parent = node
+assert(run({node}).checked == 1 and run({node}).failures == 0)
+nested:Clone().Parent = node
+assert(run({node}).failures == 1, "two primitives must never validate as a single mesh")
 local part = meshes[1]
 local original = part.CFrame
 local size = part.Size

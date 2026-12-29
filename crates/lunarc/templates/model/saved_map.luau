@@ -42,6 +42,35 @@ local results = {
 	failures = 0, omitted = 0,
 }
 local issues = {}
+local samples = { meshes = {}, markers = {} }
+
+-- Diagnose a common unit or origin mismatch only when every measurement in
+-- the group agrees. Do not suggest a correction for mixed or partial imports.
+local function commonTransform(group)
+	if #group < 2 then return nil end
+	local reference = group[1]
+	for _, p in group do
+		if p.size.Magnitude > reference.size.Magnitude then reference = p end
+	end
+	if reference.size.Magnitude < 0.01 then return nil end
+	local scale = reference.extent.Magnitude / reference.size.Magnitude
+	if not (scale > 0 and scale < math.huge) then return nil end
+	if math.abs(scale - 1) <= 0.001 then scale = 1 end
+	local offset = reference.position - reference.center * scale
+	local different = false
+	for _, p in group do
+		if not ((p.size * scale - p.extent).Magnitude <= p.tolerance
+			and (p.center * scale + offset - p.position).Magnitude <= p.tolerance) then
+			return nil
+		end
+		if (p.size - p.extent).Magnitude > p.tolerance or (p.center - p.position).Magnitude > p.tolerance then
+			different = true
+		end
+	end
+	if not different or (scale == 1 and offset.Magnitude < 0.001) then return nil end
+	return {count = #group, scale = scale, offset = {offset.X, offset.Y, offset.Z}}
+end
+
 local function issue(key, code, message)
 	results.failures += 1
 	if #issues == 50 then
@@ -60,6 +89,7 @@ local function checkMarker(key, obj, spec)
 	local size = Vector3.new(table.unpack(spec.size))
 	local frame = roblox.CFrame.new(center.X, center.Y, center.Z, table.unpack(spec.rotation))
 	local cf = obj.CFrame
+	table.insert(samples.markers, {size = size, center = center, position = cf.Position, extent = obj.Size, tolerance = 0.01})
 	if not ((cf.Position - center).Magnitude <= 0.01) then
 		issue(key, "MAP_CENTER", "El marcador se desplazó. Centro esperado en studs " .. tostring(center))
 	end
@@ -101,9 +131,8 @@ local function inspect(obj)
 		if input.zone and not specs[name] then return end
 		key = name
 	elseif input.scope ~= "markers" and obj:IsA("MeshPart") then
-		local zone = string.match(name, "^(Z%d+)_%d+")
-		if input.zone and zone ~= input.zone then return end
-		key = string.match(name, "^(Z%d+_%d+)")
+		key = meshKey(obj)
+		if input.zone and key and string.match(key, "^(Z%d+)_") ~= input.zone then return end
 	end
 	if not key then return end
 	local spec = specs[key]
@@ -122,7 +151,12 @@ local function inspect(obj)
 	if spec.class then
 		checkMarker(key, obj, spec)
 	else
-		checkMesh(key, obj, Vector3.new(table.unpack(spec.center)), Vector3.new(table.unpack(spec.size)), issue)
+		local size, center = Vector3.new(table.unpack(spec.size)), Vector3.new(table.unpack(spec.center))
+		local extent = checkMesh(key, obj, center, size, issue)
+		table.insert(samples.meshes, {
+			size = size, center = center, position = obj.CFrame.Position,
+			extent = extent, tolerance = math.max(0.05, size.Magnitude * 0.001),
+		})
 	end
 end
 
@@ -134,6 +168,16 @@ local function compare()
 		if not seen[key] then
 			results.missing += 1
 			issue(key, "MAP_MISSING", "Falta la pieza o ha cambiado su identificador.")
+		end
+	end
+	if results.missing == 0 and results.unexpected == 0 and results.duplicates == 0
+		and #samples.meshes + #samples.markers == results.expected then
+		for name, group in samples do
+			local transform = commonTransform(group)
+			if transform then
+				if not results.transforms then results.transforms = {} end
+				results.transforms[name] = transform
+			end
 		end
 	end
 	return { comparison = results, issues = if #issues > 0 then issues else nil }

@@ -23,7 +23,7 @@ end
 local function inspect(obj)
 	if visited[obj] or not obj:IsA("MeshPart") then return end
 	visited[obj] = true
-	local key = string.match(obj.Name, "^(Z%d+_%d+)")
+	local key = meshKey(obj)
 	local spec = expected[key]
 	if not spec then
 		other += 1
