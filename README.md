@@ -80,7 +80,9 @@ lunarc model map Costa.blend --dry-run
 lunarc model map Costa.blend -o Entrega
 ```
 
-Abre `Entrega/Vista.html` y sigue `Entrega/IMPORTAR.md`. Para [diagnosticar cambios de forma o de textura](docs/fidelidad.md), añade `--compare` al último comando y abre `Entrega/Comparar.html`. Con `--bake 1024` puedes hornear los materiales que necesiten una adaptación. Después de importar en Studio, guarda una copia y ejecuta `lunarc model verify Entrega --input Copia.rbxlx`.
+Abre `Entrega/Vista.html` y sigue `Entrega/IMPORTAR.md`. Para [diagnosticar cambios de forma o de textura](docs/fidelidad.md) añade `--compare` al último comando y abre `Entrega/Comparar.html`. Con `--compare-mesh "07 Puerta"` puedes aislar una pieza de Costa en las tres vistas.
+
+Para probar un mapa con madera, estuco y agua procedurales, añade `--textured` al crear Costa y `--bake 1024` a los dos comandos `model map`. En el visor, **Albedo** muestra el color sin luces y **Materiales** permite guardar las imágenes por canal. Después de importar en Studio, guarda una copia y ejecuta `lunarc model verify Entrega --input Copia.rbxlx --check-textures` para localizar asignaciones que falten.
 
 En un proyecto de Lunarc puedes añadir solo la [skill para llevar mapas a Studio](crates/lunarc/templates/skills/lunarc-blender-map/SKILL.md) con `lunarc skills install --only lunarc-blender-map`. Añade `--update` para renovar una copia anterior intacta.
 

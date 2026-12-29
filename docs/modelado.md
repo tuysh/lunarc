@@ -37,6 +37,18 @@ lunarc model new arte/fuentes/Caja.blend --template crate --palette dusk
 
 Puedes combinar cualquiera de las cuatro plantillas con `harbor`, `alpine` o `dusk`. Cada pieza tiene un nombre, un material y un mapa UV. Abre el `.blend` en Blender para modificarlo. Los comandos de Lunarc usan archivos de salida nuevos en carpetas existentes. Si ya hay un resultado con el mismo nombre, elige otro, por ejemplo `Faro-v2.glb`.
 
+### Probar vetas, pintura y relieve
+
+Añade `--textured` a `model new` para editar los nodos en Blender. El faro incorpora estuco, pintura y vetas en la puerta. El puente y las cajas usan acabados de madera. La plantilla `island` también incluye agua en relieve. Los materiales de las otras piezas se mantienen sencillos.
+
+```bash
+lunarc model new arte/fuentes/Cedro.blend --template crate --textured
+lunarc model map arte/fuentes/Cedro.blend --dry-run --bake 512
+lunarc model map arte/fuentes/Cedro.blend -o arte/salidas/Cedro --bake 512 --compare
+```
+
+Prueba un cambio en el nodo **Tonos**. Exporta a una carpeta nueva y compara los resultados en `Comparar.html`. Para preparar la geometría detallada de un objeto suelto también se puede usar `model map`. Cambia el nombre de la carpeta de entrega en cada prueba.
+
 ## Revisar y exportar
 
 ```bash
@@ -50,6 +62,7 @@ lunarc model export arte/fuentes/Faro.blend -o arte/salidas/Faro.fbx
 
 - El límite para una malla general es de [20 000 triángulos por malla](https://create.roblox.com/docs/art/modeling/specifications). El total del modelo puede ser superior. Define un presupuesto menor con `--max-triangles 5000` en `check` o `export`. Los accesorios y cuerpos de avatar tienen otros requisitos.
 - Los errores incluyen mallas sin caras, texturas de archivo ausentes, escala cero y exceso de triángulos. Entre los avisos están las caras sin área, los bordes abiertos, la falta de UV, escalas negativas y varios materiales por malla. `--strict` convierte cualquier aviso en un fallo de revisión.
+- En un `.blend`, el aviso `MATERIAL_PORTABILITY` identifica materiales que el exportador directo puede simplificar. Usa `--strict` para detenerte o [prepara una copia con horneado](fidelidad.md#qué-hace-el-horneado). Las instancias pendientes de Geometry Nodes bloquean la exportación directa.
 - La exportación está pensada para mallas estáticas. Puedes revisar y renderizar un modelo con esqueleto, animaciones o formas clave, pero para conservarlas utiliza el exportador apropiado de Blender. Las curvas y las instancias requieren conversión previa en una copia.
 - Antes de guardar un GLB o FBX, Lunarc vuelve a abrir la exportación temporal. Compara el número de mallas, el total de triángulos y los límites espaciales. Si cambian los triángulos o los límites, o desaparecen todas las texturas, detiene la entrega. Es una revisión de geometría. Comprueba el aspecto final, los materiales, el pivote y las colisiones en el [importador de Studio](https://create.roblox.com/docs/art/modeling/3d-importer).
 
@@ -75,12 +88,13 @@ lunarc model export arte/fuentes/Caja.blend -o arte/salidas/Caja.glb
 lunarc model view arte/salidas/{Faro,Puente,Caja}.glb -o arte/salidas/Taller.html
 ```
 
-Abre el HTML en un navegador con WebGL 2. Puedes pasar un solo GLB o comparar varios en pestañas. El visor incluye coordenadas, colores base, índices y nombres de malla. No lleva las texturas ni copia las rutas absolutas del proyecto. **Compartir el HTML también comparte la geometría.**
+Abre el HTML en un navegador con WebGL 2. Puedes pasar un solo GLB o comparar varios en pestañas. El visor incorpora coordenadas, índices, nombres de malla, materiales y texturas compatibles. **Compartir el HTML también comparte la geometría y las imágenes incluidas.**
 
 - Arrastra para girar, usa la rueda o dos dedos para cambiar el zoom y mantén Mayús mientras arrastras para desplazar. Con el lienzo enfocado también puedes usar las flechas, `+`, `-`, `R` para restablecer y Escape para soltar la selección.
 - Selecciona una malla en el modelo o en la lista. **Aislar** centra la vista en esa pieza y muestra sus medidas. **Aristas** enseña la triangulación. **Piezas** distingue mallas que comparten colores. **Guardar PNG** descarga la vista actual.
+- **Albedo** permite ver el color sin la luz de prueba. En [**Materiales**](fidelidad.md#recuperar-las-imágenes-para-studio) puedes descargar el color, las normales, la rugosidad y el metal. El visor usa iluminación propia y aproxima las transparencias por pieza. Los reflejos y las sombras del juego se revisan en Studio.
 - Los GLB usan Y vertical. El botón **Metros** cambia a una referencia en studs usando [28 centímetros por stud](https://create.roblox.com/docs/physics/units). Comprueba la escala de importación de tu juego.
-- El visor acepta triángulos estáticos sin compresión en GLB 2.0, con posiciones de precisión simple y un búfer binario interno. Para mantener acotado el tamaño de la página, procesa hasta 80 MiB de archivos, dos millones de vértices, un millón de triángulos y 2048 primitivas por página. Divide el catálogo en varias páginas si hace falta. Sin WebGL 2 puedes leer los recuentos y las medidas.
+- El visor acepta triángulos estáticos sin compresión en GLB 2.0, con posiciones de precisión simple y un búfer binario interno. Las texturas deben ser PNG o JPEG integrados, con la primera UV sin transformar. No se solicitan archivos externos. Para mantener acotado el tamaño de la página, procesa hasta 80 MiB de archivos, dos millones de vértices, un millón de triángulos y 2048 primitivas por página. El límite de imágenes es 256 por página, hasta 4096 píxeles por lado y 67 108 864 píxeles en total. Divide el catálogo en varias páginas si hace falta. Sin WebGL 2 puedes leer los recuentos y las medidas.
 
 ## Llevar el modelo a Studio
 

@@ -28,7 +28,7 @@ lunarc model verify Prueba
 | --- | --- |
 | Blanco o magenta, `MISSING_TEXTURE` | Usa **File → External Data → Report Missing Files**. Reenlaza las imágenes y empaquétalas. Revisa qué nodos alimentan el material activo. |
 | `MAP_BAKE_REQUIRED` | El informe señala la malla y el motivo. Puede haber un patrón procedural, varias UV, coordenadas fuera de 0–1, operaciones intermedias o varios materiales. Hornea primero esa zona y amplía las uniones. |
-| `MAP_SHADER` | Comprueba que la salida de superficie use un Principled BSDF directo. Recupera las UV que necesita una imagen. Prepara a mano efectos como transmisión, volumen o desplazamiento. |
+| `MAP_SHADER` | Comprueba que la salida de superficie use un Principled BSDF directo. Revisa la capa UV que solicita cada nodo, incluidos los grupos. Elimina la ambigüedad entre salidas de Cycles y Eevee en la copia. Para UDIM, secuencias o vídeo prepara imágenes fijas por canal. Prepara a mano efectos como transmisión, volumen o desplazamiento. |
 | `MAP_SAMPLING` | Revisa el espacio de color, los bordes de las UV, la interpolación y los colores de vértice. Compara el material en el dispositivo objetivo. |
 | `MAP_CHANNEL` | Identifica la pieza y el canal. Revisa resolución, componentes, factores y empaquetado. Para rugosidad y metal usa mapas de grises o selecciona el componente apropiado. |
 | El GLB tiene el dibujo, Studio no | Comprueba la asignación de `SurfaceAppearance` a cada `MeshPart`, el tinte, el modo alfa, el acceso al recurso y la calidad gráfica. Evita asignar la imagen de glTF con metal y rugosidad combinados a las dos propiedades de Studio. |
@@ -42,6 +42,25 @@ Lunarc evalúa los modificadores y genera una UV de destino con **Smart UV Proje
 Las resoluciones admitidas son 128, 256, 512, 1024 y 2048 píxeles por lado y malla. Si ves costuras o falta detalle, aumenta la resolución de prueba o divide la pieza donde tenga sentido. Hace falta una capa UV libre para el atlas. Una UV nueva no recupera una asignación de imagen que ya faltaba en el original. Comprueba los motivos dependientes de cámara, tiempo, coordenadas o atributos de instancia.
 
 Lunarc lee las imágenes PNG o JPEG integradas en el GLB generado y compara resolución y huellas de píxeles por canal a 8 bits, además de factores de material. En una malla horneada esa comprobación compara el atlas con lo guardado en el GLB. El aspecto del atlas frente al original se revisa con las vistas.
+
+## Recuperar las imágenes para Studio
+
+![Vista de materiales con imágenes de color, normales, rugosidad y metal](assets/materiales.png)
+
+En `Vista.html` selecciona la zona, elige una pieza y pulsa **Albedo** para verla sin la luz de prueba. Si el dibujo ya está mal aquí, revisa las UV y el GLB antes de ajustar Studio. Abre **Materiales** y busca la pieza por nombre o identificador. Los botones guardan las imágenes localmente sin publicar recursos.
+
+| Archivo o indicación | Uso en [SurfaceAppearance](https://create.roblox.com/docs/reference/engine/classes/SurfaceAppearance) |
+| --- | --- |
+| `ColorMap` | Color original del GLB con su alfa. Revisa el tinte y el factor de opacidad que indica el visor. |
+| `NormalMap` | Archivo original cuando existe. Comprueba el sentido del relieve y su intensidad. |
+| `RoughnessMap` y `MetalnessMap` | PNG de grises obtenidos de los canales verde y azul, respectivamente, con el factor de cada propiedad ya aplicado. |
+| `EmisionRGB` | Referencia de color. Para `EmissiveMaskContent` prepara una máscara de grises y ajusta `EmissiveTint` y `EmissiveStrength`. |
+
+Para color, rugosidad y metal constantes el visor puede generar una muestra plana. Si falta una normal no inventa relieve. Para recortes en el color usa `AlphaMode.Transparency`. Con `Overlay` aparece el color de la malla y con `Opaque` se ignora el alfa.
+
+Después de importar, prueba `lunarc model verify Entrega --input Copia.rbxlx --check-textures`. `MAP_TEXTURE` indica una asignación ausente. `MAP_ALPHA` pide revisar la imagen y el modo de transparencia. Esta comprobación es local y [tiene límites](mapas.md#comprobar-una-copia-guardada). Mide la apariencia final y el rendimiento en Studio.
+
+Si no hay `Vista.html` por el tamaño del mapa, puedes generar un visor por zona con `lunarc model view Entrega/zonas/Z003.glb -o Faro.html`. Revisa los [límites del visor](modelado.md#visor-3d-portátil) y recuerda que compartir el HTML incluye las imágenes y los datos de las mallas.
 
 ## Cuando falta una pieza o cambia su forma
 
@@ -59,7 +78,20 @@ Con `--compare` se renderizan seis imágenes en Cycles a 640 × 640 píxeles, co
 
 En `map.json`, `visual` contiene la diferencia media absoluta por vista. Para el color se multiplica RGB por la opacidad antes de comparar. La opacidad se mide también por separado. Solo cuentan píxeles visibles en al menos una de las dos imágenes. Los valores van de 0 a 1. El visor los expresa en porcentaje. Una vista vacía no tiene una medida válida. Puede haber diferencias por muestreo incluso si los materiales coinciden.
 
-Una media baja puede esconder un cartel mal colocado o una puerta pequeña sin textura. Repite sobre la colección afectada. Una comprobación de geometría correcta y un porcentaje bajo tampoco garantizan la misma iluminación, compresión, transparencia o simplificación en Roblox. Solo una prueba en Studio, con el nivel de calidad y el dispositivo de destino, permite juzgar ese resultado.
+### Ampliar una pieza
+
+Una media baja puede esconder un cartel mal colocado o una puerta pequeña sin textura. Prueba la variante con materiales de Costa.
+
+```bash
+lunarc model new Costa.blend --template island --textured
+lunarc model map Costa.blend --bake 512 --compare -o General --timeout 900
+lunarc context --from General/map.json --focus Z003_0007
+lunarc model map Costa.blend --bake 512 --compare-mesh "07 Puerta" -o Detalle --timeout 900
+```
+
+Elige el nombre exacto de la malla o su identificador en esa selección, por ejemplo `--compare-mesh Z003_0007`. Esta opción activa la comparación. Las tres cámaras muestran la pieza aislada y `visualFocus` identifica el objeto en `map.json`. El inventario y los GLB mantienen todo el mapa seleccionado. No confundas la medida de una pieza con la de la escena completa.
+
+Una comprobación de geometría correcta y un porcentaje bajo tampoco garantizan la misma iluminación, compresión, transparencia o simplificación en Roblox. Solo una prueba en Studio, con el nivel de calidad y el dispositivo de destino, permite juzgar ese resultado.
 
 ## Consultar la skill por tema
 

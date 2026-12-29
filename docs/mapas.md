@@ -18,6 +18,8 @@ lunarc context --from Entrega/map.json
 
 En Costa hay una zona de partida con dos cajas, un puente, el faro y la bahía. El mapa completo mide aproximadamente 92,86 × 44,13 × 50 studs en X, Y, Z. Abre `Entrega/Vista.html` para girar el mapa, ver cada zona y comprobar las medidas. Pulsa en una pieza para consultar su centro y elige **Aislar** para ver sus dimensiones. Puedes alternar entre metros y studs.
 
+Si quieres probar materiales procedurales y revisar cómo cambia una pieza al hornearla, [crea la variante con `--textured`](fidelidad.md#ampliar-una-pieza). En esta versión de Costa, ocho mallas necesitan un atlas. Con `--bake 512` se guardan 24 canales de textura entre las ocho piezas.
+
 Para que tu asistente conozca este procedimiento puedes instalar solo la [skill lunarc-blender-map](../crates/lunarc/templates/skills/lunarc-blender-map/SKILL.md) dentro de un proyecto de Lunarc.
 
 ```bash
@@ -75,8 +77,8 @@ Cuando hay al menos un `COL_`, los bloques que representan las mallas en la maqu
 | Archivo | Uso |
 | --- | --- |
 | `IMPORTAR.md` | Instrucciones adaptadas a esa entrega, con las dimensiones esperadas. |
-| `Vista.html` | Visor con colores base, disponible si la geometría cabe en los [límites del visor](modelado.md#visor-3d-portátil). El HTML contiene la geometría. |
-| `Comparar.html` | Con `--compare`, tres pares de renders del original y del GLB reimportado, con mediciones, zoom y vista de diferencias. |
+| `Vista.html` | Visor con texturas y un panel para recuperar mapas PBR, disponible si la entrega cabe en los [límites del visor](modelado.md#visor-3d-portátil). El HTML contiene la geometría y las imágenes. |
+| `Comparar.html` | Con `--compare`, tres pares de renders del original y del GLB reimportado, con mediciones, zoom y vista de diferencias. Con `--compare-mesh` las vistas aíslan una sola pieza. |
 | `Maqueta.rbxlx` | Lugar independiente con bloques aproximados para probar escala, aparición y colisiones sin recursos publicados. |
 | `Colisiones.rbxmx` | Modelo con los marcadores definidos en Blender. Solo aparece si hay marcadores. |
 | `Mapa.glb` | Todas las mallas en un único archivo, salvo si usaste `--zones-only`. |
@@ -93,7 +95,7 @@ Para un mapa grande, `--zones-only` evita el GLB conjunto. El tiempo de Blender 
 1. Abre `Maqueta.rbxlx` por separado. Prueba el recorrido y registra dos referencias de posición. La maqueta y `Colisiones.rbxmx` no llevan scripts. La primera representa la geometría con cajas y sirve para comprobar el diseño general.
 2. En una copia de prueba del lugar de destino, usa **File → Import**. Elige `Mapa.glb` o los GLB de `zonas/`. Usar las dos opciones a la vez duplica el escenario.
 3. En el [importador de Studio](https://create.roblox.com/docs/studio/importer) desactiva **Upload to Roblox** para iterar sin añadir el modelo al inventario. Activa **Add to Workspace**, **Insert Using Scene Position**, **Set Pivot to Scene Origin** y **Anchored**. Usa metros para **Scale Unit** y deja **Merge Meshes** desactivado. Conserva los nombres de las piezas.
-4. Selecciona los modelos importados. Si quieres comprobarlos, revisa el contenido de `Comprobar.luau` y pégalo en la barra de comandos con Studio en modo edición. El informe de Output compara centros, tamaños y anclaje. Usa una tolerancia de 0,05 studs o el 0,1 % de la diagonal de cada pieza, lo que sea mayor. Los objetos sin identificador y las zonas sin seleccionar quedan pendientes.
+4. Selecciona los modelos importados. Si quieres comprobarlos, revisa el contenido de `Comprobar.luau` y pégalo en la barra de comandos con Studio en modo edición. El informe de Output compara centros, tamaños, anclaje y asignaciones de textura previstas. Usa una tolerancia de 0,05 studs o el 0,1 % de la diagonal de cada pieza, lo que sea mayor. Los objetos sin identificador y las zonas sin seleccionar quedan pendientes.
 5. Si preparaste colisiones, copia el modelo `Colisiones` desde la maqueta conservando su posición o inserta `Colisiones.rbxmx` una vez. Comprueba las posiciones del inventario JSON después de insertar. En las mallas que ya están cubiertas por cajas revisa `CanCollide` para evitar dobles superficies.
 6. Prueba la primera aparición, el salto, las pendientes y las uniones. Recorre el mapa en ambos sentidos con dos clientes y vuelve a aparecer. Si usas [streaming](https://create.roblox.com/docs/workspace/streaming), revisa las entradas desde lejos. Comprueba texturas, iluminación y materiales en el dispositivo de destino.
 
@@ -107,11 +109,16 @@ Para revisar el montaje, guarda una copia local del lugar o modelo de Studio y u
 
 ```bash
 lunarc model verify Entrega --input Copia.rbxlx
+lunarc model verify Entrega --input Copia.rbxlx --check-textures
 lunarc model verify Entrega --input Barrio.rbxm --zone Z002
 lunarc model verify Entrega --input Copia.rbxlx --root Mundo --scope all
 lunarc model verify Entrega --input Entrega/Colisiones.rbxmx --scope markers
 ```
 
 Por defecto se revisan las mallas (`--scope meshes`). `--scope markers` solo examina colisiones y apariciones. `--scope all` incluye las dos clases de piezas. El valor de `--root` debe coincidir con un nombre único. Los prefijos de zona y malla se buscan también en el modelo padre del importador. El resultado indica piezas ausentes, repetidas, sin anclar o con dimensiones o centros incorrectos. Los marcadores también deben mantener su orientación y propiedades de juego.
+
+Con `--check-textures` y una entrega de v0.17.0 en adelante, se comprueba que las piezas encontradas tengan referencias en los canales de imagen previstos por `zones[].meshes[].textureChannels`. Las propiedades constantes no requieren textura. Se revisan el color, las normales, la rugosidad, el metal, la máscara de emisión y el modo alfa cuando corresponde. Se admite `TextureID` para color si falta `SurfaceAppearance`. Para entregas anteriores vuelve a generar el mapa o usa la verificación sin esta opción. No se aplica a `--scope markers`.
+
+El informe identifica referencias ausentes o problemas con el modo alfa. [Recupera los mapas de la pieza](fidelidad.md#recuperar-las-imágenes-para-studio) si hace falta. Una referencia guardada puede apuntar a una imagen equivocada o sin permisos. Lunarc no consulta Roblox ni lee las imágenes alojadas allí.
 
 Si varias piezas muestran la misma transformación, el informe estima un factor y un desplazamiento en studs. Revisa primero las unidades y la posición de escena. Una comprobación satisfactoria no examina píxeles, caras de los recursos alojados en Roblox ni la experiencia en movimiento. Para revisar esos aspectos vuelve a Studio.

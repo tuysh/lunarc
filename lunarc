@@ -29,13 +29,16 @@ Uso desde Linux
   lunarc skills search "TEMA"             Busca guías locales de desarrollo y diseño
   lunarc model doctor                     Comprueba Blender, Cycles y los exportadores
   lunarc model new MODELO.blend           Crea un faro, puente, caja o mapa de islas
+    --textured                            Añade materiales procedurales editables
   lunarc model map MAPA.blend -o CARPETA  Prepara zonas GLB y una maqueta para Studio
     --bake 1024 --compare                 Hornea materiales y compara tres vistas
+    --compare-mesh PIEZA                  Compara una malla en primer plano por nombre o ID
   lunarc model verify CARPETA             Revisa la entrega y, con --input, la copia de Studio
+    --input COPIA.rbxlx --check-textures  Detecta canales de textura sin asignar
   lunarc model check MODELO               Revisa mallas de Blender, FBX o GLB
   lunarc model export MODELO -o SALIDA    Exporta mallas a GLB o FBX y verifica el archivo
   lunarc model preview MODELO -o FOTO.png Renderiza una vista previa en la CPU
-  lunarc model view GLB ... -o VISOR.html Genera un visor 3D local sin Blender
+  lunarc model view GLB ... -o VISOR.html Inspecciona las mallas y recupera sus mapas PBR
   lunarc studio plugin [--dir CARPETA]    Localiza el plugin de Rojo. Usa --install para copiarlo
   lunarc studio open [PROYECTO] [--place MAPA]  Abre un lugar. Admite --launcher y --dry-run
   lunarc mcp setup [PROYECTO]             Configura Vinegar, TuxBlox o Studio por SSH
