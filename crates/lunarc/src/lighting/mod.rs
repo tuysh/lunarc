@@ -2,7 +2,9 @@
 //! asset identifiers to an agent. Render summaries only from typed facts.
 mod audit;
 mod capture;
+mod kit;
 mod probe;
+mod trial;
 
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
@@ -21,8 +23,12 @@ pub struct Lighting {
 
 #[derive(Debug, usage_rs::Subcommands)]
 enum Action {
+	/// Crea un taller de luz con un patio sin scripts, informe, ensayos y guía.
+	Kit(kit::Kit),
 	/// Muestra o guarda una consulta de solo lectura para la cámara actual y los materiales.
 	Probe(probe::Probe),
+	/// Genera un ensayo temporal y reversible para ejecutarlo manualmente en un cliente de Play.
+	Trial(trial::Trial),
 	/// Examina un lugar local o la salida de la consulta de Studio.
 	Audit(Audit),
 	/// Compara la misma zona de dos capturas PNG con encuadre y calidad fijos.
@@ -84,11 +90,26 @@ pub fn for_agent(file: &Path, limit: usize) -> Result<Value> {
 	crate::context::agent_report(&report, None, limit)
 }
 
+#[derive(serde::Serialize)]
+struct Report {
+	#[serde(flatten)]
+	data: Value,
+	summary: String,
+	observations: Vec<String>,
+}
+
+fn enrich(data: Value) -> Result<Report> {
+	let (summary, observations) = describe(&data)?;
+	Ok(Report {
+		data,
+		summary,
+		observations,
+	})
+}
+
 impl Output {
-	fn show(&self, mut report: Value) -> Result<u8> {
-		let (heading, rows) = describe(&report)?;
-		report["summary"] = json!(heading);
-		report["observations"] = json!(rows);
+	fn show(&self, report: Value) -> Result<u8> {
+		let report = enrich(report)?;
 		let mut bytes = serde_json::to_vec(&report)?;
 		bytes.push(b'\n');
 		if let Some(path) = &self.output {
@@ -98,8 +119,8 @@ impl Output {
 		if self.json {
 			out.write_all(&bytes)?;
 		} else {
-			writeln!(out, "{heading}")?;
-			for row in rows {
+			writeln!(out, "{}", report.summary)?;
+			for row in report.observations {
 				writeln!(out, "  · {row}")?;
 			}
 		}
@@ -110,7 +131,9 @@ impl Output {
 impl Lighting {
 	pub fn run(&self) -> Result<u8> {
 		match &self.command {
+			Action::Kit(kit) => kit.run(),
 			Action::Probe(query) => query.run(),
+			Action::Trial(query) => query.run(),
 			Action::Audit(query) => {
 				let data = match (&query.input, &query.from) {
 					(Some(file), None) => audit::place(file)?,

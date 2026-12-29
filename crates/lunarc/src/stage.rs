@@ -1,5 +1,7 @@
 //! Expose an entire, verified artifact directory without replacing an
 //! existing folder. The caller stages it beside its final destination.
+use std::fmt::Write as _;
+use std::fs;
 use std::io::Write as _;
 use std::path::Path;
 use std::sync::atomic::Ordering;
@@ -17,6 +19,47 @@ pub fn save(path: &Path, data: &[u8], extension: &str) -> Result<()> {
 	file.write_all(data)?;
 	file.persist_noclobber(path)?;
 	Ok(())
+}
+
+/// Stage a workshop next to its final location. Publish only after all
+/// generated exercises have been checked and the checksums are complete.
+pub fn workshop(output: &Path, build: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
+	let output = std::path::absolute(output)?;
+	if output.ancestors().any(Path::is_symlink) || output.try_exists()? {
+		return Err("Elige una carpeta nueva sin enlaces para el taller.".into());
+	}
+	let temp = tempfile::Builder::new()
+		.prefix(".lunarc-kit-")
+		.tempdir_in(output.parent().ok_or("Falta la carpeta del taller.")?)?;
+	let root = temp.path();
+	build(root)?;
+	let mut folders = vec![root.to_path_buf()];
+	let mut paths = Vec::new();
+	while let Some(folder) = folders.pop() {
+		for entry in fs::read_dir(folder)? {
+			let entry = entry?;
+			let kind = entry.file_type()?;
+			if kind.is_dir() {
+				folders.push(entry.path());
+			} else if kind.is_file() {
+				paths.push(entry.path());
+			} else {
+				return Err("No se pueden incluir enlaces en el taller.".into());
+			}
+		}
+	}
+	paths.sort();
+	let mut lines = String::new();
+	for path in paths {
+		let name = path
+			.strip_prefix(root)?
+			.to_str()
+			.ok_or("Nombre del ejercicio no válido.")?
+			.replace('\\', "/");
+		writeln!(lines, "{}  {name}", crate::sha256(&fs::read(path)?)?)?;
+	}
+	fs::write(root.join("SHA256SUMS"), lines)?;
+	finish(temp, &output)
 }
 
 pub fn finish(stage: TempDir, output: &Path) -> Result<()> {

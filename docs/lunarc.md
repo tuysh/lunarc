@@ -346,6 +346,8 @@ Ejecuta `lunarc ui probe Mision/Progreso -o Medir.luau` para el contador del tut
 
 ## Comparar el rendimiento en Play
 
+[Revisa los blancos al sol y los reflejos](iluminacion.md) con `lunarc lighting audit --input dist/main.rbxlx`. Para entrenar al agente en una maqueta usa `lunarc lighting kit -o TallerLuz` y la skill opcional `lunarc-lighting`.
+
 [Compara los fotogramas lentos, la física y la memoria](rendimiento.md) con `lunarc profile probe` y `lunarc profile diff Base.log Nueva.log -o Datos`. Para explorar el informe con dos versiones simuladas usa `lunarc profile diff --example -o Ejemplo`. El agente puede revisar un único `profile.json` con `lunarc agent --profile Datos`.
 
 ## Probar módulos sin abrir Studio

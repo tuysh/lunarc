@@ -13,7 +13,7 @@ test("help works without a project or compiler for every launcher command", (t) 
 		"compare", "inspect", "dev", "serve", "new", "init", "test", "verify", "contract", "doctor", "rehearse", "syncback",
 		"trace", "logs", "publish", "assets", "agent", "why", "analyze", "sourcemap", "editor", "lsp", "context", "skills", "skills search", "skills install",
 		"scene", "scene demo", "scene list", "scene place", "scene mcp", "scene intent", "scene kit", "scene plugin",
-		"lighting", "lighting audit", "lighting probe", "lighting diff", "profile", "profile probe", "profile diff",
+		"lighting", "lighting kit", "lighting audit", "lighting probe", "lighting trial", "lighting diff", "profile", "profile probe", "profile diff",
 		"editor status", "editor zed", "editor neovim", "editor vscode",
 		"model", "model check", "model map", "model view", "tunnel", "mcp", "studio", "studio open",
 		"ui", "ui probe", "ui devices", "ui sweep", "ui check", "smoke", "smoke prepare", "smoke check",
@@ -43,7 +43,7 @@ test("Tab completes commands, enum flags and project maps without launching code
 		assert.deepEqual(complete(line), ["neovim", "vscode", "zed"]);
 	}
 	assert.deepEqual(complete("scene "), ["demo", "intent", "kit", "list", "mcp", "place", "plugin"]);
-	assert.deepEqual(complete("lighting "), ["audit", "diff", "probe"]);
+	assert.deepEqual(complete("lighting "), ["audit", "diff", "kit", "probe", "trial"]);
 	assert(complete("lighting diff --reg").includes("--region"));
 	assert(complete("lighting probe --sel").includes("--selection"));
 	assert(complete("agent --lig").includes("--lighting"));

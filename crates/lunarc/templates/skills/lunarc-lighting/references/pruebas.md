@@ -13,3 +13,11 @@ Antes de cambiar algo, guarda una copia del lugar y tres encuadres reproducibles
 3. Con dos PNG SDR de las mismas dimensiones, ejecuta `lunarc lighting diff Antes.png Despues.png --region 80,40,200,120 --json`. Sustituye los números por la esquina izquierda superior X,Y y el ancho y alto de la zona en píxeles. Sin región se compara todo el cuadro. Repite sobre una zona oscura. La proporción de píxeles casi blancos o negros y los percentiles son indicios. Una pared gris uniforme puede tener menos blanco y seguir sin detalle.
 4. Para reflejos, compara además un par frontal y un par rasante. Mantén agua, metal y una lámpara como controles. Para halos, revisa si recuperas el borde sin perder la señal luminosa. Repite con menor calidad de gráficos y con el ciclo de día activo.
 5. Informa de la vista, el síntoma, el cambio reversible y el detalle que vuelve a verse. Si solo hay un mapa o cifras, indica qué falta comprobar. No declares una mejora visual basándote en un porcentaje.
+
+## Pruebas temporales en Studio
+
+Con permiso, genera `lunarc lighting trial exposure --seconds 12 -o Ensayo.luau`. Revisa el código y ejecútalo en la barra del cliente de Play sobre una copia. No lo guardes como script del juego. Por defecto dura ocho segundos de simulación y permite entre tres y treinta. Toma una captura durante la prueba. Deja que termine y revisa el mensaje de restauración. Si un valor cambió por fuera, no lo sobrescribe. Ante una interrupción o aviso, detén Play.
+
+Cambia `exposure` por `sun` para probar un 15 % menos de `Brightness`. Para aislar una familia de efectos usa `bloom`, `correction` o `rays`. Usa `glare` para la atmósfera con bruma y `reflection` para poner a cero el `Reflectance` de una sola pieza seleccionada. Los ensayos no reemplazan las texturas.
+
+Puedes ensayar sin tocar el proyecto en `lunarc lighting kit -o TallerLuz`. Abre `EMPIEZA.md` y compara paneles, escalones y esferas. El lugar carece de scripts.

@@ -33,6 +33,23 @@ pub fn guide(name: &str, reference: Option<&str>) -> Option<serde_json::Value> {
 	Some(serde_json::json!({"name":skill.name,"reference":reference,"references":topics,"text":text}))
 }
 
+/// Export a built-in guide and only its own references into a fresh kit.
+pub fn export_builtin(root: &Path, name: &str) -> Result<()> {
+	let skill = find(name)?;
+	let folder = root.join(skill.name);
+	std::fs::create_dir(&folder)?;
+	std::fs::write(folder.join("SKILL.md"), skill.text)?;
+	let more = references(skill.name);
+	if !more.is_empty() {
+		let refs = folder.join("references");
+		std::fs::create_dir(&refs)?;
+		for (key, text) in more {
+			std::fs::write(refs.join(format!("{key}.md")), text)?;
+		}
+	}
+	Ok(())
+}
+
 // Short entry points stay cheap to load. A client can open just one of the
 // static Markdown references when it needs that part of the workflow.
 fn references(name: &str) -> &'static [(&'static str, &'static str)] {

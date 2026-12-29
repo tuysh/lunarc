@@ -200,6 +200,8 @@ test("PNG comparison measures only the matching crop, distinguishes white from r
 	assert.deepEqual(report.sample.before, { highChannel: 4, nearWhite: 2, nearBlack: 0, p05: 54, p50: 250, p95: 255 });
 	assert.deepEqual(report.sample.after, { highChannel: 2, nearWhite: 0, nearBlack: 1, p05: 5, p50: 54, p95: 250 });
 	assert.match(report.observations.join(" "), /sombras/);
+	assert.match(report.summary, /^Región 2 × 2/);
+	assert.match(report.observations.join(" "), /Algún canal/);
 	assert.equal(JSON.parse(ok([...args, "--json"])).sample.before.nearWhite, 4);
 	assert.match(ok([...args, ...region]), /50\.00 % → 0\.00 %/);
 	for (const bad of [
@@ -326,4 +328,101 @@ test("the lighting skill is discoverable in Spanish, installs only on request an
 	assert.equal(cli([...install, "--update"]).status, 1);
 	assert.equal(read(custom), "PRIVATE-GUIDE");
 	assert.doesNotMatch(JSON.stringify(rpc(ok, [], "lunarc_skill", { name, reference: "luz" })), forbidden);
+});
+
+test("manual trials are confined to Studio Play clients, restore on failure and leave external changes alone", (t) => {
+	const { dir, ok, cli, read } = sandbox(t);
+	const command = ["lighting", "trial"];
+	const cases = ["exposure", "sun", "bloom", "glare", "rays", "correction", "reflection"];
+	const simulate = (mode, condition) => {
+		const s = spawnSync(tool("lune"), ["run", local("lunarc.lighting-trial.luau"), mode, condition], {
+			cwd: dir,
+			encoding: "utf8",
+			timeout: 20000,
+		});
+		assert.equal(s.status, 0, mode + "/" + condition + " " + s.stderr + s.stdout);
+		assert.equal(s.stdout.trim(), "ok");
+	};
+	for (const mode of cases) {
+		const name = mode + ".luau";
+		ok([...command, mode, "--seconds", "7", "-o", name]);
+		assert.doesNotMatch(
+			read(name),
+			/require\(|loadstring|HttpService|os\.execute|DataStore|Publish|HttpGet|__MODE__|__SECONDS__/,
+		);
+		simulate(mode, "normal");
+	}
+	const types = spawnSync(
+		tool("luau-lsp"),
+		[
+			"analyze",
+			"--definitions=@roblox=" + local("../target/lunarc/globalTypes.None.d.luau"),
+			...cases.map((k) => k + ".luau"),
+		],
+		{ cwd: dir, encoding: "utf8", timeout: 30000 },
+	);
+	assert.equal(types.status, 0, types.stderr + types.stdout);
+	assert.doesNotMatch(types.stderr + types.stdout, /\.luau\(\d+,\d+\):/);
+	for (const bad of ["game", "server", "edit", "no-player", "schedule-failure"]) simulate("sun", bad);
+	simulate("reflection", "many");
+	simulate("sun", "external");
+	simulate("bloom", "write-failure");
+	assert.match(ok([...command, "sun"]), /seconds = 8/);
+	for (const args of [
+		["wrong"],
+		["sun", "--seconds", "0"],
+		["bloom", "--seconds", "31"],
+		["glare", "-o", "sun.luau"],
+		["exposure", "-o", "Run.lua"],
+	]) {
+		assert.equal(cli([...command, ...args]).status, 2);
+	}
+});
+
+test("the lighting kit builds a reproducible script-free practice place with standalone trials and an optional local skill", (t) => {
+	const { ok, cli, check, file, read } = measured(t);
+	const generate = ["lighting", "kit", "-o"];
+	assert.match(ok([...generate, "Patio al sol"]), /EMPIEZA/);
+	ok([...generate, "Otro"]);
+	const kit = (f) => read("Patio al sol/" + f);
+	const sums = kit("SHA256SUMS");
+	assert.equal(sums, read("Otro/SHA256SUMS"));
+	assert.equal(sums.trim().split("\n").length, 17);
+	const verify = spawnSync("sha256sum", ["-c", "SHA256SUMS"], { cwd: file("Patio al sol"), encoding: "utf8" });
+	assert.equal(verify.status, 0, verify.stderr + verify.stdout);
+	const xml = kit("Patio.rbxlx");
+	assert.doesNotMatch(
+		xml,
+		/class="(?:Script|ModuleScript|LocalScript)"|rbxassetid:|https?:\/\/www\.roblox\.com\/asset/,
+	);
+	for (const name of ["Panel 255", "Panel 235", "Panel 210", "Brillante", "Escalón", "Metal", "Observación"]) {
+		assert.ok(xml.includes(">" + name + "<"), name);
+	}
+	const report = check("--input", "Patio al sol/Patio.rbxlx");
+	assert.deepEqual(report, JSON.parse(kit("Informe.json")));
+	const { materials, sky, lighting } = report.sample;
+	assert.equal(materials.whitePlastic, 8);
+	assert.equal(materials.reflective, 1);
+	assert.equal(materials.lights, 1);
+	assert.equal(materials.neon, 2);
+	assert.equal(materials.parts, 89);
+	assert.equal(sky.exposure, 0.75);
+	assert.equal(lighting.bloom, 1);
+	assert.equal(kit("Medir.luau"), ok(probe));
+	assert.equal(kit("MedirSeleccion.luau"), ok([...probe, "--selection"]));
+	for (const mode of ["exposure", "sun", "bloom", "glare", "rays", "correction", "reflection"]) {
+		assert.equal(kit("Ensayos/" + mode + ".luau"), ok(["lighting", "trial", mode]));
+	}
+	for (const f of ["SKILL.md", "references/luz.md", "references/materiales.md", "references/pruebas.md"]) {
+		assert.equal(
+			kit("lunarc-lighting/" + f),
+			fs.readFileSync(local("../crates/lunarc/templates/skills/lunarc-lighting/" + f), "utf8"),
+		);
+	}
+	assert.doesNotMatch(kit("EMPIEZA.md"), /__VERSION__/);
+	assert.equal(cli([...generate, "Patio al sol"]).status, 2);
+	fs.symlinkSync(file("Otro"), file("atajo"));
+	assert.equal(cli([...generate, "atajo/Uno"]).status, 2);
+	assert.ok(!fs.existsSync(file("Otro/Uno")));
+	assert.equal(kit("SHA256SUMS"), sums);
 });

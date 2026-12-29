@@ -26,22 +26,26 @@ pub(super) struct Probe {
 	output: Option<PathBuf>,
 }
 
+pub(super) fn source(selection: bool, return_result: bool) -> String {
+	let selected = if selection {
+		r#"game:GetService("Selection"):Get()"#
+	} else {
+		"nil"
+	};
+	let output = if return_result {
+		r#"return table.concat(lines, "\n")"#
+	} else {
+		"for _,line in lines do print(line) end"
+	};
+	format!("{}\n{}", audit::SAMPLE, include_str!("studio.luau"))
+		.replace("__SELECTION__", selected)
+		.replace("__OUTPUT__", output)
+		.replace("__CHUNK__", &CHUNK.to_string())
+}
+
 impl Probe {
 	pub(super) fn run(&self) -> Result<u8> {
-		let selected = if self.selection {
-			r#"game:GetService("Selection"):Get()"#
-		} else {
-			"nil"
-		};
-		let output = if self.return_result {
-			r#"return table.concat(lines, "\n")"#
-		} else {
-			"for _,line in lines do print(line) end"
-		};
-		let code = format!("{}\n{}", audit::SAMPLE, include_str!("studio.luau"))
-			.replace("__SELECTION__", selected)
-			.replace("__OUTPUT__", output)
-			.replace("__CHUNK__", &CHUNK.to_string());
+		let code = source(self.selection, self.return_result);
 		if let Some(path) = &self.output {
 			stage::save(path, code.as_bytes(), "luau")?;
 		} else {

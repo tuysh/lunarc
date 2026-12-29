@@ -94,7 +94,7 @@ fn measure(bytes: &[u8], color: ColorType, stride: u32, [x, y, width, height]: [
 			let (red, green, blue) = match pixel {
 				&[gray] | &[gray, 255] => (gray, gray, gray),
 				&[red, green, blue] | &[red, green, blue, 255] => (red, green, blue),
-				_ => return Err("Usa capturas opacas o una regiócount sin píxeles transparentes.".into()),
+				_ => return Err("Usa capturas opacas o una región sin píxeles transparentes.".into()),
 			};
 			let max = red.max(green).max(blue);
 			high += u32::from(max >= 250);
@@ -207,17 +207,18 @@ pub(super) fn describe(data: Value) -> Result<(String, Vec<String>)> {
 	}
 	let pct = |value| f64::from(value) * 100.0 / f64::from(count);
 	let change = |title: &str, before, after| {
-		format!(
-			"{title} · {:.2} % → {:.2} % ({:+.2} puntos).",
-			pct(before),
-			pct(after),
-			pct(after) - pct(before)
-		)
+		let delta = pct(after) - pct(before);
+		let detail = if before != after && delta.abs() < 0.01 {
+			format!("{before} → {after} píxeles")
+		} else {
+			format!("{delta:+.2} puntos")
+		};
+		format!("{title} · {:.2} % → {:.2} % ({detail}).", pct(before), pct(after))
 	};
 	let mut rows = vec![
 		change("Casi blanco (RGB ≥ 250)", prior.near_white, current.near_white),
 		change("Casi negro (RGB ≤ 5)", prior.near_black, current.near_black),
-		change("Algúcount canal ≥ 250", prior.high_channel, current.high_channel),
+		change("Algún canal ≥ 250", prior.high_channel, current.high_channel),
 		format!(
 			"Luma p05 / p50 / p95 · {} / {} / {} → {} / {} / {}.",
 			prior.p05, prior.p50, prior.p95, current.p05, current.p50, current.p95
@@ -227,7 +228,7 @@ pub(super) fn describe(data: Value) -> Result<(String, Vec<String>)> {
 		rows.push("Disminuye el blanco y aumenta el negro. Comprueba el detalle en las sombras.".into());
 	}
 	Ok((
-		format!("Regiócount {width} × {height} en ({x}, {y}). Verifica el mismo encuadre y revisa el detalle visual."),
+		format!("Región {width} × {height} en ({x}, {y}). Verifica el mismo encuadre y revisa el detalle visual."),
 		rows,
 	))
 }

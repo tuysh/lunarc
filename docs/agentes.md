@@ -66,12 +66,13 @@ Para que el usuario decida en Studio, entrégale los argumentos JSON de `lunarc_
 | `lunarc_logs` | `{"level":"error","place":"main"}` | Solo con `--log`. Agrupa ubicaciones locales y recuentos, sin texto de mensajes. |
 | `lunarc_smoke` | `{}` o `{"cursor":"CURSOR"}` | Solo con `--smoke CARPETA --log REGISTRO`. [Prueba de arranque](arranque.md) de cliente y servidor con el mapa, la fase y los estados de cada lado. |
 | `lunarc_ui` | `{}` o `{"focus":"C1"}` | Solo con `--ui Pantallas`. Avisos por pantalla y control. Con foco incluye la ruta del control y sus dimensiones si caben. |
+| `lunarc_lighting` | `{}` | Solo con `--lighting ARCHIVO`. [Iluminación, materiales o comparación de capturas](iluminacion.md) sin imágenes ni identificadores de recursos. |
 | `lunarc_profile` | `{}` | Solo con `--profile Datos`. Medianas por vuelta, variación de tiempos, memoria y presupuestos de una [comparación de rendimiento](rendimiento.md). |
 | `lunarc_map` | `{"focus":"Z001_0006"}` | Solo con `--map`. Examina una zona, pieza o marcador. Con `{}` devuelve un resumen de la entrega. |
 
 Desde v0.25.0, `lunarc_project` incluye [las capacidades de la edición instalada](portatil.md#comprobar-la-edición-desde-un-agente) en `installation`.
 
-`place` es opcional. Usa un alias exacto del proyecto. El agente puede consultar las 20 guías sin instalarlas. `lunarc_skill` lee la versión de Lunarc, incluso si modificaste una copia del proyecto.
+`place` es opcional. Usa un alias exacto del proyecto. El agente puede consultar las 21 guías sin instalarlas. `lunarc_skill` lee la versión de Lunarc, incluso si modificaste una copia del proyecto.
 
 ## Compartir solo una entrega y un registro
 
@@ -104,6 +105,19 @@ lunarc agent --config codex --ui Ejemplo
 Prueba a pedir «Usa `lunarc_ui` con `{}`. Si hay avisos, consulta solo el primer control con `focus`. Indica el dispositivo, cuánto sobresale el botón y cómo confirmarías el ajuste». `lunarc_project.uiBound` indica si autorizaste un informe. `example` identifica las medidas simuladas. `ok` y `counts` corresponden al conjunto completo, incluso al centrarse en un control.
 
 El servidor lee solo el `ui.json` indicado, de hasta 1 MiB, y vuelve a calcular los avisos. El agente puede solicitar todas las rutas del informe una por una. Usa etiquetas y nombres de controles que puedas compartir. No necesita ver el registro de Studio, el texto del juego ni las imágenes que superpongas en el comparador.
+
+## Conservar detalle en fachadas blancas
+
+Desde el juego, prepara una copia del lugar o un informe. La guía y sus tres referencias están disponibles por MCP aunque no las hayas instalado.
+
+```bash
+lunarc lighting audit --input dist/main.rbxlx -o Luz.json
+lunarc agent --config zed --lighting Luz.json
+```
+
+Pide «Usa `lunarc_skill` con `{"name":"lunarc-lighting"}` y `lunarc_lighting` con `{}`. Explica qué medirías para separar un problema de exposición de un halo de Bloom. Propón una única prueba reversible. Dime qué detalle del interior debemos conservar».
+
+`lunarc_project.lightingBound` indica si se autorizó el archivo. Puedes elegir un mapa local, un registro de la consulta o el JSON de `lighting audit` o `lighting diff`. Lunarc vuelve a calcular los mensajes desde las cifras. Esta herramienta solo lee el archivo autorizado. [Los ensayos de Play](iluminacion.md) se hacen por separado.
 
 ## Revisar el rendimiento
 

@@ -7,7 +7,8 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 ### Añadido
 
 - La skill opcional `lunarc-lighting` propone pruebas de exposición, halos, rugosidad y reflejos con controles al sol, en sombra y en interior. Las tres referencias se pueden consultar por separado mediante `lunarc_skill`.
-- `lighting audit` examina un lugar de Roblox sin ejecutar sus scripts o lee una medición de `lighting probe` hecha en Studio. Distingue los efectos de `Lighting` y la cámara actual, las piezas de plástico y las fuentes PBR. Admite selecciones y desconoce el contenido real de los mapas.
+- `lighting audit` examina un lugar de Roblox sin ejecutar sus scripts o lee una medición de `lighting probe` hecha en Studio. Distingue los efectos de `Lighting` y la cámara actual, las piezas de plástico y las fuentes PBR. Admite selecciones y distingue entre una textura asignada y otra que no se puede consultar.
+- `lighting trial` prepara siete ensayos temporales de una variable para el cliente de Play. `lighting kit` crea un patio sin scripts, una guía local, mediciones y ejercicios con relieves blancos, una entrada a la sombra y esferas de control.
 - `lighting diff` compara dos capturas PNG de igual tamaño y perfil. Puede limitarse a una región y avisa cuando bajan los blancos y aumentan los negros. `context` resume los informes. `agent --lighting` habilita una herramienta de solo lectura sin entregar imágenes ni identificadores de recursos al agente.
 
 ## [v0.36.0] - 2026-12-29
