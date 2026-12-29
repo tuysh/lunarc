@@ -114,7 +114,8 @@ fn pass_at(
 			json!({"event":"buildStart", "at":jiff::Timestamp::now().to_string(), "version":version, "changed":files});
 		writeln!(out, "{event}")?;
 	}
-	let (files, mut diagnostics) = if changes.is_some() && !source.is_dir() {
+	let missing = changes.is_some() && !source.is_dir();
+	let (files, mut diagnostics) = if missing {
 		(
 			Vec::new(),
 			vec![Diagnostic {
@@ -156,12 +157,11 @@ fn pass_at(
 		for d in &diagnostics {
 			writeln!(out, "{}:{}:{} · {} · {}", d.file, d.line, d.col, d.code, d.message)?;
 		}
-		writeln!(
-			out,
-			"Luau · {} archivos · {} errores de sintaxis",
-			files.len(),
-			diagnostics.len()
-		)?;
+		if !missing {
+			let scripts = crate::cli::count(files.len() as u64, "archivo", "archivos");
+			let errors = crate::cli::count(diagnostics.len() as u64, "error", "errores");
+			writeln!(out, "Luau · {scripts} · {errors} de sintaxis")?;
+		}
 	}
 	if changes.is_some_and(BTreeSet::is_empty) {
 		if as_json {

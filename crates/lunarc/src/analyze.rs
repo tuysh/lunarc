@@ -94,7 +94,8 @@ impl Workspace {
 		if files.is_empty() {
 			return Err(format!("{alias} no monta scripts de project.source. Revisa las rutas de Rojo.").into());
 		}
-		writeln!(io::stderr(), "Luau LSP · {alias} · {} archivos", files.len())?;
+		let count = crate::cli::count(files.len() as u64, "archivo", "archivos");
+		writeln!(io::stderr(), "Luau LSP · {alias} · {count}")?;
 		let mut map = tempfile::Builder::new()
 			.prefix(".lunarc-analyze-")
 			.suffix(".json")

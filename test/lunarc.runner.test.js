@@ -21,7 +21,10 @@ test("test lists without running any code and supports sorting, filtering, isola
 	assert.deepEqual(listed.files, [
 		"tests/config.test.luau", "tests/deep/errors.test.lua", "tests/deep/happy path.test.luau",
 	]);
-	assert.match(ok(["test", "--filter", "happy path"], { cwd }), /éxito/);
+	const one = ok(["test", "--filter", "happy path"], { cwd });
+	assert.match(one, /éxito/);
+	assert.match(one, /Pruebas · 1 correcta · 0 fallidas/);
+	assert.match(cli(["test", "--filter", "errors"], { cwd }).stdout, /Pruebas · 0 correctas · 1 fallida\s*$/);
 	const all = cli(["test", "--json"], { cwd });
 	assert.equal(all.status, 1, all.stderr);
 	const report = JSON.parse(all.stdout);

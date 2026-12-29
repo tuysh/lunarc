@@ -19,6 +19,7 @@ Para actualizar, ejecuta `git pull --ff-only` y repite `./lunarc setup` con tus 
 - Si cierras `lunarc dev` durante el análisis de un script de Luau o se interrumpe el túnel SSH, Lunarc espera a que termine el proceso de Lune. La sesión de Studio permanece independiente.
 - `doctor --live --strict` reconoce los archivos temporales en uso por una compilación de TypeScript en Linux. Conserva el aviso si encuentra archivos sin bloqueo, por ejemplo después de un cierre inesperado.
 - `lunarc watch` y `check --watch` vuelven a comprobar el código Luau si sustituyes la carpeta de fuentes o una carpeta superior. Si falta la carpeta, muestran un diagnóstico y esperan a que reaparezca.
+- Los resúmenes de la terminal usan el singular cuando hay un único archivo, error, aviso o resultado de prueba. El diagnóstico de una carpeta ausente se distingue de un error de sintaxis.
 
 ## [v0.10.0] - 2026-12-29
 

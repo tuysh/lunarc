@@ -2,6 +2,11 @@
 
 use crate::{Result, scaffold, shell, studio};
 
+pub fn count(n: u64, singular: &str, plural: &str) -> String {
+	let form = if n == 1 { singular } else { plural };
+	format!("{n} {form}")
+}
+
 #[derive(Debug, usage_rs::Cli)]
 #[usage(bin = "lunarc", completion, unknown_flags = "error")]
 struct Cli {

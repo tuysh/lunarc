@@ -417,7 +417,9 @@ impl Report {
 				};
 				writeln!(out, "  {status:5}  {} · {}", check.id, check.message)?;
 			}
-			writeln!(out, "\n{errors} errores · {warnings} avisos")?;
+			let errors = crate::cli::count(errors as u64, "error", "errores");
+			let warnings = crate::cli::count(warnings as u64, "aviso", "avisos");
+			writeln!(out, "\n{errors} · {warnings}")?;
 		}
 		Ok(u8::from(!ok))
 	}

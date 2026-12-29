@@ -268,7 +268,9 @@ impl Tests {
 			io::copy(&mut log, &mut out)?;
 			writeln!(out, "]}}")?;
 		} else {
-			writeln!(io::stdout(), "Pruebas · {passed} correctas · {failed} fallidas")?;
+			let good = crate::cli::count(passed, "correcta", "correctas");
+			let bad = crate::cli::count(failed, "fallida", "fallidas");
+			writeln!(io::stdout(), "Pruebas · {good} · {bad}")?;
 		}
 		Ok(u8::from(failed != 0))
 	}
