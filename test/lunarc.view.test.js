@@ -97,7 +97,7 @@ test("viewer rejects malformed, cyclic and unsupported GLBs without creating par
 
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
 
-function painted(edit = () => {}) {
+function painted(edit = () => {}, extra = 0) {
 	return triangle((doc, data) => {
 		doc.buffers[0].byteLength = data.length;
 		doc.bufferViews.push({buffer:0,byteOffset:56,byteLength:36},{buffer:0,byteOffset:92,byteLength:12},
@@ -123,7 +123,7 @@ function painted(edit = () => {}) {
 			extensions:{KHR_materials_emissive_strength:{emissiveStrength:2}}}];
 		doc.meshes[0].primitives.push(primitive);
 		edit(doc,data);
-	},104 + Math.ceil(png.length/4)*4);
+	},104 + Math.ceil(png.length/4)*4 + extra);
 }
 
 test("portable materials reuse GLB images, transform normals, retain UVs and expose independent PBR channels",t=>{
@@ -139,6 +139,7 @@ test("portable materials reuse GLB images, transform normals, retain UVs and exp
 	assert.deepEqual(model.images[0].filter,[9987,9728]);
 	const surface=model.parts[0].surfaces[0];
 	assert.deepEqual(surface.color,[1,1,1,1]);
+	assert.equal(surface.tangents,undefined);
 	assert.deepEqual(surface.coordinates.slice(0,2),[[0,0],[1,0]]);
 	assert.ok(Math.abs(surface.coordinates[2][1]-32768/65535)<1e-6);
 	assert.ok(Math.abs(surface.normals[0][0]+1/Math.sqrt(5))<1e-6);
@@ -149,6 +150,41 @@ test("portable materials reuse GLB images, transform normals, retain UVs and exp
 	assert.match(page,/Materiales para Studio/);
 	assert.match(page,/RoughnessMap/);
 	assert.match(page,/MetalnessMap/);
+});
+
+test("portable normal maps keep tangent direction and handedness through a mirrored non-uniform scale",t=>{
+	const {write,read,ok,file,cli}=sandbox(t);
+	const sample=(edit=()=>{})=>painted((doc,bytes)=>{
+		const start=bytes.length-48;
+		doc.bufferViews.push({buffer:0,byteOffset:start,byteLength:48});
+		doc.accessors.push({bufferView:5,type:"VEC4",count:3,componentType:5126});
+		doc.meshes[0].primitives[0].attributes.TANGENT=4;
+		for(let i=0;i<3;i++){
+			bytes.writeFloatLE(Math.SQRT1_2,start+16*i);
+			bytes.writeFloatLE(-Math.SQRT1_2,start+16*i+4);
+			bytes.writeFloatLE(i===2?-1:1,start+16*i+12);
+		}
+		edit(doc,bytes,start);
+	},48);
+	write("ok.glb",sample());
+	ok(["model","view","ok.glb","-o","basis.html"]);
+	const [model]=JSON.parse(read("basis.html").match(/id="data">([\s\S]*?)<\/script>/)[1]);
+	const {tangents,normals}=model.parts[0].surfaces[0];
+	assert.deepEqual(tangents.map(v=>v[3]),[-1,-1,1]);
+	const [x,y,z]=tangents[0];
+	assert.ok(Math.abs(x+2/Math.sqrt(5))<1e-6 && Math.abs(y+1/Math.sqrt(5))<1e-6 && z===0);
+	assert.ok(Math.abs(normals[0][0]*x+normals[0][1]*y)<1e-6);
+	for(const edit of [
+		doc=>{doc.accessors[4].count=2;},
+		doc=>{doc.accessors[4].type="VEC3";},
+		(_,b,start)=>b.writeFloatLE(0,start+12),
+		(_,b,start)=>b.writeFloatLE(NaN,start),
+		(_,b,start)=>b.fill(0,start,start+12),
+	]){
+		write("bad.glb",sample(edit));
+		assert.equal(cli(["model","view","bad.glb","-o","bad.html"]).status,1);
+		assert.ok(!fs.existsSync(file("bad.html")));
+	}
 });
 
 test("bad UVs, invalid channels and unsupported texture references cannot leak into the portable viewer",t=>{

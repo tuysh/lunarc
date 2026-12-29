@@ -30,6 +30,8 @@ struct Surface {
 	#[serde(skip_serializing_if = "Option::is_none")]
 	normals: Option<Vec<Point>>,
 	#[serde(skip_serializing_if = "Option::is_none")]
+	tangents: Option<Vec<[f32; 4]>>,
+	#[serde(skip_serializing_if = "Option::is_none")]
 	coordinates: Option<Vec<[f32; 2]>>,
 	material: material::Material,
 	indices: Vec<u32>,
@@ -107,6 +109,7 @@ struct Primitive {
 struct Attributes {
 	position: usize,
 	normal: Option<usize>,
+	tangent: Option<usize>,
 	texcoord_0: Option<usize>,
 }
 
@@ -271,6 +274,7 @@ impl<'a> Decoder<'a> {
 			return Err(UNSUPPORTED.into());
 		}
 		let width = match (kind, accessor.component_type, accessor.normalized) {
+			("VEC4", 5126, false) => 16,
 			("VEC3", 5126, false) => 12,
 			("VEC2", 5126, false) => 8,
 			("SCALAR", 5121, false) => 1,
@@ -321,7 +325,7 @@ impl<'a> Decoder<'a> {
 		Ok(values)
 	}
 
-	fn normals(&self, id: usize, world: &Matrix, count: usize) -> Result<Vec<Point>> {
+	fn normals(&self, id: usize, world: &Matrix, count: usize) -> Result<(Vec<Point>, f32)> {
 		let rows = self.rows(id, "VEC3")?;
 		if rows.count != count {
 			return Err(INVALID.into());
@@ -356,6 +360,27 @@ impl<'a> Decoder<'a> {
 			} else {
 				n.map(|v| v / length * det.signum())
 			});
+		}
+		Ok((values, det.signum()))
+	}
+
+	fn tangents(&self, id: usize, world: &Matrix, count: usize, orientation: f32) -> Result<Vec<[f32; 4]>> {
+		let rows = self.rows(id, "VEC4")?;
+		if rows.count != count {
+			return Err(INVALID.into());
+		}
+		let mut values = Vec::with_capacity(count);
+		for row in rows.iter() {
+			let read = |offset| u32_at(row, offset).map(f32::from_bits);
+			// A tangent follows the surface, not the inverse transpose used
+			// for its normal. A reflection also flips bitangent handedness.
+			let [x, y, z, _] = product(world, [read(0)?, read(4)?, read(8)?, 0.]);
+			let sign = read(12)?;
+			let length = x.hypot(y).hypot(z);
+			if !length.is_finite() || length == 0. || !matches!(sign, -1. | 1.) {
+				return Err("El GLB contiene una tangente no válida. Revisa las UV y las normales.".into());
+			}
+			values.push([x / length, y / length, z / length, sign * orientation]);
 		}
 		Ok(values)
 	}
@@ -407,11 +432,18 @@ impl<'a> Decoder<'a> {
 		let (color, material) = self
 			.library
 			.read(&self.doc, self.bin, self.limits, primitive.material)?;
-		let normals = primitive
-			.attributes
-			.normal
-			.map(|id| self.normals(id, world, positions.len()))
-			.transpose()?;
+		let (normals, tangents) = if let Some(id) = primitive.attributes.normal {
+			let (normals, orientation) = self.normals(id, world, positions.len())?;
+			let tangents = primitive
+				.attributes
+				.tangent
+				.filter(|_| material.normal.is_some())
+				.map(|id| self.tangents(id, world, positions.len(), orientation))
+				.transpose()?;
+			(Some(normals), tangents)
+		} else {
+			(None, None)
+		};
 		let coordinates = primitive
 			.attributes
 			.texcoord_0
@@ -428,6 +460,7 @@ impl<'a> Decoder<'a> {
 			textured: material.textured(),
 			material,
 			normals,
+			tangents,
 			coordinates,
 		})
 	}

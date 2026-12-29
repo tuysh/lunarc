@@ -54,7 +54,7 @@ pub(super) struct Library {
 pub(super) struct Material {
 	base: Option<usize>,
 	packed: Option<usize>,
-	normal: Option<usize>,
+	pub(super) normal: Option<usize>,
 	emission: Option<usize>,
 	alpha: &'static str,
 	cutoff: f32,
