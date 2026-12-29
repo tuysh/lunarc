@@ -39,6 +39,10 @@ Roblox recomienda [un material y una UV por malla](https://create.roblox.com/doc
 
 Las imágenes de color base y emisión de [glTF](https://github.com/KhronosGroup/glTF/blob/main/specification/2.0/Specification.adoc#materials) se interpretan en sRGB. Si una imagen de Blender usa valores lineales, copiar los mismos bytes puede oscurecer el resultado. Conservar el número de píxeles y la UV por sí solo no detecta ese cambio.
 
+![El mismo azulejo en Blender, el GLB anterior oscurecido y la copia corregida](assets/color-lineal.png)
+
+En esta vista oblicua del azulejo de prueba, la diferencia media de color pasó del 18,51 % al 0,87 %. Se usó una textura de 128 × 128 con `Non-Color` conectada al color base. Los tres renders se hicieron en Blender 4.3.2. Cada material puede dar resultados distintos.
+
 - Si el original ya tiene el aspecto deseado, conserva su espacio de color. Ejecuta `lunarc model map Mundo.blend --dry-run`. La línea **Conversión a sRGB sin cambiar las UV** cuenta las piezas que se pueden adaptar sin crear un atlas.
 - Para una imagen lineal de 8 bits conectada directamente al color o a la emisión, Lunarc convierte el RGB en una copia temporal. Mantiene la resolución, las UV y el alfa. Si el mismo nodo alimenta la rugosidad o el metal, esos canales siguen leyendo los datos originales. En el informe, `appearance.srgbMeshes` cuenta las mallas y `meshes[].appearance.toSRGB` indica los canales.
 - Esta ruta admite `Non-Color`, `Raw` y `Linear Rec.709` con espacio de trabajo lineal Rec.709 y alfa recto o desactivado. Si la malla requiere horneado por otro motivo, Cycles evalúa el material completo. Sigue el diagnóstico para otros espacios de color e imágenes en coma flotante. Revisa a mano los valores HDR fuera de 0–1.
