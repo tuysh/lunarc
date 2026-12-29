@@ -51,7 +51,7 @@ def load(path):
     finished(result, "importación")
 
 
-def export(objects, path):
+def export(objects, path, *, tangents=False):
     bpy.ops.object.select_all(action="DESELECT")
     for obj in objects:
         obj.select_set(True)
@@ -62,7 +62,7 @@ def export(objects, path):
         result = bpy.ops.export_scene.gltf(
             filepath=str(path), export_format="GLB", use_selection=True, export_apply=True,
             export_animations=False, export_cameras=False, export_lights=False,
-            export_texcoords=True, export_materials="EXPORT", export_yup=True,
+            export_texcoords=True, export_materials="EXPORT", export_yup=True, export_tangents=tangents,
         )
     else:
         result = bpy.ops.export_scene.fbx(

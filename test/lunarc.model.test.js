@@ -442,6 +442,11 @@ test("map catches procedural channels, extra UVs and several materials before wr
 		if (model === "two") {
 			assert.ok(doc.materials[0].pbrMetallicRoughness.metallicRoughnessTexture);
 			assert.ok(doc.materials[0].normalTexture);
+			const attributes = doc.meshes[0].primitives[0].attributes;
+			assert.equal(doc.accessors[attributes.TANGENT].type, "VEC4");
+			assert.equal(doc.accessors[attributes.TANGENT].count, doc.accessors[attributes.POSITION].count);
+		} else {
+			assert.equal(doc.meshes[0].primitives[0].attributes.TANGENT, undefined);
 		}
 	}
 	for (const model of ["pbr", "alpha"]) {
@@ -504,6 +509,12 @@ test("a textured workshop prop is editable and feeds the map, viewer and materia
 	assert.equal(result.appearance.textureChannels, 3);
 	const piece = result.zones[0].meshes.find(m => m.textureChannels.length);
 	assert.deepEqual(piece.textureChannels, ["color", "normal", "roughness"]);
+	const glb = fs.readFileSync(file("Wood", "Mapa.glb"));
+	const model = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
+	assert.ok(model.meshes.length > 1);
+	for (const {primitives: [p]} of model.meshes) {
+		assert.equal("TANGENT" in p.attributes, !!model.materials[p.material]?.normalTexture);
+	}
 	const digest = ok(["context", "--from", "Wood/map.json", "--focus", piece.id]);
 	assert.match(digest, /texturas=color, normal, roughness/);
 	assert.match(read("Wood/Vista.html"), /Materiales para Studio/);

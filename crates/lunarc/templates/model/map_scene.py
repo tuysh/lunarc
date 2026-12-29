@@ -265,7 +265,7 @@ def generate(job, report, grouped, meters, export, load):
         if any(abs(a - b) > 0.005 + 0.00001 * abs(a) for side in ("center", "size")
                for a, b in zip(actual[side], target["studs"][side])):
             raise ValueError(f"Cambió la escala o la posición de {path.name} al evaluar los modificadores.")
-        export(copies, path)
+        map_channels.export_glb(copies, path, export)
         target["channels"] = map_channels.verify(path, copies, report)
         channels = target["channels"].pop("byMesh")
         if target is not report:

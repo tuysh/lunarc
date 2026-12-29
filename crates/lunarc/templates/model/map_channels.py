@@ -16,6 +16,62 @@ import audit
 import map_material
 
 
+class glTF2ExportUserExtension:
+    """Blender glTF hook. Only normal-mapped surfaces need a tangent basis."""
+
+    def gather_mesh_hook(self, mesh, *_):
+        for primitive in mesh.primitives:
+            if getattr(primitive.material, "normal_texture", None) is None:
+                # Unused UVs can be collapsed. In that case the exporter can
+                # supply zero tangents, which are invalid even when unused.
+                primitive.attributes.pop("TANGENT", None)
+
+
+def export_glb(objects, path, export):
+    def uses_normal(obj):
+        material = obj.active_material
+        node = map_material.shader(material)[1] if material else None
+        return node and node.inputs["Normal"].is_linked
+
+    if not any(map(uses_normal, objects)):
+        export(objects, path)
+        return
+    # The glTF exporter discovers hooks in enabled modules. Register only
+    # during this call in the isolated Blender process. Never save preferences.
+    addons = bpy.context.preferences.addons
+    hook = addons.new()
+    try:
+        hook.module = __name__
+        export(objects, path, tangents=True)
+    finally:
+        addons.remove(hook)
+
+
+def verify_tangents(stream, start, doc, primitive):
+    """Inspect the exported basis before Blender recomputes it on import."""
+    attrs = primitive["attributes"]
+    count = doc["accessors"][attrs["POSITION"]]["count"]
+
+    def vectors(name, width):
+        if name not in attrs:
+            raise ValueError("Faltan normales o tangentes para el mapa de relieve.")
+        accessor = doc["accessors"][attrs[name]]
+        view = doc["bufferViews"][accessor["bufferView"]]
+        if (accessor["count"] != count or accessor["type"] != f"VEC{width}" or accessor["componentType"] != 5126
+                or view.get("byteStride", width * 4) != width * 4):
+            raise ValueError("El GLB no conserva las normales y tangentes por vértice.")
+        stream.seek(start + view.get("byteOffset", 0) + accessor.get("byteOffset", 0))
+        return np.frombuffer(stream.read(count * width * 4), dtype="<f4").reshape(count, width)
+
+    normals, packed = vectors("NORMAL", 3), vectors("TANGENT", 4)
+    tangents = packed[:, :3]
+    if (not np.all(np.isfinite(packed)) or not np.all(np.isfinite(normals))
+            or np.any(np.abs(packed[:, 3]) != 1)
+            or np.any(np.abs(np.linalg.norm(tangents, axis=1) - 1) > 0.0005)
+            or np.any(np.abs(np.sum(normals * tangents, axis=1)) > 0.001)):
+        raise ValueError("Tangentes no válidas para el relieve. Revisa las caras y las islas UV sin área.")
+
+
 def pixels(image, component):
     width, height = image.size
     if not 0 < max(width, height) <= 4096 or min(width, height) <= 0:
@@ -165,6 +221,8 @@ def verify(path, objects, report):
                 target = doc["materials"][primitive["material"]]
                 reference = describe(obj.data.materials[0], source_cache)
                 verify_binding(stream, start, doc, target, reference, exported_cache, temp)
+                if "normal" in reference[1]:
+                    verify_tangents(stream, start, doc, primitive)
                 stats["materials"] += 1
                 stats["textureChannels"] += len(reference[1])
                 stats["byMesh"][key] = sorted(reference[1])

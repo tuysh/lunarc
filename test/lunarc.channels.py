@@ -1,10 +1,12 @@
 """Channel-level negative controls for generated Blender fixtures."""
 import json
+from io import BytesIO
 from pathlib import Path
 import struct
 import sys
 
 import numpy as np
+import bpy
 
 sys.dont_write_bytecode = True
 source, directory = sys.argv[-2:]
@@ -17,7 +19,7 @@ import map_material
 folder = Path(directory)
 
 
-def check(test, updates):
+def check(test, updates, *, primitive=False):
     driver.load(folder / (test + ".blend"))
     model = audit.select(None)[0][0]
     model.name = "Z001_0001 " + model.name
@@ -26,7 +28,7 @@ def check(test, updates):
     binary = data[20 + length:]
     for mutate, expected in updates:
         doc = json.loads(data[20:20 + length])
-        mutate(doc["materials"][0])
+        mutate(doc["meshes"][0]["primitives"][0] if primitive else doc["materials"][0])
         text = json.dumps(doc).encode()
         text += b" " * (-len(text) % 4)
         body = struct.pack("<I", len(text)) + b"JSON" + text + binary
@@ -47,8 +49,48 @@ def change_roughness(material):
 check("pbr", [(lambda m: m.pop("normalTexture"), "normales"),
               (change_roughness, "rugosidad"),
               (lambda m: m["pbrMetallicRoughness"].update(metallicFactor=0.25), "metal")])
+check("pbr", [(lambda p: p["attributes"].pop("TANGENT"), "tangentes"),
+              (lambda p: p["attributes"].update(TANGENT=p["attributes"]["NORMAL"]), "tangentes")],
+      primitive=True)
 check("alpha", [(lambda m: m.update(alphaMode="OPAQUE"), "transparencia")])
 
+
+def tangent_controls():
+    data = (folder / "pbr" / "Mapa.glb").read_bytes()
+    length = int.from_bytes(data[12:16], "little")
+    doc = json.loads(data[20:20 + length])
+    primitive = doc["meshes"][0]["primitives"][0]
+    accessor = doc["accessors"][primitive["attributes"]["TANGENT"]]
+    start = 28 + length
+    offset = start + doc["bufferViews"][accessor["bufferView"]].get("byteOffset", 0) + accessor.get("byteOffset", 0)
+    for values in ((0, 0, 0, 1), (1, 0, 0, 0), (float("nan"), 0, 0, -1)):
+        stream = BytesIO(data)
+        stream.seek(offset)
+        stream.write(struct.pack("<4f", *values))
+        try:
+            map_channels.verify_tangents(stream, start, doc, primitive)
+        except ValueError as error:
+            assert "Tangentes" in str(error)
+        else:
+            raise AssertionError("Invalid tangent accepted")
+
+    driver.load(folder / "pbr.blend")
+    addons = bpy.context.preferences.addons
+    initial = list(addons.keys())
+
+    def interrupt(objects, path, *, tangents):
+        assert tangents and "map_channels" in addons.keys()
+        raise InterruptedError
+
+    try:
+        map_channels.export_glb(audit.select(None)[0], None, interrupt)
+    except InterruptedError:
+        assert list(addons.keys()) == initial
+    else:
+        raise AssertionError("Export failure was ignored")
+
+
+tangent_controls()
 driver.load(folder / "tint" / "Mapa.glb")
 _, shader = map_material.shader(audit.select(None)[0][0].active_material)
 image = map_material.direct(shader.inputs["Base Color"], "color")[0].image
