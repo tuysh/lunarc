@@ -3,7 +3,7 @@
 
 mod catalog;
 mod log;
-mod protocol;
+pub mod protocol;
 mod review;
 
 use std::env;
@@ -55,7 +55,7 @@ struct Server {
 	budget: usize,
 }
 
-type Answer = std::result::Result<Value, &'static str>;
+pub type Answer = std::result::Result<Value, &'static str>;
 
 fn regular(path: &Path) -> bool {
 	!path.ancestors().any(Path::is_symlink) && path.is_file()
@@ -124,7 +124,7 @@ impl Agent {
 		} else if self.list {
 			writeln!(io::stdout(), "{}", server.tools())?;
 		} else {
-			protocol::serve(&server)?;
+			protocol::serve(&mut server)?;
 		}
 		Ok(0)
 	}

@@ -62,6 +62,8 @@ enum Action {
 	Smoke(crate::smoke::Smoke),
 	/// Compara medidas de una interfaz en distintos tamaños de pantalla de Studio.
 	Ui(crate::ui::Ui),
+	/// Explora un lugar y coloca objetos en relación con otros modelos.
+	Scene(crate::scene::Scene),
 	/// Verifica tipos, pruebas, lugares temporales y contratos. Usa solo proyectos de confianza.
 	Verify(crate::verify::Verify),
 	/// Comprueba las reglas de [contract] sobre un lugar guardado sin ejecutar sus scripts.
@@ -118,6 +120,7 @@ pub fn execute() -> Result<u8> {
 		Action::Test(tests) => tests.run(),
 		Action::Smoke(smoke) => smoke.run(),
 		Action::Ui(ui) => ui.run(),
+		Action::Scene(scene) => scene.run(),
 		Action::Verify(verify) => verify.run(),
 		Action::Contract(check) => check.run(),
 		Action::Sourcemap(map) => map.run(),

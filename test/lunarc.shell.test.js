@@ -12,6 +12,7 @@ test("help works without a project or compiler for every launcher command", (t) 
 	const commands = ["setup", "completion", "list", "check", "compile", "watch", "build", "bench",
 		"compare", "inspect", "dev", "serve", "new", "init", "test", "verify", "contract", "doctor", "rehearse", "syncback",
 		"trace", "logs", "publish", "assets", "agent", "why", "analyze", "sourcemap", "editor", "lsp", "context", "skills", "skills search", "skills install",
+		"scene", "scene demo", "scene list", "scene place", "scene mcp",
 		"editor status", "editor zed", "editor neovim", "editor vscode",
 		"model", "model check", "model map", "model view", "tunnel", "mcp", "studio", "studio open",
 		"ui", "ui probe", "ui devices", "ui sweep", "ui check", "smoke", "smoke prepare", "smoke check",
@@ -40,6 +41,8 @@ test("Tab completes commands, enum flags and project maps without launching code
 	for (const line of ["new --editor ", "init --editor ", "editor status --editor "]) {
 		assert.deepEqual(complete(line), ["neovim", "vscode", "zed"]);
 	}
+	assert.deepEqual(complete("scene "), ["demo", "list", "mcp", "place"]);
+	assert.deepEqual(complete("scene place --side "), ["back", "front", "left", "right"]);
 	assert.deepEqual(complete("editor "), ["neovim", "nvim", "status", "vscode", "zed"]);
 	assert(complete("lsp --ini").includes("--init-map"));
 	assert.deepEqual(complete("ui check --min-"), ["--min-button", "--min-screens"]);

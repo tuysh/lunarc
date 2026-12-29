@@ -17,11 +17,16 @@ pub(super) fn open(path: &Path) -> Result<File> {
 	{
 		return Err("Se requiere una ruta relativa dentro del proyecto.".into());
 	}
+	open_checked(path)
+}
+
+fn open_checked(path: &Path) -> Result<File> {
 	#[cfg(unix)]
 	let file = {
 		use rustix::fs::{Mode, OFlags, open, openat};
 		let flags = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::NOFOLLOW;
-		let mut fd = open(".", flags | OFlags::DIRECTORY, Mode::empty())?;
+		let (base, path) = path.strip_prefix("/").map_or((".", path), |rest| ("/", rest));
+		let mut fd = open(base, flags | OFlags::DIRECTORY, Mode::empty())?;
 		let mut parts = path.components().peekable();
 		while let Some(part) = parts.next() {
 			let mode = if parts.peek().is_some() {
@@ -47,7 +52,19 @@ pub(super) fn open(path: &Path) -> Result<File> {
 }
 
 pub fn read(path: &Path, limit: u64) -> Result<Vec<u8>> {
-	let file = open(path)?;
+	read_file(open(path)?, limit)
+}
+
+// For a file explicitly selected by the owner outside the project. Cloud
+// uploads keep the relative-path check in open().
+pub fn read_bound(path: &Path, limit: u64) -> Result<Vec<u8>> {
+	if !path.is_absolute() {
+		return Err("Se requiere una ruta absoluta.".into());
+	}
+	read_file(open_checked(path)?, limit)
+}
+
+fn read_file(file: File, limit: u64) -> Result<Vec<u8>> {
 	let len = file.metadata()?.len();
 	if len == 0 || len > limit {
 		return Err(format!("El archivo debe tener entre 1 y {limit} bytes.").into());

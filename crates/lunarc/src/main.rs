@@ -21,6 +21,7 @@ mod rojo;
 mod runner;
 mod safe_sync;
 mod scaffold;
+mod scene;
 mod shell;
 mod skills;
 mod smoke;
@@ -104,6 +105,7 @@ fn execute() -> Result<u8> {
 				| "test"
 				| "smoke"
 				| "ui"
+				| "scene"
 				| "verify"
 				| "contract"
 				| "sourcemap"

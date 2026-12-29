@@ -1,0 +1,362 @@
+//! Resolve declarative placement intents without asking a client for a
+//! `CFrame`, Luau code or an arbitrary edit to the `DataModel`.
+mod local;
+mod mcp;
+mod xml;
+
+use std::io::{self, Write as _};
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use tempfile::NamedTempFile;
+
+use crate::{Result, sha256};
+
+const KERNEL: &str = concat!(
+	include_str!("tree.luau"),
+	"\n",
+	include_str!("geometry.luau"),
+	"\n",
+	include_str!("plan.luau")
+);
+const CHANGED: &str = "La escena o la propuesta ha cambiado. Vuelve a previsualizar la colocación.";
+
+#[derive(Debug, usage_rs::Args)]
+pub struct Scene {
+	#[usage(subcommand)]
+	command: Action,
+}
+
+#[derive(Debug, usage_rs::Subcommands)]
+enum Action {
+	/// Crea una plaza editable sin scripts para probar la colocación.
+	Demo(Demo),
+	/// Explora modelos, piezas, carpetas y puntos de encaje de Workspace.
+	List(List),
+	/// Sirve herramientas MCP limitadas a este lugar. Por defecto de solo lectura.
+	Mcp(mcp::Mcp),
+	/// Previsualiza dónde mover o duplicar un objeto. Solo aplica con confirmación.
+	Place(Box<Place>),
+}
+
+#[derive(Debug, usage_rs::Args)]
+struct Demo {
+	/// Lugar .rbxlx nuevo para la plaza.
+	#[usage(long, short = 'o', value_name = "LUGAR", value_hint = usage_rs::ValueHint::FilePath)]
+	output: PathBuf,
+}
+
+#[derive(Debug, usage_rs::Args)]
+struct Source {
+	/// Copia local .rbxlx o .rbxl del lugar.
+	#[usage(long, value_name = "LUGAR", value_hint = usage_rs::ValueHint::FilePath)]
+	input: PathBuf,
+	/// Escribe un informe JSON.
+	#[usage(long)]
+	json: bool,
+}
+
+#[derive(Debug, usage_rs::Args)]
+struct List {
+	#[usage(flatten)]
+	source: Source,
+	#[usage(flatten)]
+	query: Query,
+}
+
+const fn page() -> usize {
+	12
+}
+
+#[derive(Clone, Debug, usage_rs::Args, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Query {
+	/// Ruta de la carpeta o modelo a explorar antes de buscar.
+	#[usage(long)]
+	under: Option<String>,
+	/// Busca este fragmento de nombre también en descendientes.
+	#[usage(long)]
+	find: Option<String>,
+	/// Número de filas, de 1 a 40.
+	#[usage(long, default = "12")]
+	#[serde(default = "page")]
+	limit: usize,
+	/// Omite los primeros resultados.
+	#[usage(long, default = "0")]
+	#[serde(default)]
+	offset: usize,
+}
+
+#[derive(Debug, usage_rs::Args)]
+struct Place {
+	#[usage(flatten)]
+	source: Source,
+	#[usage(flatten)]
+	placement: Placement,
+	/// Confirma la propuesta. Requiere --confirm y una salida nueva.
+	#[usage(long)]
+	apply: bool,
+	/// Huella devuelta por la vista previa.
+	#[usage(long, value_name = "SHA256")]
+	confirm: Option<String>,
+	/// Copia .rbxlx nueva. No se modifica el original.
+	#[usage(long, short = 'o', value_name = "LUGAR", value_hint = usage_rs::ValueHint::FilePath)]
+	output: Option<PathBuf>,
+}
+
+#[derive(Clone, Debug, usage_rs::Args, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct Placement {
+	/// Modelo o pieza. Usa una ruta de scene list relativa a Workspace.
+	#[usage(arg, value_name = "OBJETO")]
+	object: String,
+	/// Apóyalo sobre la cara superior de esta pieza rectangular.
+	#[usage(long, value_name = "BASE")]
+	on: Option<String>,
+	/// Céntralo en la proyección de un objeto o Attachment sobre la base.
+	#[usage(long, value_name = "MARCA")]
+	at: Option<String>,
+	/// Sitúalo al lado de una referencia sobre la base.
+	#[usage(long, value_name = "REFERENCIA")]
+	beside: Option<String>,
+	/// Lado local de la referencia. Requiere --beside.
+	#[usage(long, choices("left", "right", "front", "back"))]
+	side: Option<String>,
+	/// Distancia entre los bordes, en studs.
+	#[usage(long)]
+	gap: Option<f64>,
+	/// Orienta el frente del pivote hacia el objeto o Attachment.
+	#[usage(long, value_name = "DESTINO")]
+	face: Option<String>,
+	/// Giro adicional alrededor de Y local en grados.
+	#[usage(long)]
+	turn: Option<f64>,
+	/// Copia el objeto con este nombre nuevo en su carpeta.
+	#[usage(long, value_name = "NOMBRE")]
+	copy: Option<String>,
+	/// Busca un hueco si la primera opción no cabe.
+	#[usage(long)]
+	#[serde(default)]
+	find_free: bool,
+	/// Separación de la búsqueda en studs, por defecto 1.
+	#[usage(long)]
+	step: Option<f64>,
+	/// Encaja este Attachment del objeto en el de destino.
+	#[usage(long, value_name = "ORIGEN")]
+	snap: Option<String>,
+	/// Attachment de destino para --snap.
+	#[usage(long, value_name = "DESTINO")]
+	to: Option<String>,
+	/// Con --snap, enfrenta los dos conectores girando 180° en Y.
+	#[usage(long)]
+	#[serde(default)]
+	opposed: bool,
+}
+
+fn label(text: &str) -> bool {
+	!text.trim().is_empty() && text.len() <= 512 && !text.chars().any(char::is_control)
+}
+
+fn encode<T: Serialize>(params: &T, action: &str) -> Result<Value> {
+	let mut value = serde_json::to_value(params)?;
+	let object = value.as_object_mut().ok_or("Parámetros de escena inválidos.")?;
+	object.retain(|_, v| !v.is_null());
+	if object.values().filter_map(Value::as_str).any(|p| !label(p)) {
+		return Err("Revisa los nombres y rutas. Usa entre 1 y 512 bytes sin caracteres de control.".into());
+	}
+	value["action"] = action.into();
+	Ok(value)
+}
+
+impl Query {
+	fn request(&self) -> Result<Value> {
+		if !(1..=40).contains(&self.limit) || self.offset > 100_000 {
+			return Err("Usa --limit entre 1 y 40 y --offset hasta 100000.".into());
+		}
+		encode(self, "list")
+	}
+}
+
+impl Placement {
+	fn request(&self) -> Result<Value> {
+		let near = self.beside.is_some();
+		let on = self.on.is_some();
+		let snap = self.snap.is_some();
+		if snap != self.to.is_some()
+			|| self.opposed && !snap
+			|| snap && (on || self.face.is_some() || self.turn.is_some())
+		{
+			return Err("Usa --snap ORIGEN --to DESTINO por separado. Puedes añadir --opposed.".into());
+		}
+		if near != self.side.is_some()
+			|| self
+				.side
+				.as_deref()
+				.is_some_and(|s| !matches!(s, "left" | "right" | "front" | "back"))
+			|| (self.gap.is_some() && !near)
+			|| (self.at.is_some() && near)
+		{
+			return Err("Usa --at o bien --beside con --side y un --gap opcional.".into());
+		}
+		if (near || self.at.is_some() || self.find_free) && !on || self.step.is_some() && !self.find_free {
+			return Err("Indica --on BASE para apoyar un objeto. --step necesita --find-free.".into());
+		}
+		if !snap && !on && self.face.is_none() && self.turn.is_none() {
+			return Err("Elige --on, --face, --turn o --snap con --to.".into());
+		}
+		if self.gap.is_some_and(|n| !(0.0..=10000.0).contains(&n))
+			|| self.turn.is_some_and(|n| !(-360.0..=360.0).contains(&n))
+			|| self.step.is_some_and(|n| !(0.05..=100.0).contains(&n))
+			|| self.copy.as_ref().is_some_and(|s| s.len() > 100 || s.trim() != s)
+		{
+			return Err(
+				"Revisa el giro (±360°), el margen (0–10000), el paso (0,05–100) y el nombre de la copia (100 bytes)."
+					.into(),
+			);
+		}
+		encode(self, "place")
+	}
+}
+
+fn intent(request: &Value, source: &str) -> Result<String> {
+	let mut args = request.clone();
+	if let Some(opts) = args.as_object_mut() {
+		opts.remove("draw");
+	}
+	sha256(&serde_json::to_vec(&(
+		env!("CARGO_PKG_VERSION"),
+		sha256(KERNEL.as_bytes())?,
+		args,
+		source,
+	))?)
+}
+
+fn save(path: &Path, data: &[u8], extension: &str) -> Result<()> {
+	if path.extension().is_none_or(|s| s != extension) || path.ancestors().any(Path::is_symlink) || path.try_exists()? {
+		return Err(format!("Elige un archivo .{extension} nuevo, sin enlaces simbólicos.").into());
+	}
+	let mut file = NamedTempFile::new_in(path.parent().unwrap_or_else(|| Path::new(".")))?;
+	file.write_all(data)?;
+	file.persist_noclobber(path)?;
+	Ok(())
+}
+
+fn reason(code: &str) -> &'static str {
+	match code {
+		"notFound" => "Revisa las rutas con scene list. Se escriben desde Workspace.",
+		"ambiguous" => "Hay nombres repetidos. Usa la ruta con el sufijo #N de scene list.",
+		"target" | "empty" => "Elige una pieza o un modelo con piezas.",
+		"support" => "Elige como apoyo una pieza rectangular, por ejemplo un Part de tipo Block.",
+		"selfReference" => "La referencia debe estar fuera del objeto y de sus antecesores.",
+		"direction" => "La dirección no está definida sobre el plano. Elige otra referencia.",
+		"collision" => "Hay solapamientos. Revisa los obstáculos o prueba --find-free.",
+		"outside" => "El objeto sobresale del apoyo. Revisa el tamaño o busca otra posición.",
+		"duplicate" => "Ya existe un objeto con el nombre de la copia en esta carpeta.",
+		"locked" => "El objeto contiene una pieza bloqueada.",
+		"unsafeCopy" => "El modelo contiene código o elementos que no se pueden duplicar.",
+		"externalLink" => "Revisa las uniones con objetos externos antes de mover este modelo.",
+		"attachment" | "socket" => {
+			"Elige un Attachment directamente bajo una pieza. El origen debe estar dentro del objeto."
+		}
+		"invalidTransform" => "Revisa la orientación y el tamaño de las piezas.",
+		"tooLarge" | "tooManyParts" | "tooManyChecks" | "tooDeep" => {
+			"La selección o el lugar excede los límites. Prueba con una sección más pequeña."
+		}
+		_ => "No se pudo completar la colocación. Revisa la escena.",
+	}
+}
+
+fn decorate(report: &mut Value) {
+	report["kind"] = "scene".into();
+	report["schemaVersion"] = 1.into();
+	if let Some(code) = report["reason"].as_str() {
+		report["hint"] = reason(code).into();
+	}
+}
+
+fn show(mut report: Value, json: bool) -> Result<u8> {
+	decorate(&mut report);
+	let mut out = io::stdout().lock();
+	if json {
+		writeln!(out, "{report}")?;
+	} else if let Some(hint) = report["hint"].as_str() {
+		writeln!(out, "{hint}")?;
+		if let Some(items) = report["blockers"].as_array() {
+			for item in items.iter().filter_map(Value::as_str) {
+				writeln!(out, "  · {item}")?;
+			}
+		}
+	} else if report["action"] == "list" {
+		writeln!(out, "Workspace · {} resultados", report["count"])?;
+		for row in report["items"].as_array().into_iter().flatten() {
+			writeln!(
+				out,
+				"  {} · {}",
+				row["path"].as_str().unwrap_or("?"),
+				row["class"].as_str().unwrap_or("?")
+			)?;
+		}
+	} else {
+		let status = if report["applied"] == true {
+			"Copia verificada"
+		} else {
+			"Vista previa"
+		};
+		writeln!(
+			out,
+			"{status} · {} · {} piezas · {} intentos",
+			report["destination"].as_str().unwrap_or("?"),
+			report["parts"],
+			report["attempts"]
+		)?;
+		let p = &report["after"];
+		writeln!(
+			out,
+			"Centro en studs · {:.3}, {:.3}, {:.3}",
+			p[0].as_f64().unwrap_or_default(),
+			p[1].as_f64().unwrap_or_default(),
+			p[2].as_f64().unwrap_or_default()
+		)?;
+		if let Some(hash) = report["confirmation"].as_str() {
+			writeln!(
+				out,
+				"Para guardar, repite la orden con --apply --confirm {hash} -o Propuesta.rbxlx"
+			)?;
+		} else if report["editable"] == false {
+			writeln!(out, "Guarda el lugar como .rbxlx para poder generar otra copia.")?;
+		}
+		writeln!(
+			out,
+			"Comprobación por cajas orientadas. Revisa terreno y formas irregulares en Studio."
+		)?;
+	}
+	Ok(u8::from(report["ok"] != true))
+}
+
+impl Scene {
+	pub fn run(self) -> Result<u8> {
+		match self.command {
+			Action::Mcp(server) => server.run(),
+			Action::Demo(d) => {
+				local::demo(&d.output)?;
+				Ok(0)
+			}
+			Action::List(args) => show(
+				local::execute(&args.source.input, &args.query.request()?, None)?,
+				args.source.json,
+			),
+			Action::Place(p) => {
+				let apply = match (p.apply, p.confirm.as_deref(), p.output.as_deref()) {
+					(false, None, None) => None,
+					(true, Some(code), Some(path)) => Some((code, path)),
+					_ => return Err("Para aplicar la propuesta usa --apply --confirm HUELLA -o NUEVO.rbxlx.".into()),
+				};
+				show(
+					local::execute(&p.source.input, &p.placement.request()?, apply)?,
+					p.source.json,
+				)
+			}
+		}
+	}
+}

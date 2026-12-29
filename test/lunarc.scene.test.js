@@ -1,0 +1,206 @@
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import fs from "node:fs";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+
+import { launcher, sandbox } from "./lunarc.fixture.js";
+
+const original = "Mi plaza.rbxlx";
+const input = ["--input", original];
+const bench = ["Banco", "--on", "Plaza", "--beside", "Camino", "--side", "right", "--gap", "1",
+	"--face", "Fuente", "--copy", "Banco Este"];
+const free = [...bench, "--find-free"];
+const light = ["Farol", "--snap", "Farol/Base", "--to", "Farola/Arriba"];
+const near = (a, b, tolerance = 0.001) => assert(Math.abs(a - b) <= tolerance, `${a} != ${b}`);
+const lune = fileURLToPath(new URL("../target/lunarc/bin/lune", import.meta.url));
+
+function scene(t) {
+	const box = sandbox(t);
+	const { cli, ok } = box;
+	ok(["scene", "demo", "-o", original]);
+	const report = (args, status = 0) => {
+		const result = cli(["scene", ...args, "--json"]);
+		assert.equal(result.status, status, result.error ?? result.stderr + result.stdout);
+		assert.equal(result.stderr, "");
+		const data = JSON.parse(result.stdout);
+		assert.equal(data.kind, "scene");
+		assert.equal(data.schemaVersion, 1);
+		assert.equal(data.ok, !status);
+		return data;
+	};
+	const plan = (args, status) => report(["place", ...args, ...input], status);
+	const apply = (args, code, out) => report(["place", ...args, ...input, "--apply", "--confirm", code, "-o", out]);
+	return { ...box, report, plan, apply };
+}
+
+test("a bench with an offset pivot faces the fountain at the requested edge distance and finds a free spot", t => {
+	const { file, ok, read, report, plan, apply, cli } = scene(t);
+	const old = read(original);
+	const list = report(["list", ...input]);
+	assert.equal(list.count, 6);
+	assert.deepEqual(list.items.map(i => i.path), ["Plaza", "Camino", "Fuente", "Farola", "Farol", "Banco"]);
+	assert.deepEqual(report(["list", ...input, "--find", "pie"]).items.map(i => i.path), ["Banco/Pie#1", "Banco/Pie#2"]);
+	assert.equal(report(["list", ...input, "--under", "Banco", "--offset", "1", "--limit", "1"]).items[0].path, "Banco/Respaldo");
+	assert.equal(plan(["Banco/Pie", "--on", "Plaza"], 1).reason, "ambiguous");
+	const blocked = plan(bench, 1);
+	assert.equal(blocked.reason, "collision");
+	assert.deepEqual(blocked.blockers, ["Farola"]);
+	assert.equal(blocked.confirmation, undefined);
+	const preview = plan(free);
+	assert.match(preview.confirmation, /^[a-f0-9]{64}$/);
+	assert.deepEqual(plan(free), preview);
+	assert.equal(preview.applied, false);
+	assert.equal(preview.parts, 4);
+	assert.equal(preview.attempts, 8);
+	near(preview.after[0] - preview.size[0] / 2, 4);
+	near(preview.after[1] - preview.size[1] / 2, 0);
+	near(preview.after[2], 4);
+	const vx = -9 - preview.after[0], vz = -preview.after[2];
+	near(-preview.pivot[5], vx / Math.hypot(vx, vz));
+	near(-preview.pivot[11], vz / Math.hypot(vx, vz));
+	assert.notDeepEqual(preview.after, preview.pivot.slice(0, 3));
+	assert.deepEqual(fs.readdirSync(file()), [original]);
+	const out = "Propuesta.rbxlx";
+	const applied = apply(free, preview.confirmation, out);
+	assert.equal(applied.applied, true);
+	assert.equal(read(original), old);
+	const listed = report(["list", "--input", out]);
+	assert.deepEqual(listed.items.slice(0, 6), list.items);
+	assert.equal(listed.items[6].path, "Banco Este");
+	for (const axis of [0, 1, 2]) near(listed.items[6].center[axis], preview.after[axis]);
+	const raw = read(out);
+	const model = raw.slice(raw.indexOf("<Item class=\"Model\"", raw.indexOf("<Item class=\"Model\"") + 1));
+	const ref = /<Ref name="PrimaryPart">([^<]*)/.exec(model)[1];
+	assert(model.includes('referent="' + ref + '"'));
+	assert(!old.includes('referent="' + ref + '"'));
+	assert.equal(plan(["Banco", "--on", "Farola"], 1).reason, "outside");
+	assert.match(ok(["scene", "place", ...free, ...input]), /--apply --confirm/);
+	assert.notEqual(cli(["scene", "place", ...free, ...input, "--apply", "--confirm", preview.confirmation, "-o", out]).status, 0);
+	assert.equal(read(out), raw);
+});
+
+test("a socket move preserves opaque XML and rejects changed intents, stale maps and implicit writes", t => {
+	const { read, file, write, report, plan, apply, cli } = scene(t);
+	const sentinel = '<string name="FutureProperty">KEEP &amp; ME</string>';
+	const old = read(original).replace('<string name="Name">Farol</string>', m => m + sentinel);
+	write(original, old);
+	const preview = plan(light);
+	assert.deepEqual(preview.after, [5, 7, 0]);
+	const confirm = ["--apply", "--confirm", preview.confirmation, "-o", "Moved.rbxlx"];
+	for (const more of [["--apply"], ["--confirm", preview.confirmation], ["-o", "Moved.rbxlx"], ["--opposed", ...confirm]]) {
+		assert.notEqual(cli(["scene", "place", ...light, ...input, ...more]).status, 0);
+	}
+	write(original, old + "\n");
+	assert.match(cli(["scene", "place", ...light, ...input, ...confirm]).stderr, /cambiado/);
+	write(original, old);
+	assert(!fs.existsSync(file("Moved.rbxlx")));
+	apply(light, preview.confirmation, "Moved.rbxlx");
+	assert(read("Moved.rbxlx").includes(sentinel));
+	const listed = report(["list", "--input", "Moved.rbxlx", "--find", "Base"]);
+	assert.deepEqual(listed.items[0].center, [5, 6, 0]);
+	const mask = s => s.replace(/<CoordinateFrame name="CFrame">[\s\S]*?<\/CoordinateFrame>/g, "#");
+	assert.equal(mask(read("Moved.rbxlx")), mask(old));
+	assert.equal(read(original), old);
+});
+
+const call = (id, name, args = {}) => ({
+	jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args, _meta: {
+		"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+		"io.modelcontextprotocol/clientCapabilities": {},
+	}},
+});
+const proposal = {
+	object: "Banco", on: "Plaza", beside: "Camino", side: "right", gap: 1, face: "Fuente",
+	copy: "Banco Este", findFree: true,
+};
+const data = reply => {
+	assert.equal(reply.result?.isError, false, JSON.stringify(reply));
+	const result = reply.result.structuredContent;
+	assert.deepEqual(result, JSON.parse(reply.result.content[0].text));
+	return result;
+};
+
+test("the separate scene MCP defaults to two read-only tools and validates every argument", t => {
+	const { ok, file, write, cli } = scene(t);
+	const args = ["scene", "mcp", ...input];
+	const list = JSON.parse(ok([...args, "--list"]));
+	assert.deepEqual(list.map(entry => entry.name), ["lunarc_scene", "lunarc_place"]);
+	assert(list.every(entry => entry.annotations.readOnlyHint && !entry.annotations.openWorldHint));
+	const requests = [call(1, "lunarc_place", proposal), call(2, "lunarc_scene", { find: "Pie" })];
+	for (const bad of [{ input: "/etc/passwd" }, { script: "print('hello')" }, { object: "a\nb" }, { gap: -1 },
+		{ apply: true }, { findFree: 1 }, { at: "Fuente" }, { turn: 500 }, { copy: null }, { object: "z".repeat(513) }]) {
+		requests.push(call(3, "lunarc_place", { ...proposal, ...bad }));
+	}
+	requests.push(call(4, "lunarc_scene_apply", { confirmation: "a".repeat(64) }));
+	requests.push(call(5, "lunarc_scene", { limit: 41 }));
+	write("fake/lune", "#!/bin/sh\ntouch '" + file("called") + "'\nexit 1\n", 0o755);
+	const replies = ok(args, {
+		input: requests.map(r => JSON.stringify(r)).join("\n") + "\n",
+		env: { PATH: file("fake") + ":" + process.env.PATH },
+	});
+	assert(!replies.includes(file()));
+	assert(!fs.existsSync(file("called")));
+	const [proposalReply, listing, ...invalid] = replies.trim().split("\n").map(v => JSON.parse(v));
+	assert.equal(data(proposalReply).ok, true);
+	assert.equal(data(proposalReply).editable, false);
+	assert.equal(data(proposalReply).confirmation, undefined);
+	assert.equal(data(proposalReply).pivot, undefined);
+	assert.equal(data(listing).count, 2);
+	assert(invalid.every(reply => reply.error.code === -32602));
+	fs.symlinkSync(file(original), file("link.rbxlx"));
+	assert.notEqual(cli(["scene", "mcp", "--input", "link.rbxlx", "--list"]).status, 0);
+	assert.notEqual(cli([...args, "--copies", "missing", "--list"]).status, 0);
+});
+
+test("an authorized MCP session chains confirmed copies, rejects replay and stops on a stale source", async t => {
+	const { ok, file, read, write, dir } = scene(t);
+	const source = read(original);
+	const copies = "Revisiones";
+	fs.mkdirSync(file(copies));
+	const args = ["scene", "mcp", ...input, "--copies", copies];
+	const specs = JSON.parse(ok([...args, "--list"]));
+	assert.equal(specs.length, 3);
+	assert.equal(specs.at(-1).annotations.readOnlyHint, false);
+	const snippet = JSON.parse(ok([...args, "--config", "zed"])).context_servers["lunarc-scene"];
+	assert.equal(snippet.command, fs.realpathSync(launcher));
+	assert.deepEqual(snippet.args, ["scene", "mcp", "--input", file(original), "--copies", file(copies)]);
+	const child = spawn(snippet.command, snippet.args, { cwd: dir, stdio: ["pipe", "pipe", "inherit"] });
+	t.after(() => { if (child.exitCode === null) child.kill(); });
+	const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+	const request = async message => {
+		child.stdin.write(JSON.stringify(message) + "\n");
+		const line = await lines.next();
+		assert(!line.done);
+		assert(!line.value.includes(dir));
+		return JSON.parse(line.value);
+	};
+	const plan = async params => data(await request(call(1, "lunarc_place", params)));
+	const commit = confirmation => request(call(2, "lunarc_scene_apply", { confirmation }));
+	const first = await plan(proposal);
+	assert(first.ok && !first.applied && first.editable);
+	assert.equal((await commit("0".repeat(64))).result.isError, true);
+	assert.deepEqual(fs.readdirSync(file(copies)), []);
+	const second = await plan(proposal);
+	child.stdin.write(JSON.stringify(call(undefined, "lunarc_scene_apply", { confirmation: second.confirmation })) + "\n");
+	const committed = data(await commit(second.confirmation));
+	assert(committed.applied);
+	assert.match(committed.revision, /^Escena-[a-f0-9]{16}\.rbxlx$/);
+	assert.equal((await commit(second.confirmation)).result.isError, true);
+	const listed = data(await request(call(3, "lunarc_scene", { find: "Este" })));
+	assert.equal(listed.items[0].path, "Banco Este");
+	const snap = { object: "Farol", snap: "Farol/Base", to: "Farola/Arriba" };
+	const third = await plan(snap);
+	const saved = copies + "/" + committed.revision;
+	write(saved, read(saved) + "\n");
+	assert.equal((await commit(third.confirmation)).result.isError, true);
+	assert.deepEqual(fs.readdirSync(file(copies)), [committed.revision]);
+	assert(data(await commit((await plan(snap)).confirmation)).applied);
+	assert.equal(fs.readdirSync(file(copies)).length, 2);
+	const done = once(child, "close");
+	child.stdin.end();
+	assert.deepEqual(await done, [0, null]);
+	assert.equal(read(original), source);
+});

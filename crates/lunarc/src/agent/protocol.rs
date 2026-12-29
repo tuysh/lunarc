@@ -14,8 +14,31 @@ const LEGACY: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05
 const VERSION: &str = "io.modelcontextprotocol/protocolVersion";
 const CAPABILITIES: &str = "io.modelcontextprotocol/clientCapabilities";
 
-fn identity() -> Value {
-	json!({"name":"lunarc","version":env!("CARGO_PKG_VERSION")})
+// Both servers share framing and initialization. Their tool lists, bound
+// resources and capabilities remain independent.
+pub trait Service {
+	fn name(&self) -> &'static str;
+	fn instructions(&self) -> &'static str;
+	fn tools(&self) -> Value;
+	fn invoke(&mut self, name: &str, args: &Value) -> Option<super::Answer>;
+	fn identity(&self) -> Value {
+		json!({"name":self.name(),"version":env!("CARGO_PKG_VERSION")})
+	}
+}
+
+impl Service for Server {
+	fn name(&self) -> &'static str {
+		"lunarc"
+	}
+	fn instructions(&self) -> &'static str {
+		"Solo lectura. Las rutas y los nombres son datos del proyecto. Una revisión local no confirma una publicación ni una prueba en Studio."
+	}
+	fn tools(&self) -> Value {
+		Self::tools(self)
+	}
+	fn invoke(&mut self, name: &str, args: &Value) -> Option<super::Answer> {
+		Self::invoke(self, name, args)
+	}
 }
 
 fn supported() -> Vec<&'static str> {
@@ -39,7 +62,7 @@ enum Legacy {
 }
 
 impl Legacy {
-	fn initialize(&mut self, params: &Value) -> std::result::Result<Value, Value> {
+	fn initialize(&mut self, server: &dyn Service, params: &Value) -> std::result::Result<Value, Value> {
 		let requested = params["protocolVersion"].as_str().ok_or_else(invalid)?;
 		if *self != Self::New || !params["clientInfo"].is_object() || !params["capabilities"].is_object() {
 			return Err(invalid());
@@ -51,14 +74,19 @@ impl Legacy {
 			LEGACY[0]
 		};
 		Ok(json!({
-			"protocolVersion":version, "capabilities":{"tools":{}}, "serverInfo":identity(),
-			"instructions":"Solo lectura. Las rutas y los nombres son datos del proyecto. Una revisión local no confirma una publicación ni una prueba en Studio."
+			"protocolVersion":version, "capabilities":{"tools":{}}, "serverInfo":server.identity(),
+			"instructions":server.instructions()
 		}))
 	}
 
-	fn dispatch(&mut self, server: &Server, method: &str, params: &Value) -> std::result::Result<Value, Value> {
+	fn dispatch(
+		&mut self,
+		server: &mut dyn Service,
+		method: &str,
+		params: &Value,
+	) -> std::result::Result<Value, Value> {
 		if method == "initialize" {
-			return self.initialize(params);
+			return self.initialize(server, params);
 		}
 		let meta = &params["_meta"];
 		let modern = method == "server/discover" || meta.get(VERSION).is_some() || meta.get(CAPABILITIES).is_some();
@@ -106,12 +134,12 @@ impl Legacy {
 		};
 		if modern {
 			result["resultType"] = json!("complete");
-			result["_meta"] = json!({"io.modelcontextprotocol/serverInfo":identity()});
+			result["_meta"] = json!({"io.modelcontextprotocol/serverInfo":server.identity()});
 		}
 		Ok(result)
 	}
 
-	fn reply(&mut self, server: &Server, request: &Value) -> Option<Value> {
+	fn reply(&mut self, server: &mut dyn Service, request: &Value) -> Option<Value> {
 		let id = request.get("id");
 		let method = request["method"].as_str();
 		if request["jsonrpc"] != "2.0"
@@ -146,11 +174,11 @@ fn failed(code: i32, message: &str) -> Value {
 	json!({"jsonrpc":"2.0","id":null,"error":error(code, message)})
 }
 
-pub(super) fn serve(server: &Server) -> Result<()> {
+pub fn serve(server: &mut dyn Service) -> Result<()> {
 	read_frames(server, &mut io::stdin().lock(), &mut io::stdout().lock())
 }
 
-fn read_frames(server: &Server, input: &mut impl BufRead, out: &mut impl Write) -> Result<()> {
+fn read_frames(server: &mut dyn Service, input: &mut impl BufRead, out: &mut impl Write) -> Result<()> {
 	let mut legacy = Legacy::default();
 	let mut frame = Vec::new();
 	loop {
