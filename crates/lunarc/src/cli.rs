@@ -35,6 +35,8 @@ enum Action {
 	Serve(crate::live::Session),
 	/// Revisa el entorno, el proyecto, sus herramientas y los puertos de Rojo.
 	Doctor(crate::doctor::Doctor),
+	/// Ensaya dos mapas de Rojo, MCP y la pérdida del túnel en un juego temporal.
+	Rehearse(crate::rehearse::Rehearse),
 	/// Ejecuta las pruebas locales de tests/ con Lune. Usa solo proyectos de confianza.
 	Test(crate::runner::Tests),
 	/// Verifica tipos, pruebas, lugares temporales y contratos. Usa solo proyectos de confianza.
@@ -80,6 +82,7 @@ pub fn execute() -> Result<u8> {
 		Action::Dev(dev) => dev.execute(),
 		Action::Serve(session) => session.serve(),
 		Action::Doctor(doctor) => doctor.run(),
+		Action::Rehearse(rehearsal) => rehearsal.run(),
 		Action::Test(tests) => tests.run(),
 		Action::Verify(verify) => verify.run(),
 		Action::Contract(check) => check.run(),

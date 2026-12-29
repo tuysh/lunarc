@@ -545,6 +545,7 @@ dependencies = [
  "jsonc-parser",
  "notify",
  "rmp-serde",
+ "rustix",
  "serde",
  "serde_json",
  "sha2",

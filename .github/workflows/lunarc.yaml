@@ -45,7 +45,7 @@ jobs:
 
       - name: Check scripts, formatting and Rust
         run: |
-          shellcheck lunarc scripts/lunarc/setup.sh
+          shellcheck lunarc scripts/lunarc/setup.sh crates/lunarc/src/rehearse/transport.sh
           cargo fmt --check -p lunarc
           cargo clippy --locked -p lunarc --all-targets -- -D warnings
           cargo clippy --locked -p lunarc --no-default-features --all-targets -- -D warnings

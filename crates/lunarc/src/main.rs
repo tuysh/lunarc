@@ -11,6 +11,7 @@ mod live;
 mod luau;
 mod manifest;
 mod prompt;
+mod rehearse;
 mod rojo;
 mod runner;
 mod safe_sync;
@@ -71,6 +72,7 @@ fn execute() -> Result<u8> {
 				| "mcp"
 				| "tunnel"
 				| "doctor"
+				| "rehearse"
 				| "test"
 				| "verify"
 				| "contract"

@@ -31,6 +31,9 @@ pub struct Session {
 	protocol_version: u32,
 	#[serde(rename = "sessionId")]
 	id: String,
+	#[cfg(unix)]
+	#[serde(default)]
+	root_instance_id: String,
 }
 
 fn project_name(config: &Config, place: &Place) -> Result<String> {
@@ -58,7 +61,7 @@ fn project_name(config: &Config, place: &Place) -> Result<String> {
 	}
 }
 
-fn read(port: u16) -> Result<Option<Session>> {
+fn request(port: u16, resource: &str) -> Result<Option<Vec<u8>>> {
 	const LIMIT: usize = 128 * 1024;
 	let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
 	let mut socket = match TcpStream::connect_timeout(&address, Duration::from_millis(200)) {
@@ -70,7 +73,7 @@ fn read(port: u16) -> Result<Option<Session>> {
 	socket.set_write_timeout(Some(limit))?;
 	write!(
 		socket,
-		"GET /api/rojo HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+		"GET /api/{resource} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
 	)?;
 	let mut response = Vec::new();
 	let start = Instant::now();
@@ -96,7 +99,14 @@ fn read(port: u16) -> Result<Option<Session>> {
 	if !headers.starts_with("http/1.1 200 ") || !headers.contains("\r\ncontent-type: application/msgpack") {
 		return Err("El servicio no respondió como Rojo 7.8.".into());
 	}
-	let server: Session = rmp_serde::from_slice(&response[body..])?;
+	Ok(Some(response.split_off(body)))
+}
+
+fn read(port: u16) -> Result<Option<Session>> {
+	let Some(body) = request(port, "rojo")? else {
+		return Ok(None);
+	};
+	let server: Session = rmp_serde::from_slice(&body)?;
 	if server.protocol_version == 0
 		|| server.id.is_empty()
 		|| server.server_version.is_empty()
@@ -105,6 +115,32 @@ fn read(port: u16) -> Result<Option<Session>> {
 		return Err("Información de Rojo incompleta.".into());
 	}
 	Ok(Some(server))
+}
+
+// Used only for the small synthetic places launched by the offline rehearsal.
+#[cfg(unix)]
+pub fn contains(port: u16, name: &str, marker: &str) -> Result<bool> {
+	let Some(server) = read(port)? else {
+		return Ok(false);
+	};
+	let root = server.root_instance_id;
+	if server.project_name != name || root.len() != 32 || !root.bytes().all(|b| b.is_ascii_hexdigit()) {
+		return Err("Se esperaba un mapa temporal de Rojo.".into());
+	}
+	let Some(tree) = request(port, &format!("read/{root}"))? else {
+		return Ok(false);
+	};
+	let data: serde_json::Value = rmp_serde::from_slice(&tree)?;
+	let instances = data
+		.get("instances")
+		.and_then(serde_json::Value::as_object)
+		.ok_or("Falta el árbol de Rojo.")?;
+	Ok(
+		data.get("sessionId").and_then(serde_json::Value::as_str) == Some(server.id.as_str())
+			&& instances
+				.values()
+				.any(|instance| instance["Name"] == "config" && instance["Properties"]["Source"]["String"] == marker),
+	)
 }
 
 pub fn identify(config: &Config, place: &Place, port: u16) -> Result<Option<Session>> {

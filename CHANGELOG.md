@@ -7,6 +7,7 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 ### Añadido
 
 - `lunarc setup --verify` comprueba las cinco descargas locales sin ejecutarlas. Con `--tools-from CARPETA` puedes reutilizar las de otro clon y con `--offline` usar la caché local de Cargo sin hacer descargas.
+- `lunarc rehearse` comprueba la instalación sin cuenta ni conexión. Crea dos mapas temporales, provoca y corrige un error en Rojo y simula la negociación MCP y un corte del túnel SSH. El informe `--json` omite rutas y puertos.
 
 ### Corregido
 

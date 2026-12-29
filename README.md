@@ -9,9 +9,12 @@ Con [los requisitos de Linux](docs/lunarc.md#preparar-el-entorno), ejecuta lo si
 ```bash
 ./lunarc setup --check
 ./lunarc setup --link
+export PATH="$HOME/.local/bin:$PATH"
 cd ..
 lunarc new
 ```
+
+¿Aún no tienes Studio? Tras instalar, ejecuta [`lunarc rehearse`](docs/lunarc.md#ensayar-sin-una-cuenta). Podrás ver cómo dos servidores de Rojo conservan el código válido al guardar un error y se recuperan al corregirlo. El ensayo usa un proyecto temporal y simula MCP y SSH en tu equipo.
 
 El asistente te pide el nombre, la carpeta, la plantilla, el lenguaje y la conexión con Studio. Puedes crear un juego, separar el lobby y el juego con módulos compartidos o empezar con [una misión de saltos](docs/lunarc.md#tu-primera-misión) con pruebas incluidas. Usa `lunarc help new` para ver las opciones y [activa el autocompletado](docs/lunarc.md#ayuda-y-autocompletado) en tu terminal.
 

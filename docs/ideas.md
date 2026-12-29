@@ -18,12 +18,10 @@ Desde `v0.7.0`, la [sincronización protegida](lunarc.md#mantener-la-última-rev
 
 El [informe visual sin conexión](lunarc.md#informe-visual-sin-conexión) permite localizar cambios y repeticiones en un lugar. Incluye búsqueda por ruta, filtros por servicio y un modo resumido que omite los nombres de las instancias.
 
+Con el [ensayo local](lunarc.md#ensayar-sin-una-cuenta) puedes reproducir un error al guardar y un corte del túnel en dos mapas temporales. El informe indica la etapa que falló. Para preparar un segundo equipo, también puedes [reutilizar las descargas verificadas](lunarc.md#verificar-las-descargas-o-instalar-sin-conexión).
+
 ## Entender un juego sin abrir Studio
 
 - **Atribución de tamaño.** Detectar dependencias duplicadas entre mapas y atribuir un aumento de bytes al módulo correcto. Medir el rendimiento y la memoria en Play por separado.
 - **Volver a jugar una partida a partir de datos.** Combinar [las semillas de las pruebas](lunarc.md#reproducir-una-secuencia-de-prueba) con un reloj virtual y eventos grabados. Introducir una recompensa duplicada y verificar que la misma secuencia reproduce el fallo en Lune.
 - **Ensayo de redes inestables.** Inyectar retrasos, duplicados y desconexiones en una interfaz de transporte de prueba. Confirmar que una compra simulada se registra una sola vez. Contrastar después los resultados con el comportamiento de Roblox.
-
-## Trabajar entre equipos
-
-- **Ensayo de desconexión.** Arrancar dos servidores de Rojo y un servidor MCP de prueba en el propio equipo, interrumpir el túnel y comprobar que todos los procesos y puertos se liberan. El resultado debe identificar qué fase falló.

@@ -24,5 +24,8 @@ toml.workspace = true
 tsrs_sourcemap = { workspace = true, optional = true }
 usage-rs.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true, features = ["process"] }
+
 [lints]
 workspace = true

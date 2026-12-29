@@ -43,6 +43,23 @@ Si ya tienes las cinco descargas en este clon, basta con `./lunarc setup --offli
 
 Con `--tools-from` sin `--offline`, las cinco descargas se leen de la carpeta indicada y Cargo puede acceder a la red. `--check` revisa los requisitos y, si eliges un origen local, las cinco descargas. Para confirmar que la caché de Cargo está completa, prueba la instalación con `--offline`. La instalación de paquetes npm de un juego TypeScript se gestiona por separado.
 
+### Ensayar sin una cuenta
+
+Después de instalar Lunarc, prueba el flujo completo de Luau en Linux desde cualquier carpeta. Funciona también con la instalación ligera y sin acceso a internet.
+
+```bash
+lunarc rehearse
+lunarc rehearse --json > ensayo.json
+```
+
+El ensayo crea un perfil temporal, comprueba las cinco descargas y genera dos mapas. Ejecuta `verify` y arranca dos servidores reales de Rojo en puertos consecutivos libres de `127.0.0.1`. Guarda un error de sintaxis en un módulo compartido y consulta en ambos servidores qué código reciben los clientes. Después corrige el módulo y comprueba que llega la nueva versión.
+
+El servidor MCP y el túnel SSH son simulados. El ensayo comprueba la negociación, la lista de herramientas y los reenvíos solicitados. Al simular un corte, confirma que se liberan ambos puertos y borra el proyecto temporal. Conserva intactos tu juego y las preferencias de tu cuenta. Para validar una conexión real sigue la [guía de Studio](studio.md).
+
+Usa Ctrl+C para interrumpir el ensayo. Si el sistema impide ejecutar programas en la carpeta temporal, elige una carpeta privada con permisos de ejecución mediante `TMPDIR`. Si falla la etapa de herramientas, ejecuta `lunarc setup --verify` y revisa las descargas antes de volver a intentarlo.
+
+El JSON contiene `ok`, `code`, `version`, `durationMs`, `simulated` y una lista `steps` con `id`, `ok` y `durationMs` por etapa. Omite rutas, puertos y mensajes locales. Busca el primer paso fallido entre `isolate`, `tools`, `project`, `verify`, `mcp`, `rojo`, `hold`, `recover`, `disconnect` y `cleanup`. El código de salida es 0 al completar el ensayo, 1 si falla una etapa y 130 al interrumpirlo.
+
 ### Ayuda y autocompletado
 
 Con el lanzador `lunarc` en el `PATH` puedes consultar la ayuda sin abrir un proyecto.

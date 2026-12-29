@@ -10,7 +10,7 @@ test("help works without a project or compiler for every launcher command", (t) 
 	const { ok, cli, dir, file } = sandbox(t);
 	const env = { LUNARC_BIN: file("absent") };
 	const commands = ["setup", "completion", "list", "check", "compile", "watch", "build", "bench",
-		"compare", "inspect", "dev", "serve", "new", "init", "test", "verify", "contract", "doctor", "syncback",
+		"compare", "inspect", "dev", "serve", "new", "init", "test", "verify", "contract", "doctor", "rehearse", "syncback",
 		"trace", "why", "analyze", "sourcemap", "editor", "tunnel", "mcp", "studio", "studio open",
 		"studio plugin", "mcp setup", "mcp status", "mcp run", "mcp config", "mcp repair", "mcp test"];
 	for (const line of commands) {
