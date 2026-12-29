@@ -11,6 +11,7 @@ mod inputs;
 mod live;
 mod luau;
 mod manifest;
+mod model;
 mod prompt;
 mod rehearse;
 mod rojo;
@@ -81,6 +82,7 @@ fn execute() -> Result<u8> {
 				| "init"
 				| "editor"
 				| "skills"
+				| "model"
 				| "studio"
 				| "syncback"
 				| "trace"

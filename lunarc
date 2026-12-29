@@ -23,6 +23,11 @@ Uso desde Linux
   lunarc init [PROYECTO] [--dry-run]      Previsualiza o importa mapas existentes en lunarc.toml
   lunarc editor vscode [PROYECTO] [--print] Prepara tareas y ajustes para VS Code
   lunarc skills list|show|status|install  Consulta o añade skills opcionales al proyecto
+  lunarc model doctor                     Comprueba Blender, Cycles y los exportadores
+  lunarc model new MODELO.blend           Crea un faro, un puente o una caja editables
+  lunarc model check MODELO               Revisa mallas de Blender, FBX o GLB
+  lunarc model export MODELO -o SALIDA    Exporta mallas a GLB o FBX y verifica el archivo
+  lunarc model preview MODELO -o FOTO.png Renderiza una vista previa en la CPU
   lunarc studio plugin [--dir CARPETA]    Localiza el plugin de Rojo. Usa --install para copiarlo
   lunarc studio open [PROYECTO] [--place MAPA]  Abre un lugar. Admite --launcher y --dry-run
   lunarc mcp setup [PROYECTO]             Configura Vinegar, TuxBlox o Studio por SSH
@@ -71,7 +76,7 @@ EOF
 if [[ "${1:-}" == help && $# -ge 2 ]]; then
 	shift
 	if (( $# > 2 )) || [[ ! "$1" =~ ^[a-z]+$ || ! "${2:-sub}" =~ ^[a-z]+$ ]] ||
-		[[ $# == 2 && "$1" != mcp && "$1" != studio && "$1" != skills ]]; then
+		[[ $# == 2 && "$1" != mcp && "$1" != studio && "$1" != skills && "$1" != model ]]; then
 		echo "Uso: lunarc help COMANDO [SUBCOMANDO]" >&2
 		exit 2
 	fi
@@ -108,7 +113,7 @@ case "${1:-}" in
 		if [[ $# != 3 || ! -f "$2" || ! -f "$3" ]]; then usage >&2; exit 2; fi
 		exec lune run "$root/scripts/lunarc/compare.luau" "$2" "$3"
 		;;
-	completion|__complete_word__|new|init|editor|skills|studio|syncback|mcp|tunnel|doctor|rehearse|test|verify|contract|sourcemap|analyze|why|trace|list|check|compile|dev|build|watch|serve|bench) ;;
+	completion|__complete_word__|new|init|editor|skills|model|studio|syncback|mcp|tunnel|doctor|rehearse|test|verify|contract|sourcemap|analyze|why|trace|list|check|compile|dev|build|watch|serve|bench) ;;
 	*) usage >&2; exit 2 ;;
 esac
 command=$1
@@ -131,7 +136,7 @@ manager() {
 }
 
 case "$command" in
-	completion|__complete_word__|new|init|editor|skills|studio|syncback|mcp|tunnel|doctor|rehearse|test|verify|contract|sourcemap|analyze|why|trace) manager "$@" ;;
+	completion|__complete_word__|new|init|editor|skills|model|studio|syncback|mcp|tunnel|doctor|rehearse|test|verify|contract|sourcemap|analyze|why|trace) manager "$@" ;;
 esac
 project=${1:-.}
 if [[ "$command" != bench ]]; then
