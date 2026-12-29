@@ -381,3 +381,27 @@ fs.writeFileSync("report.json", JSON.stringify({ok:true, blender:{version:"4.3"}
 	assert.deepEqual(fs.readdirSync(env.DEST), []);
 	assert.ok(!fs.readdirSync(dir).some((name) => name.startsWith(".lunarc-map-")));
 });
+
+test("map catches procedural channels, extra UVs and several materials before writing any GLB", { skip }, (t) => {
+	const { dir, file, ok, cli } = sandbox(t);
+	const make = spawnSync(blender, ["-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "4",
+		"--python", path.join(import.meta.dirname, "lunarc.fidelity.py"), "--", dir], { encoding: "utf8", ...options });
+	assert.equal(make.status, 0, make.stderr + make.stdout);
+	const args = (model, ...rest) => ["model", "map", model + ".blend", "--json", ...rest];
+	for (const [model, why] of [
+		["checker", /color/], ["partial", /rugosidad/], ["two", /materiales/], ["uv", /conjuntos UV/],
+	]) {
+		const result = cli(args(model, "-o", "must-not-exist"), options);
+		assert.equal(result.status, 1, result.stdout + result.stderr);
+		const data = JSON.parse(result.stdout);
+		assert.equal(data.appearance.requiresBake, 1);
+		assert.match(data.issues.find((issue) => issue.code === "MAP_BAKE_REQUIRED").message, why);
+		assert.ok(!fs.existsSync(file("must-not-exist")));
+	}
+	for (const model of ["pbr", "alpha"]) {
+		const data = JSON.parse(ok(args(model, "--dry-run", "--strict"), options));
+		assert.equal(data.appearance.requiresBake, 0);
+		assert.deepEqual(data.meshes[0].appearance.channels,
+			model === "pbr" ? ["color", "metalness", "normal", "roughness"] : ["alpha", "color"]);
+	}
+});

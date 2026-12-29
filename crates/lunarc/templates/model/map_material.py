@@ -1,0 +1,162 @@
+"""Decide which Blender surfaces can travel directly through glTF to Studio.
+
+Inspect only the shader that feeds the material output. A node elsewhere in
+the graph, or an arbitrary texture in the file, proves nothing about a channel.
+"""
+
+from math import isfinite
+
+import bpy
+
+import audit
+
+
+CHANNELS = {
+    "Base Color": "color", "Roughness": "roughness", "Metallic": "metalness",
+    "Alpha": "alpha", "Normal": "normal", "Emission Color": "emissive",
+}
+NAMES = {
+    "color": "color", "roughness": "rugosidad", "metalness": "metal",
+    "alpha": "transparencia", "normal": "normales", "emissive": "emisión",
+}
+
+
+def connection(socket):
+    """Follow reroutes, not arbitrary operations that glTF might discard."""
+    seen = set()
+    while socket and socket.is_linked:
+        source = socket.links[0].from_socket
+        if source.node.type != "REROUTE":
+            return source
+        if source.node in seen:
+            break
+        seen.add(source.node)
+        socket = source.node.inputs[0]
+    return None
+
+
+def shader(material):
+    tree = material.node_tree
+    if not tree or not material.use_nodes:
+        return None, None
+    output = tree.get_output_node("ALL")
+    source = connection(output.inputs.get("Surface")) if output else None
+    return output, source.node if source and source.node.type == "BSDF_PRINCIPLED" else None
+
+
+def direct(socket, channel):
+    """Return (image node, selected component) for a direct glTF texture."""
+    source = connection(socket)
+    if not source:
+        return None
+    if channel == "normal":
+        normal = source.node
+        if normal.type != "NORMAL_MAP" or normal.space != "TANGENT" or normal.inputs["Strength"].is_linked:
+            return None
+        source = connection(normal.inputs["Color"])
+    component = None
+    if source and channel in {"roughness", "metalness", "alpha"} and source.node.type in {"SEPARATE_COLOR", "SEPRGB"}:
+        if getattr(source.node, "mode", "RGB") != "RGB":
+            return None
+        component = list(source.node.outputs).index(source)
+        source = connection(source.node.inputs[0])
+    if not source or source.node.type != "TEX_IMAGE" or not source.node.image:
+        return None
+    if source.name == "Alpha":
+        component = 3
+    tex = source.node
+    uv = connection(tex.inputs["Vector"])
+    active_uv = not uv or uv.node.type == "UVMAP" or (uv.node.type == "TEX_COORD" and uv.name == "UV")
+    if not active_uv or tex.projection != "FLAT" or tex.image.source not in {"FILE", "GENERATED"}:
+        return None
+    return tex, component
+
+
+def used_materials(obj, mesh):
+    slots = obj.material_slots
+    return [slots[i].material if i < len(slots) else None for i in sorted({p.material_index for p in mesh.polygons})]
+
+
+def assess(material, channels, reasons, errors, warnings):
+    if not material or not material.use_nodes:
+        return
+    output, node = shader(material)
+    if not node:
+        errors.add("Usa un Principled BSDF directo o prepara imágenes de los canales en una copia.")
+        return
+    for key in ("Volume", "Displacement"):
+        if output.inputs.get(key) and output.inputs[key].is_linked:
+            errors.add(f"Convierte {key} a geometría o a mapas PBR antes de exportar.")
+    for key in ("Transmission Weight", "Coat Weight", "Subsurface Weight", "Sheen Weight", "Anisotropic IOR Level"):
+        if node.inputs.get(key) and (node.inputs[key].is_linked or node.inputs[key].default_value > 0.0001):
+            errors.add(f"El efecto {key} no tiene equivalencia directa en SurfaceAppearance. Prepara una aproximación.")
+    for socket in node.inputs:
+        if socket.is_linked and socket.name not in CHANNELS:
+            errors.add(f"Convierte la entrada {socket.name} a un canal compatible de Principled BSDF.")
+    for key, channel in CHANNELS.items():
+        socket = node.inputs.get(key)
+        if not socket or not socket.is_linked:
+            continue
+        channels.add(channel)
+        linked = direct(socket, channel)
+        if not linked:
+            reasons.add(f"nodos de {NAMES[channel]}")
+            continue
+        tex, component = linked
+        image = tex.image
+        if channel == "alpha" and component != 3:
+            reasons.add("máscara de transparencia separada")
+        if channel == "normal" and component is not None:
+            reasons.add("componentes de las normales")
+        if channel in {"normal", "roughness", "metalness"} and image.colorspace_settings.name not in {"Non-Color", "Raw"}:
+            warnings.add(f"Revisa {NAMES[channel]}. Para datos utiliza Non-Color en lugar de sRGB.")
+        if tex.extension != "REPEAT" or tex.interpolation != "Linear":
+            warnings.add(f"Comprueba el muestreo de {NAMES[channel]} en Studio, incluido el borde de las UV.")
+        if not image.has_data and not image.packed_file and not image.filepath:
+            errors.add(f"Faltan los píxeles de {NAMES[channel]}. Guarda o empaqueta la imagen.")
+
+
+def inspect(obj, graph):
+    evaluated = obj.evaluated_get(graph)
+    mesh = evaluated.to_mesh(preserve_all_data_layers=True, depsgraph=graph)
+    try:
+        materials = used_materials(evaluated, mesh)
+        reasons, channels, errors, warnings = set(), set(), set(), set()
+        for mat in materials:
+            assess(mat, channels, reasons, errors, warnings)
+        if len(materials) > 1:
+            reasons.add("varios materiales en una malla")
+        if len(mesh.uv_layers) > 1:
+            reasons.add("varios conjuntos UV")
+        if channels and not mesh.uv_layers:
+            reasons.add("texturas sin UV")
+        if mesh.uv_layers:
+            uv = mesh.uv_layers.active.data
+            if any(not isfinite(x) for item in uv for x in item.uv):
+                errors.add("Hay coordenadas UV no finitas.")
+            elif channels and any(x < -0.00001 or x > 1.00001 for item in uv for x in item.uv):
+                reasons.add("UV fuera de 0–1")
+        if mesh.color_attributes:
+            warnings.add("Hay colores de vértice. Revisa el tinte y la opción Ignore Vertex Colors al importar.")
+        return {"channels": sorted(channels), "reasons": sorted(reasons)}, sorted(errors), sorted(warnings)
+    finally:
+        evaluated.to_mesh_clear()
+
+
+def plan(objects, report):
+    graph = bpy.context.evaluated_depsgraph_get()
+    needs = 0
+    for obj, record in zip(objects, report["meshes"]):
+        material, errors, warnings = inspect(obj, graph)
+        record["appearance"] = material
+        for text in errors:
+            report["issues"].append(audit.issue("MAP_SHADER", text, obj.name, error=True))
+        for text in warnings:
+            report["issues"].append(audit.issue("MAP_SAMPLING", text, obj.name))
+        if material["reasons"]:
+            needs += 1
+            detail = ", ".join(material["reasons"])
+            report["issues"].append(audit.issue(
+                "MAP_BAKE_REQUIRED", f"Revisa {detail}. Hornea a imágenes sobre una sola UV o separa las piezas.",
+                obj.name, error=True))
+    report["appearance"] = {"requiresBake": needs, "baked": 0}

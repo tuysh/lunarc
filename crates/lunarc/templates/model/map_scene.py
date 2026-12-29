@@ -6,6 +6,7 @@ from pathlib import Path
 import bpy
 
 import audit
+import map_material
 import map_place
 
 
@@ -187,6 +188,7 @@ def run(job, export, load):
     grouped, visible = groups(job.get("collection"))
     items = [o for _, objects, _ in grouped for o in objects]
     report = audit.inspect(items, visible, job.get("maxTriangles", 20000), exporting=True)
+    map_material.plan(items, report)
     units = bpy.context.scene.unit_settings
     meters = units.scale_length if units.system != "NONE" else 1
     factor = job.get("studsPerUnit")
