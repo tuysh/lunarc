@@ -8,6 +8,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::Result;
+use crate::cloud::creator;
 
 const LIMIT: u64 = 20_000_000;
 
@@ -134,19 +135,6 @@ fn read(path: &Path) -> Result<Vec<u8>> {
 		return Err("El tamaño del archivo cambió durante la lectura.".into());
 	}
 	Ok(bytes)
-}
-
-fn creator(value: &str) -> Result<Value> {
-	let message = "Usa --owner user:ID o --owner group:ID con el ID numérico del propietario del juego.";
-	let (kind, id) = value.split_once(':').ok_or(message)?;
-	if !id.bytes().all(|b| b.is_ascii_digit()) || id.starts_with('0') || id.parse::<u64>().is_err() {
-		return Err(message.into());
-	}
-	match kind {
-		"user" => Ok(json!({ "userId": id })),
-		"group" => Ok(json!({ "groupId": id })),
-		_ => Err(message.into()),
-	}
 }
 
 fn check_path(path: &str, filename: &str) -> Result<()> {

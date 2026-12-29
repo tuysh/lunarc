@@ -1,5 +1,6 @@
 //! Opt-in Open Cloud actions. Planning uses only local files and tools.
 
+pub mod assets;
 mod http;
 mod local;
 pub mod publish;
@@ -7,9 +8,22 @@ pub mod publish;
 use std::time::{Duration, Instant};
 
 use http::{Api, Failure};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::Result;
+
+pub fn creator(value: &str) -> Result<Value> {
+	let message = "Usa --owner user:ID o --owner group:ID con el ID numérico del propietario del juego.";
+	let (kind, id) = value.split_once(':').ok_or(message)?;
+	if !id.bytes().all(|b| b.is_ascii_digit()) || id.starts_with('0') || id.parse::<u64>().is_err() {
+		return Err(message.into());
+	}
+	match kind {
+		"user" => Ok(json!({ "userId": id })),
+		"group" => Ok(json!({ "groupId": id })),
+		_ => Err(message.into()),
+	}
+}
 
 pub fn operation_id(path: &str) -> Result<&str> {
 	let value = path.strip_prefix("operations/").unwrap_or(path);
@@ -41,14 +55,34 @@ struct Asset {
 	revision: Option<String>,
 	published: Option<bool>,
 	kind: Option<String>,
+	owner: Option<String>,
 }
 
 type Outcome = std::result::Result<Option<Asset>, Failure>;
 
 impl Asset {
+	fn owner(data: &Value) -> std::result::Result<Option<String>, Failure> {
+		let Some(owner) = data["creationContext"].get("creator") else {
+			return Ok(None);
+		};
+		let (kind, raw) = match (owner.get("userId"), owner.get("groupId")) {
+			(Some(id), None) => ("user", id),
+			(None, Some(id)) => ("group", id),
+			_ => return Err(Failure::InvalidReceipt),
+		};
+		let id = identifier(raw).ok_or(Failure::InvalidReceipt)?;
+		Ok(Some(format!("{kind}:{id}")))
+	}
+
 	fn parse(value: &Value) -> Outcome {
 		if !value["error"].is_null() {
-			return Err(Failure::OperationFailed);
+			return Err(
+				if value["done"] == true && value["error"].is_object() && value["response"].is_null() {
+					Failure::OperationFailed
+				} else {
+					Failure::InvalidReceipt
+				},
+			);
 		}
 		let data = &value["response"];
 		if value.get("done").is_none() || value["done"] == false {
@@ -95,6 +129,7 @@ impl Asset {
 			revision,
 			published,
 			kind,
+			owner: Self::owner(data)?,
 		}))
 	}
 }

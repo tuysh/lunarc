@@ -57,6 +57,10 @@ impl Api {
 		Ok(Self { key })
 	}
 
+	pub fn create(&self, metadata: &Value, file: &Snapshot) -> Response {
+		self.send("POST", "assets", Some((metadata, file)), 120)
+	}
+
 	pub fn update(&self, id: u64, metadata: &Value, file: &Snapshot) -> Response {
 		self.send("PATCH", &format!("assets/{id}"), Some((metadata, file)), 120)
 	}

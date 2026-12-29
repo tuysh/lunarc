@@ -11,7 +11,7 @@ import { key } from "./lunarc.cloud.fixture.js";
 
 // Exercise the real curl multipart encoder, certificate verification and pipe
 // against a loopback-only fixture. Production has no endpoint override.
-test("curl transmits the reviewed place and header via HTTPS and declines redirects", {
+test("curl transmits the reviewed place, image and header via HTTPS and declines redirects", {
 	skip: process.env.LUNARC_E2E !== "1" && "enable LUNARC_E2E to test loopback HTTPS",
 }, async t => {
 	const { dir, file, write, ok } = sandbox(t);
@@ -29,7 +29,11 @@ test("curl transmits the reviewed place and header via HTTPS and declines redire
 		req.on("end", () => {
 			received.push({ url: req.url, method: req.method, headers: req.headers, bytes: Buffer.concat(chunks) });
 			res.setHeader("Content-Type", "application/json");
-			if (received.length > 1) {
+			if (req.url === "/assets/v1/assets" && req.method === "POST") {
+				res.end(JSON.stringify({ path: "operations/image-check", done: true, response: {
+					assetId: "908", assetType: "Image", creationContext: { creator: { groupId: "1234" } },
+				} }));
+			} else if (received.length > 1) {
 				res.writeHead(307, { Location: "/never" });
 				res.end("untrusted private response");
 			} else {
@@ -75,4 +79,24 @@ test("curl transmits the reviewed place and header via HTTPS and declines redire
 		return true;
 	});
 	assert.deepEqual(received.map(r => r.url), ["/assets/v1/assets/321", "/assets/v1/operations/local-check"]);
+	fs.appendFileSync(file("Café/lunarc.toml"), '\n[assets]\nowner = "group:1234"\n');
+	const png = fs.readFileSync(new URL("../docs/assets/calibracion.png", import.meta.url));
+	write("Café/assets/Árbol.png", png);
+	const args = ["assets", "Café", "--json"];
+	const review = JSON.parse(ok(args));
+	const sync = await promisify(execFile)(launcher, [...args, "--apply", "--confirm", review.confirmation],
+		{ env, cwd: dir, timeout: 20000 });
+	assert.equal(JSON.parse(sync.stdout).state, "synced");
+	assert.equal(received.length, 3);
+	const post = received[2];
+	assert.equal(post.url, "/assets/v1/assets");
+	assert.equal(post.method, "POST");
+	assert.equal(post.headers["x-api-key"], key);
+	assert.equal(post.headers["x-should-not-exist"], undefined);
+	const image = await new Response(post.bytes, { headers: { "content-type": post.headers["content-type"] } }).formData();
+	assert.deepEqual(JSON.parse(image.get("request")), {
+		assetType: "Image", displayName: "Árbol", description: "", creationContext: { creator: { groupId: "1234" } },
+	});
+	assert.equal(image.get("fileContent").type, "image/png");
+	assert.deepEqual(Buffer.from(await image.get("fileContent").arrayBuffer()), png);
 });

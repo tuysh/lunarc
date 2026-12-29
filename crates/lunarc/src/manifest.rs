@@ -58,6 +58,7 @@ struct Manifest {
 	rojo: toml::Table,
 	contract: crate::contract::Rules,
 	publish: crate::cloud::publish::Environments,
+	assets: Option<crate::cloud::assets::Settings>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, usage_rs::ValueEnum)]
@@ -173,6 +174,7 @@ pub struct Config {
 	pub places: Vec<Place>,
 	pub contract: crate::contract::Rules,
 	pub publish: crate::cloud::publish::Environments,
+	pub assets: Option<crate::cloud::assets::Settings>,
 }
 
 pub fn folder_name() -> Result<String> {
@@ -309,6 +311,7 @@ impl Config {
 		crate::cloud::publish::validate(&raw.publish, &places)?;
 		Ok(Self {
 			publish: raw.publish,
+			assets: raw.assets,
 			contract: raw.contract,
 			project: raw.project,
 			compiler,

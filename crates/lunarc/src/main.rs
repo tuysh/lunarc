@@ -91,6 +91,7 @@ fn execute() -> Result<u8> {
 				| "trace"
 				| "logs"
 				| "publish"
+				| "assets"
 				| "mcp"
 				| "tunnel"
 				| "doctor"
