@@ -36,6 +36,10 @@ test("Tab completes commands, enum flags and project maps without launching code
 	const complete = (line, cwd = game) => ok(["__complete_word__", "--shell", "fish", "--line", "lunarc " + line],
 		{ env, cwd }).split("\n").filter((line) => line && !line.startsWith("\x01")).map((item) => item.split("\t")[0]);
 	assert.deepEqual(complete("ne"), ["new"]);
+	for (const line of ["new --editor ", "init --editor ", "editor "]) {
+		assert.deepEqual(complete(line), ["neovim", "vscode", "zed"]);
+	}
+	assert(complete("lsp --ini").includes("--init-map"));
 	assert.deepEqual(complete("ui check --min-"), ["--min-button", "--min-screens"]);
 	assert(complete("ui probe --lab").includes("--label"));
 	assert(complete("ui devices --ret").includes("--return"));

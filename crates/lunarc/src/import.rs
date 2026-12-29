@@ -29,6 +29,8 @@ pub struct Import {
 	#[usage(flatten)]
 	skills: crate::skills::Options,
 	#[usage(flatten)]
+	editor: crate::editor::Options,
+	#[usage(flatten)]
 	interaction: Interaction,
 }
 
@@ -55,6 +57,8 @@ impl Import {
 		let root = env::current_dir()?;
 		let skills = self.skills.choose(&root, interactive, studio.client.as_deref())?;
 		let studio = studio.offer_agent(interactive)?;
+		let editor = self.editor.choose(interactive)?;
+		let aliases = crate::editor::aliases(&config);
 		if self.dry_run
 			|| config
 				.places
@@ -64,9 +68,13 @@ impl Import {
 			warnings(&config)?;
 		}
 		if self.dry_run {
+			scaffold::preview_extras(studio.client_file(), editor, language, &aliases, false)?;
 			skills.apply(true)?;
 			write!(io::stdout(), "{text}")?;
 			return Ok(0);
+		}
+		if let Some(editor) = editor {
+			editor.check_dir(&root)?;
 		}
 		let mut manifest = tempfile::NamedTempFile::new_in(".")?;
 		manifest.write_all(text.as_bytes())?;
@@ -75,6 +83,9 @@ impl Import {
 			.map_err(|e| format!("No se pudo crear {FILE}: {e}"))?;
 		studio.apply(&root)?;
 		skills.apply(false)?;
+		if let Some(editor) = editor {
+			editor.configure(&root, language, &aliases, false)?;
+		}
 		writeln!(
 			io::stdout(),
 			"Creado {}",

@@ -11,10 +11,14 @@ use crate::manifest::{Config, Language, ProjectDir};
 use crate::{INTERRUPTED, Result, sourcemap};
 
 #[derive(Debug, usage_rs::Args)]
+#[expect(clippy::struct_excessive_bools, reason = "Independent command-line switches.")]
 pub struct Why {
 	/// Archivo local o ruta de instancia separada con / si usas --instance.
 	#[usage(arg, value_name = "RUTA", value_hint = usage_rs::ValueHint::FilePath)]
-	query: String,
+	query: Option<String>,
+	/// Consulta el archivo activo recibido en `LUNARC_EDITOR_FILE`.
+	#[usage(long, conflicts = "--instance")]
+	from_editor: bool,
 	/// Carpeta del proyecto, también usada como base para la ruta del archivo.
 	#[usage(long, value_name = "PROYECTO", value_hint = usage_rs::ValueHint::DirPath)]
 	project: Option<PathBuf>,
@@ -56,15 +60,15 @@ impl Query {
 }
 
 impl Why {
-	fn query(&self, config: &Config, base: &Path) -> Result<Query> {
+	fn query(&self, config: &Config, base: &Path, input: &str) -> Result<Query> {
 		if self.instance {
-			let path = self.query.strip_prefix("game/").unwrap_or(&self.query);
+			let path = input.strip_prefix("game/").unwrap_or(input);
 			if path.split('/').any(str::is_empty) {
 				return Err("Usa nombres de instancia separados con /.".into());
 			}
 			return Ok(Query::Instance(path.split('/').map(str::to_owned).collect()));
 		}
-		let file = base.join(&self.query);
+		let file = base.join(input);
 		if !file.is_file() {
 			return Err(format!("Falta el archivo {}.", file.display()).into());
 		}
@@ -86,7 +90,15 @@ impl Why {
 		Ok(Query::File(paths))
 	}
 
-	pub fn run(&self) -> Result<u8> {
+	pub fn run(self) -> Result<u8> {
+		let input = match (&self.query, self.from_editor) {
+			(None, true) => env::var("LUNARC_EDITOR_FILE")
+				.ok()
+				.filter(|p| !p.is_empty())
+				.ok_or("Abre un archivo del proyecto en el editor.")?,
+			(Some(path), false) => path.clone(),
+			_ => return Err("Indica una ruta o usa --from-editor con el archivo activo.".into()),
+		};
 		let base = if let Some(project) = &self.project {
 			env::set_current_dir(project)?;
 			env::current_dir()?
@@ -98,7 +110,7 @@ impl Why {
 		ctrlc::set_handler(|| INTERRUPTED.store(true, Ordering::Relaxed))?;
 		let config = Config::load()?;
 		let places = sourcemap::places(&config, self.place.as_ref())?;
-		let query = self.query(&config, &base)?;
+		let query = self.query(&config, &base, &input)?;
 		let status = sourcemap::prepare(&config, self.no_compile)?;
 		if status != 0 {
 			return Ok(status);
@@ -118,16 +130,11 @@ impl Why {
 			});
 		}
 		if self.json {
-			writeln!(
-				io::stdout(),
-				"{}",
-				serde_json::json!({"query":self.query, "mounts":mounts})
-			)?;
+			writeln!(io::stdout(), "{}", serde_json::json!({"query":input, "mounts":mounts}))?;
 		} else if mounts.is_empty() {
 			writeln!(
 				io::stderr(),
-				"Sin montajes para {}. Comprueba las rutas de Rojo y project.source.",
-				self.query
+				"Sin montajes para {input}. Comprueba las rutas de Rojo y project.source."
 			)?;
 		} else {
 			for mount in &mounts {

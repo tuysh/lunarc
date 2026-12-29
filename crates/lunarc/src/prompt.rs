@@ -24,6 +24,11 @@ pub fn ask(question: &str, default: Option<&str>) -> Result<String> {
 	read(question, default, false)
 }
 
+/// EOF from a script written for an older wizard must not opt into new files.
+pub fn optional(question: &str) -> Result<String> {
+	read(question, Some("no"), true)
+}
+
 fn read(question: &str, default: Option<&str>, optional: bool) -> Result<String> {
 	let mut err = io::stderr().lock();
 	loop {

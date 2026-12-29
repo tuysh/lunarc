@@ -34,12 +34,13 @@ Uso desde Linux
   lunarc ui check --example -o CARPETA    Genera un ejemplo sin Studio con dos avisos deliberados
   lunarc rehearse [--json]                Ensaya en local con dos mapas y SSH y MCP simulados
   lunarc new [CARPETA] [--name NOMBRE]    Crea un juego con --language typescript o luau
+    --editor vscode|zed|neovim              Configura el editor también con lunarc init
     --skills [--skills-client CLIENTE]      Añade guías para el agente de este proyecto
     --with-agent --client CLIENTE           Configura el MCP local de solo lectura
     --skills-pack GRUPO                    Elige core, design, systems, quality, lean o all
     --dry-run                              Previsualiza el manifiesto y los archivos sin instalar
   lunarc init [PROYECTO] [--dry-run]      Previsualiza o importa mapas existentes en lunarc.toml
-  lunarc editor vscode [PROYECTO] [--print] Prepara tareas y ajustes para VS Code
+  lunarc editor vscode|zed|neovim [PROYECTO] [--print] Prepara tareas y ajustes del proyecto
   lunarc lsp [PROYECTO] [--stdio]         Conecta Luau LSP o Sloptor al editor
   lunarc context [PROYECTO] [--place MAPA] Resumen de las rutas de un juego
   lunarc context --from ARCHIVO           Resume un informe JSON. Usa - para leer una tubería

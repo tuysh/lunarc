@@ -1,22 +1,61 @@
-//! Portable, opt-in editor files. Never read, merge or replace user settings.
+//! Portable, opt-in editor files. Never merge or replace user settings.
 
+mod lsp;
+mod neovim;
+mod tasks;
+mod vscode;
+mod zed;
+
+use std::collections::BTreeMap;
 use std::env;
 use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
 
-use serde_json::{Value, json};
-use tempfile::NamedTempFile;
-
-use crate::Result;
-use crate::manifest::{Config, Language, Layout, ProjectDir};
-
-mod lsp;
 pub use lsp::Lsp;
+use serde_json::Value;
+use tempfile::NamedTempFile;
+use usage_rs::spec::ValueEnum as _;
+
+use crate::manifest::{Config, Language, Layout, ProjectDir};
+use crate::{Result, prompt};
 
 #[derive(Clone, Copy, Debug, usage_rs::ValueEnum)]
 pub enum Kind {
 	Vscode,
+	Zed,
+	#[usage(alias = "nvim")]
+	Neovim,
+}
+
+#[derive(Debug, usage_rs::Args)]
+pub struct Options {
+	/// Genera tareas y ajustes solo para este proyecto.
+	#[usage(long, value_enum, conflicts = "--no-editor")]
+	editor: Option<Kind>,
+	/// Omite la configuración del editor en el asistente.
+	#[usage(long)]
+	no_editor: bool,
+}
+
+impl Options {
+	pub fn choose(self, interactive: bool) -> Result<Option<Kind>> {
+		if !interactive || self.no_editor || self.editor.is_some() {
+			return Ok(self.editor);
+		}
+		loop {
+			let answer = prompt::optional("¿Preparar un editor para este juego? vscode, zed, neovim o no")?;
+			match answer.to_lowercase().as_str() {
+				"no" | "n" => return Ok(None),
+				name => {
+					if let Some(kind) = Kind::from_choice(name) {
+						return Ok(Some(kind));
+					}
+					writeln!(io::stderr(), "  Escribe vscode, zed, neovim o no.")?;
+				}
+			}
+		}
+	}
 }
 
 #[derive(Debug, usage_rs::Args)]
@@ -35,191 +74,114 @@ impl Editor {
 	pub fn run(&self) -> Result<u8> {
 		env::set_current_dir(self.project.root()?)?;
 		let config = Config::load()?;
-		let aliases: Vec<_> = config
-			.places
-			.iter()
-			.map(|place| {
-				let inline = matches!(place.layout, Layout::Paths(_)) && config.project.source() != Path::new(".");
-				(place.alias.as_str(), inline)
-			})
-			.collect();
 		self.kind
-			.configure(Path::new("."), config.project.language, &aliases, self.print)?;
+			.configure(Path::new("."), config.project.language, &aliases(&config), self.print)?;
 		Ok(0)
 	}
 }
 
+pub fn aliases(config: &Config) -> Vec<(&str, bool)> {
+	config
+		.places
+		.iter()
+		.map(|place| {
+			let inline = matches!(place.layout, Layout::Paths(_)) && config.project.source() != Path::new(".");
+			(place.alias.as_str(), inline)
+		})
+		.collect()
+}
+
+type Files = BTreeMap<&'static str, Value>;
+
+fn render(content: &Value) -> Result<Vec<u8>> {
+	if let Value::String(script) = content {
+		return Ok(script.as_bytes().to_vec());
+	}
+	let mut bytes = serde_json::to_vec_pretty(content)?;
+	bytes.push(b'\n');
+	Ok(bytes)
+}
+
 impl Kind {
-	pub fn files(self, language: Language, aliases: &[(&str, bool)]) -> [(&'static str, Value); 3] {
+	const fn name(self) -> &'static str {
 		match self {
-			Self::Vscode => vscode(language, aliases),
+			Self::Vscode => "vscode",
+			Self::Zed => "zed",
+			Self::Neovim => "neovim",
 		}
+	}
+
+	pub fn files(self, language: Language, aliases: &[(&str, bool)]) -> Files {
+		let tasks = tasks::catalog(language, aliases);
+		match self {
+			Self::Vscode => vscode::files(language, !aliases.is_empty(), &tasks),
+			Self::Zed => zed::files(language, aliases.len(), &tasks),
+			Self::Neovim => neovim::files(language, aliases.len(), &tasks),
+		}
+	}
+
+	pub fn check_dir(self, root: &Path) -> Result<()> {
+		let name = match self {
+			Self::Vscode => ".vscode",
+			Self::Zed => ".zed",
+			Self::Neovim => return Ok(()),
+		};
+		let path = root.join(name);
+		if path.is_symlink() || (path.try_exists()? && !path.is_dir()) {
+			return Err(format!(
+				"Se necesita una carpeta normal en {name}. Usa lunarc editor {} --print.",
+				self.name()
+			)
+			.into());
+		}
+		Ok(())
 	}
 
 	pub fn configure(self, root: &Path, language: Language, aliases: &[(&str, bool)], print: bool) -> Result<()> {
 		let files = self.files(language, aliases);
 		if print {
-			let files = std::collections::BTreeMap::from(files);
 			writeln!(io::stdout(), "{}", serde_json::to_string_pretty(&files)?)?;
 			return Ok(());
 		}
-		let dir = root.join(".vscode");
-		if dir.is_symlink() {
-			return Err("La carpeta .vscode es un enlace simbólico. Usa lunarc editor vscode --print.".into());
-		}
-		fs::create_dir_all(&dir)?;
+		self.check_dir(root)?;
 		for (name, content) in files {
 			let path = root.join(name);
-			let mut tmp = NamedTempFile::new_in(&dir)?;
-			serde_json::to_writer_pretty(&mut tmp, &content)?;
-			writeln!(tmp)?;
+			let dir = path.parent().ok_or("Falta el directorio del editor.")?;
+			fs::create_dir_all(dir)?;
+			let mut tmp = NamedTempFile::new_in(dir)?;
+			tmp.write_all(&render(&content)?)?;
 			match tmp.persist_noclobber(&path) {
 				Ok(_) => writeln!(io::stdout(), "Creado {}", path.display())?,
 				Err(e) if e.error.kind() == io::ErrorKind::AlreadyExists => {
 					writeln!(
 						io::stderr(),
-						"Se conserva {}. Para ver la propuesta usa lunarc editor vscode --print.",
-						path.display()
+						"Se conserva {}. Para ver la propuesta usa lunarc editor {} --print.",
+						path.display(),
+						self.name()
 					)?;
 				}
 				Err(e) => return Err(e.into()),
 			}
 		}
-		writeln!(
-			io::stdout(),
-			"En VS Code, ejecuta «Tareas: Ejecutar tarea» y busca Lunarc. El comando lunarc debe estar en el PATH."
-		)?;
+		let hint = match self {
+			Self::Vscode => "En VS Code, ejecuta «Tareas: Ejecutar tarea» y busca Lunarc.",
+			Self::Zed => match language {
+				Language::Luau => "Instala la extensión Luau de Zed. Revisa .zed y busca Lunarc en «task: spawn».",
+				Language::Typescript => {
+					"Revisa .zed y busca Lunarc en «task: spawn». El servidor adicional usa la extensión opcional editors/zed de Sloptor."
+				}
+			},
+			Self::Neovim => {
+				"En Neovim 0.11 o posterior, revisa .nvim.lua antes de ejecutar :source .nvim.lua y abre :Lunarc en un archivo del juego."
+			}
+		};
+		writeln!(io::stdout(), "{hint} El comando lunarc debe estar en el PATH.")?;
+		if language == Language::Luau && aliases.len() > 1 {
+			writeln!(
+				io::stdout(),
+				"Elige un lugar con la tarea de mapa o con lunarc sourcemap --place MAPA --write."
+			)?;
+		}
 		Ok(())
 	}
-}
-
-fn diagnostics(language: Language) -> Value {
-	let pattern = match language {
-		Language::Luau => json!({
-			"regexp": r"^(.+):(\d+):(\d+) · (LuauSyntax) · (.+)$",
-			"file": 1, "line": 2, "column": 3, "code": 4, "message": 5
-		}),
-		Language::Typescript => json!([
-			{ "regexp": r"^\s*(error|warning)\[([^\]]+)\]: (.+)$", "severity": 1, "code": 2, "message": 3 },
-			{ "regexp": r"^\s*╭▸ (.+):(\d+):(\d+)\s*$", "file": 1, "line": 2, "column": 3 }
-		]),
-	};
-	json!({ "owner": "lunarc", "source": "Lunarc", "fileLocation": "autoDetect", "pattern": pattern })
-}
-
-fn analysis_diagnostics() -> Value {
-	// Type errors carry the Rojo instance path. Lint warnings use a source path only.
-	json!([
-		{
-			"owner": "lunarc-types", "source": "Luau LSP", "fileLocation": "autoDetect",
-			"pattern": {
-				"regexp": r"^(.+?)(?: \[game/.*\])?\((\d+),(\d+)\): (TypeError|SyntaxError): (.+)$",
-				"file": 1, "line": 2, "column": 3, "code": 4, "message": 5
-			}
-		},
-		{
-			"owner": "lunarc-lint", "source": "Luau LSP", "severity": "warning", "fileLocation": "autoDetect",
-			"pattern": {
-				"regexp": r"^(.+?)(?: \[game/.*\])?\((\d+),(\d+)\): ((?!TypeError|SyntaxError)\w+): (.+)$",
-				"file": 1, "line": 2, "column": 3, "code": 4, "message": 5
-			}
-		}
-	])
-}
-
-fn task(label: &str, args: &[&str], problems: &Value) -> Value {
-	json!({
-		"label": format!("Lunarc · {label}"), "type": "process", "command": "lunarc", "args": args,
-		"options": { "cwd": "${workspaceFolder}", "env": { "NO_COLOR": "1" } },
-		"presentation": { "panel": "dedicated", "clear": true },
-		"problemMatcher": problems
-	})
-}
-
-fn vscode(language: Language, aliases: &[(&str, bool)]) -> [(&'static str, Value); 3] {
-	let syntax = diagnostics(language);
-	let mut inputs = Vec::new();
-	let mut tasks = vec![
-		task("Comprobar", &["check"], &syntax),
-		task("Diagnóstico", &["doctor"], &json!([])),
-	];
-	let mut tests = task("Pruebas", &["test"], &json!([]));
-	tests["group"] = json!({ "kind": "test", "isDefault": true });
-	tasks.push(tests);
-	tasks.push(task("Pruebas al guardar", &["test", "--watch"], &json!([])));
-	if language == Language::Typescript {
-		tasks.push(task(
-			"Pruebas al guardar con dev activo",
-			&["test", "--watch", "--no-compile"],
-			&json!([]),
-		));
-	}
-	if !aliases.is_empty() {
-		let mut build = task("Empaquetar", &["build"], &syntax);
-		build["group"] = json!({ "kind": "build", "isDefault": true });
-		tasks.push(build);
-		tasks.push(task("Verificar juego", &["verify"], &syntax));
-		inputs.push(json!({
-			"type": "promptString",
-			"id": "lunarcTrace",
-			"description": "Pega la ruta y la línea de Output, por ejemplo ServerScriptService.Main.main:5"
-		}));
-		tasks.push(task(
-			"Localizar línea de Studio",
-			&["trace", "--", "${input:lunarcTrace}"],
-			&json!([]),
-		));
-		tasks.push(task(
-			"Localizar archivo activo",
-			&["why", "${file}", "--no-compile"],
-			&json!([]),
-		));
-		if language == Language::Luau {
-			tasks.push(task("Analizar tipos de Roblox", &["analyze"], &analysis_diagnostics()));
-		}
-	}
-	for &(alias, inline) in aliases {
-		tasks.push(task(
-			&format!("Seguir trazas de Studio · {alias}"),
-			&["logs", "--follow", "--frames-only", "--place", alias],
-			&json!([]),
-		));
-		tasks.push(task(
-			&format!("Desarrollar · {alias}"),
-			&["dev", alias, "--build", "--sourcemap"],
-			&syntax,
-		));
-		if language == Language::Luau && inline {
-			tasks.push(task(
-				&format!("Sincronización protegida · {alias}"),
-				&["dev", alias, "--build", "--sourcemap", "--safe-sync"],
-				&syntax,
-			));
-		}
-		tasks.push(task(
-			&format!("Mapa del editor · {alias}"),
-			&["sourcemap", "--place", alias, "--write"],
-			&json!([]),
-		));
-	}
-	let mut settings = json!({
-		"luau-lsp.sourcemap.enabled": !aliases.is_empty(),
-		"luau-lsp.sourcemap.autogenerate": false,
-		"luau-lsp.sourcemap.sourcemapFile": crate::sourcemap::OUTPUT,
-		"luau-lsp.types.robloxSecurityLevel": "None"
-	});
-	if language == Language::Typescript {
-		settings["typescript.tsdk"] = json!("node_modules/typescript/lib");
-	}
-	[
-		(
-			".vscode/tasks.json",
-			json!({"version": "2.0.0", "tasks": tasks, "inputs": inputs}),
-		),
-		(".vscode/settings.json", settings),
-		(
-			".vscode/extensions.json",
-			json!({"recommendations": ["JohnnyMorganz.luau-lsp", "evaera.vscode-rojo"]}),
-		),
-	]
 }

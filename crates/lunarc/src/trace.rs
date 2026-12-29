@@ -21,6 +21,9 @@ pub struct Trace {
 	/// Línea de Output o traza entre comillas. Si se omite se lee la entrada estándar.
 	#[usage(arg, value_name = "TRAZA")]
 	text: Option<String>,
+	/// Traduce el texto seleccionado recibido en `LUNARC_EDITOR_SELECTION`.
+	#[usage(long)]
+	from_editor: bool,
 	/// Carpeta con lunarc.toml. Se busca desde la carpeta actual si se omite.
 	#[usage(long, value_name = "PROYECTO", value_hint = usage_rs::ValueHint::DirPath)]
 	project: Option<PathBuf>,
@@ -215,12 +218,18 @@ fn read_frames(input: impl BufRead) -> io::Result<Vec<Frame>> {
 
 impl Trace {
 	pub fn run(self) -> Result<u8> {
-		let mut frames = match self.text {
-			Some(text) => read_frames(text.as_bytes())?,
-			None if io::stdin().is_terminal() => {
+		let mut frames = match (self.text, self.from_editor) {
+			(Some(_), true) => return Err("Elige una traza entre comillas o --from-editor.".into()),
+			(None, true) => {
+				let text =
+					env::var("LUNARC_EDITOR_SELECTION").map_err(|_| "Selecciona una traza de Studio en el editor.")?;
+				read_frames(text.as_bytes())?
+			}
+			(Some(text), false) => read_frames(text.as_bytes())?,
+			(None, false) if io::stdin().is_terminal() => {
 				return Err("Pega una línea entre comillas o usa lunarc trace < salida.txt.".into());
 			}
-			None => read_frames(io::stdin().lock())?,
+			(None, false) => read_frames(io::stdin().lock())?,
 		};
 		if frames.is_empty() {
 			return Err("No hay líneas de Studio. Prueba lunarc trace 'ServerScriptService.Main.main:5'.".into());

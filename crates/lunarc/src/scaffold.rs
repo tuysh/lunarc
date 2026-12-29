@@ -25,9 +25,8 @@ pub struct New {
 	/// Lenguaje de las fuentes. Luau no necesita Node.js ni npm.
 	#[usage(long, value_enum)]
 	language: Option<Language>,
-	/// Genera tareas y ajustes para el editor elegido.
-	#[usage(long, value_enum)]
-	editor: Option<crate::editor::Kind>,
+	#[usage(flatten)]
+	editor: crate::editor::Options,
 	/// Primer puerto de Rojo. Los mapas siguientes usan puertos consecutivos.
 	#[usage(long)]
 	port: Option<u16>,
@@ -166,6 +165,7 @@ impl New {
 
 		let skills = self.skills.choose(&folder, interactive, studio.client.as_deref())?;
 		let studio = studio.offer_agent(interactive)?;
+		let editor = self.editor.choose(interactive)?;
 		let mut manifest = manifest(
 			&name,
 			language,
@@ -202,7 +202,7 @@ impl New {
 		write(&target, "README.md", &guide)?;
 		let aliases: Vec<_> = places.iter().map(|&alias| (alias, true)).collect();
 		if self.dry_run {
-			preview_extras(studio.client_file(), self.editor, language, &aliases, install)?;
+			preview_extras(studio.client_file(), editor, language, &aliases, install)?;
 			skills.apply(true)?;
 			write!(io::stdout(), "{manifest}")?;
 			return Ok(0);
@@ -210,7 +210,7 @@ impl New {
 		writeln!(io::stdout(), "\nCreado {name} en {}", folder.canonicalize()?.display())?;
 		studio.apply(&folder)?;
 		skills.apply(false)?;
-		if let Some(editor) = self.editor {
+		if let Some(editor) = editor {
 			editor.configure(&folder, language, &aliases, false)?;
 		}
 		if install {
@@ -305,7 +305,7 @@ struct Target<'a> {
 	preview: bool,
 }
 
-fn preview_extras(
+pub fn preview_extras(
 	client: Option<&str>,
 	editor: Option<crate::editor::Kind>,
 	language: Language,

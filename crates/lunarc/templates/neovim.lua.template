@@ -1,0 +1,155 @@
+-- Lunarc · Neovim 0.11+ · Revisa el archivo y ejecuta :source .nvim.lua en la raíz.
+-- :Lunarc abre el menú. Usa :Lunarc <Tab> para completar una tarea.
+-- Si ya configuraste el servidor, pon vim.g.lunarc_lsp = false antes de cargar este archivo.
+if vim.fn.has("nvim-0.11") == 0 then
+  return vim.notify("Lunarc necesita Neovim 0.11 o posterior", vim.log.levels.ERROR)
+end
+
+local api, uv = vim.api, vim.uv
+local source = uv.fs_realpath(debug.getinfo(1, "S").source:sub(2))
+local root = source and vim.fs.dirname(source)
+if not root or not uv.fs_stat(root .. "/lunarc.toml") then
+  return vim.notify("Abre .nvim.lua desde un proyecto de Lunarc", vim.log.levels.ERROR)
+end
+local tasks = vim.json.decode([=[
+[
+  @TASKS@
+]
+]=])
+local cmd = vim.json.decode([=[@CMD@]=])
+local settings = vim.json.decode([=[@SETTINGS@]=])
+local luau = settings["luau-lsp"]
+
+-- En Linux no todos los clientes anuncian didChangeWatchedFiles.
+-- Observa solo el mapa. Rojo y safe-sync pueden sustituir el archivo entero.
+local function start_lsp(buf)
+  if vim.g.lunarc_lsp == false then return end
+  local name = luau and "lunarc-luau" or "lunarc-sloptor"
+  for _, client in ipairs(vim.lsp.get_clients({ bufnr = buf })) do
+    if client.name == name or (luau and client.name:match("^luau[_%-]lsp$"))
+        or (not luau and client.name == "sloptor") then return end
+  end
+  local poll
+  vim.lsp.start({
+    name = name, cmd = cmd, cmd_cwd = root, root_dir = root, settings = settings,
+    -- Neovim 0.11 reenvía shutdown al salir si no se indica un plazo.
+    flags = vim.fn.has("nvim-0.12") == 0 and { exit_timeout = 1000 } or nil,
+    init_options = not luau and { typeErrors = vim.g.lunarc_type_errors ~= false } or nil,
+    on_init = function(client)
+      if not luau or not luau.sourcemap.enabled then return end
+      local path = root .. "/" .. luau.sourcemap.sourcemapFile
+      poll = assert(uv.new_fs_poll())
+      poll:start(path, 400, vim.schedule_wrap(function(err)
+        if err or client:is_stopped() then return end
+        client:notify("workspace/didChangeWatchedFiles", {
+          changes = { { uri = vim.uri_from_fname(path), type = 2 } },
+        })
+      end))
+    end,
+    on_exit = function()
+      if poll and not poll:is_closing() then poll:close() end
+    end,
+  }, { bufnr = buf, reuse_client = function(client)
+    return client.name == name and client.config.root_dir == root and not client:is_stopped()
+  end })
+end
+
+-- La traza llega como un solo argumento y la lista quickfix conserva todas las coincidencias.
+local function trace(text)
+  if not text or text == "" then return end
+  vim.system({ "lunarc", "trace", "--json", "--", text }, { cwd = root, text = true },
+    vim.schedule_wrap(function(result)
+      local ok, report = pcall(vim.json.decode, result.stdout or "")
+      local items = {}
+      if ok then
+        for _, frame in ipairs(report.frames) do
+          for _, match in ipairs(frame.matches) do
+            local loc = match.source ~= vim.NIL and match.source or match.generated
+            table.insert(items, {
+              filename = root .. "/" .. loc.file, lnum = loc.line,
+              col = type(loc.column) == "number" and loc.column or 1,
+              text = match.place .. " · " .. frame.instance,
+            })
+          end
+        end
+      end
+      if #items == 0 then
+        local reason = vim.trim(result.stderr or "")
+        return vim.notify(reason ~= "" and reason or "Sin coincidencias en este juego", vim.log.levels.WARN)
+      end
+      vim.fn.setqflist({}, " ", { title = "Lunarc · Studio", items = items })
+      vim.cmd.copen()
+    end))
+end
+
+local function run(buf, task, text)
+  if not task or not api.nvim_buf_is_valid(buf) then return end
+  if vim.fn.executable("lunarc") == 0 then
+    return vim.notify("Falta lunarc en el PATH de Neovim", vim.log.levels.ERROR)
+  end
+  if task.key == "trace" then
+    if text then return trace(text) end
+    return vim.ui.input({ prompt = "Traza de Studio › " }, trace)
+  end
+  local argv = vim.list_extend({ "lunarc" }, task.args)
+  if task.key == "why" then
+    local file = api.nvim_buf_get_name(buf)
+    if file == "" then return vim.notify("Abre un archivo del juego") end
+    vim.list_extend(argv, { "--no-compile", "--", file })
+  end
+  vim.cmd("botright 12new")
+  vim.bo.bufhidden = "wipe"
+  vim.fn.jobstart(argv, { cwd = root, term = true, env = { NO_COLOR = "1" } })
+end
+
+local function complete(lead, line, pos)
+  local prefix = (line:sub(1, pos):match("Lunarc%s+(.*)") or ""):sub(1, -#lead - 1)
+  local options, seen = {}, {}
+  for _, task in ipairs(tasks) do
+    if vim.startswith(task.key, prefix .. lead) then
+      local word = task.key:sub(#prefix + 1):match("^%S+")
+      if word and not seen[word] then
+        seen[word] = true
+        table.insert(options, word)
+      end
+    end
+  end
+  return options
+end
+
+local function attach(buf)
+  if not api.nvim_buf_is_loaded(buf) or vim.bo[buf].buftype ~= "" then return end
+  local file = api.nvim_buf_get_name(buf)
+  local path = file == "" and vim.fn.getcwd() or (uv.fs_realpath(file) or file)
+  if vim.fs.root(path, { { "lunarc.toml", ".git" } }) ~= root then return end
+  if not api.nvim_get_commands({}).Lunarc
+      and (not api.nvim_buf_get_commands(buf, {}).Lunarc or vim.b[buf].lunarc_root == root) then
+    vim.b[buf].lunarc_root = root
+    api.nvim_buf_create_user_command(buf, "Lunarc", function(opts)
+      if opts.args == "" then
+        return vim.ui.select(tasks, {
+          prompt = "Lunarc", format_item = function(t) return t.label .. "  (" .. t.key .. ")" end,
+        }, function(task) run(buf, task) end)
+      end
+      for _, task in ipairs(tasks) do
+        if opts.args == task.key then return run(buf, task) end
+        if task.key == "trace" and opts.args:match("^trace%s+") then
+          return run(buf, task, opts.args:match("^trace%s+(.+)"))
+        end
+      end
+      vim.notify("Usa :Lunarc o completa la tarea y el lugar con Tab", vim.log.levels.WARN)
+    end, { nargs = "*", complete = complete, desc = "Tareas de Lunarc" })
+  end
+  if luau and (file:match("%.luau$") or vim.bo[buf].filetype == "luau") then
+    if vim.bo[buf].filetype == "" then vim.bo[buf].filetype = "luau" end
+    start_lsp(buf)
+  elseif not luau and file:match("%.tsx?$") then
+    start_lsp(buf)
+  end
+end
+
+local group = api.nvim_create_augroup("Lunarc" .. vim.fn.sha256(root), { clear = true })
+api.nvim_create_autocmd({ "BufReadPost", "BufNewFile", "BufEnter" }, {
+  group = group, callback = function(event) attach(event.buf) end,
+})
+for _, buf in ipairs(api.nvim_list_bufs()) do attach(buf) end
