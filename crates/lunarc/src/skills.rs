@@ -407,7 +407,7 @@ fn inspect(root: &Path, relative: &Path, name: &str, text: &str) -> Result<State
 			let file = relative.file_name().and_then(|n| n.to_str()).unwrap_or_default();
 			let fingerprint = crate::sha256(&contents)?;
 			return Ok(match (name, file, fingerprint.as_str()) {
-				// Original guides from v0.12.0, v0.15.0 and v0.16.0.
+				// Original guides from v0.12.0 and v0.15.0 through v0.17.0.
 				(
 					"lunarc-modeling",
 					"SKILL.md",
@@ -418,17 +418,20 @@ fn inspect(root: &Path, relative: &Path, name: &str, text: &str) -> Result<State
 					"lunarc-blender-map",
 					"SKILL.md",
 					"b4c1b8a51e90fd438ea1601a8d6d0d2e16c4455d41a788180f1f67224a70bac4"
-					| "b1dafea6b486e7120718f9fa52bdf9eb2abd92f79bc644e80b6b32abd2178668",
+					| "b1dafea6b486e7120718f9fa52bdf9eb2abd92f79bc644e80b6b32abd2178668"
+					| "a93f5525f40bedcbd17f6e3c1217d36441cf6fd8a283bc2785afffda0628ed88",
 				)
 				| (
 					"lunarc-blender-map",
 					"materiales.md",
-					"c9979cd2bf708df5aa47b4d4521c971e28ceb2cd387cdae1a0427c166b63089f",
+					"c9979cd2bf708df5aa47b4d4521c971e28ceb2cd387cdae1a0427c166b63089f"
+					| "d5ed6efdbc00ccead8775813c64f5f7545a00e3ba519361cd5db3f243a1bd06d",
 				)
 				| (
 					"lunarc-blender-map",
 					"formas.md",
-					"61539b6609a3120292283c9184298640d7db7c66a1858cfdcef8da56e01ca5da",
+					"61539b6609a3120292283c9184298640d7db7c66a1858cfdcef8da56e01ca5da"
+					| "802ed5d9407102e042e0ab1a0fbe5d3d8d3da30cb2454f5044fc35bb49a97971",
 				)
 				| (
 					"lunarc-blender-map",

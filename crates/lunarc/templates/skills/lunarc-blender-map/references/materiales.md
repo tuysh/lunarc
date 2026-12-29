@@ -9,8 +9,12 @@ Aísla la colección más pequeña que reproduce el problema. Comprueba el mismo
 
 Con `MAP_SHADER` comprueba también el nombre de la UV que piden los nodos y cuál está activa para render. Revisa los grupos y las salidas de Cycles y Eevee. En una copia unifica la salida para todos los motores. Para UDIM, vídeo o secuencias prepara imágenes fijas por canal. Una UV de destino nueva no puede reconstruir la ubicación original de un dibujo.
 
+El horneado conserva el color y el índice de cada objeto. Si usas **Object Info → Random**, fija el valor por pieza antes de duplicarla. Para entradas que dependen de la cámara, el rayo o atributos del objeto prepara una imagen fija o un canal compatible.
+
 Con `MAP_TEXTURE` o `MAP_ALPHA`, localiza la pieza en `Vista.html`. En **Albedo** examina el color sin iluminación de prueba. En **Materiales** busca su identificador y descarga solo las imágenes que necesites. El visor separa `RoughnessMap` y `MetalnessMap` y conserva los archivos originales de color y normales. Comprueba el tinte, la intensidad y los permisos en Studio. Una imagen RGB emisiva requiere preparar una máscara para `EmissiveMaskContent`.
 
 Si aparece `MAP_CHANNEL` identifica la pieza y el canal de la incidencia. Verifica resolución, empaquetado y conexiones antes de repetir. Una comparación correcta de los datos exportados no garantiza el mismo muestreo, compresión o iluminación en Roblox.
+
+En `Comparar.html` usa **Ampliar el detalle**. Revisa el cuadrado de 48 × 48 píxeles con mayor diferencia en cada vista. Las medias globales pueden ocultar una textura pequeña. Si el proyecto fija límites, compruébalos sin renderizar otra vez. Por ejemplo, `lunarc model verify Entrega --max-color-error 2 --max-opacity-error 0.5 --max-detail-error 5`. Son porcentajes de diferencia, no una nota de fidelidad. Solo cubren las vistas de Blender de la selección o pieza comparada. Guarda capturas equivalentes de Studio.
 
 [Texturas de Roblox](https://create.roblox.com/docs/art/modeling/texture-specifications) · [PBR](https://create.roblox.com/docs/art/modeling/surface-appearance) · [glTF en Blender](https://docs.blender.org/manual/en/5.2/addons/scene_gltf2.html)
