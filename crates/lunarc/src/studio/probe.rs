@@ -1,4 +1,4 @@
-//! An explicit, read-only MCP client. Never call a tool during a connection test.
+//! Bounded MCP stdio sessions. A connection test only discovers tools.
 
 use std::io::{self, BufRead, BufReader, Read as _, Write as _};
 use std::process::{ChildStdin, ChildStdout, Command, Stdio};
@@ -30,10 +30,28 @@ pub struct Test {
 }
 
 #[derive(Serialize)]
-struct Report {
+pub(super) struct Report {
 	server: String,
 	protocol: String,
 	tools: Vec<String>,
+	#[serde(skip)]
+	cloud_input: Option<Value>,
+}
+
+impl Report {
+	pub(super) fn require(&self, name: &str) -> Result<()> {
+		if !self.tools.iter().any(|tool| tool == name) {
+			return Err(format!("Studio no ofrece {name}. Comprueba la versión y lunarc mcp test.").into());
+		}
+		Ok(())
+	}
+
+	pub(super) fn cloud_input(&self) -> Result<&Value> {
+		self.require("open_cloud_invoke")?;
+		self.cloud_input
+			.as_ref()
+			.ok_or_else(|| "Falta el esquema de open_cloud_invoke.".into())
+	}
 }
 
 impl Test {
@@ -103,25 +121,32 @@ impl Test {
 	fn connect(&self) -> Result<Report> {
 		let root = self.project.root()?;
 		let command = Profile::load(&root)?.command()?;
-		probe(command, Duration::from_secs(u64::from(self.timeout)))
+		with_session(command, self.timeout, |_, report| Ok(report))
 	}
 }
 
-fn probe(mut command: Command, timeout: Duration) -> Result<Report> {
+pub(super) fn with_session<T: Send + 'static>(
+	mut command: Command,
+	timeout: u16,
+	action: impl FnOnce(&mut Session, Report) -> Result<T> + Send + 'static,
+) -> Result<T> {
+	if !(1..=120).contains(&timeout) {
+		return Err("--timeout debe estar entre 1 y 120 segundos.".into());
+	}
 	let mut child = command.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn()?;
 	let stdin = child.stdin.take().ok_or("Falta stdin de MCP.")?;
 	let stdout = child.stdout.take().ok_or("Falta stdout de MCP.")?;
 	let (tx, rx) = mpsc::channel();
 	let worker = std::thread::spawn(move || {
-		let report = Session {
+		let mut session = Session {
 			stdin,
 			stdout: BufReader::new(stdout),
-		}
-		.discover()
-		.map_err(|err| err.to_string());
-		let _ = tx.send(report);
+			next_id: 1,
+		};
+		let result = session.discover().and_then(|report| action(&mut session, report));
+		let _ = tx.send(result.map_err(|err| err.to_string()));
 	});
-	let result = rx.recv_timeout(timeout);
+	let result = rx.recv_timeout(Duration::from_secs(u64::from(timeout)));
 	// Closing stdin normally terminates a stdio transport. Allow it to exit
 	// on EOF before cleaning up a stalled process, including on malformed replies.
 	if result.is_ok() {
@@ -138,14 +163,15 @@ fn probe(mut command: Command, timeout: Duration) -> Result<Report> {
 	match result {
 		Ok(Ok(report)) => Ok(report),
 		Ok(Err(message)) => Err(format!("{message} ({status}).").into()),
-		Err(mpsc::RecvTimeoutError::Timeout) => Err(format!("Sin respuesta MCP en {} s.", timeout.as_secs()).into()),
+		Err(mpsc::RecvTimeoutError::Timeout) => Err(format!("Sin respuesta MCP en {timeout} s.").into()),
 		Err(mpsc::RecvTimeoutError::Disconnected) => Err("Se interrumpió la consulta MCP.".into()),
 	}
 }
 
-struct Session {
+pub(super) struct Session {
 	stdin: ChildStdin,
 	stdout: BufReader<ChildStdout>,
+	next_id: u32,
 }
 
 impl Session {
@@ -155,7 +181,13 @@ impl Session {
 		Ok(())
 	}
 
-	fn request(&mut self, id: u32, method: &str, params: &Value) -> Result<Value> {
+	pub(super) fn call(&mut self, name: &str, arguments: &Value) -> Result<Value> {
+		self.request("tools/call", &json!({ "name": name, "arguments": arguments }))
+	}
+
+	fn request(&mut self, method: &str, params: &Value) -> Result<Value> {
+		let id = self.next_id;
+		self.next_id += 1;
 		self.send(&json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }))?;
 		loop {
 			let mut line = String::new();
@@ -186,6 +218,10 @@ impl Session {
 			}
 			if let Some(error) = reply.get("error") {
 				let reason = error["message"].as_str().unwrap_or("Error del servidor");
+				// Tool errors can include headers, local paths and remote HTTP bodies.
+				if method == "tools/call" {
+					return Err(super::assets::failure(reason).into());
+				}
 				return Err(format!("{method}: {}", reason.escape_default()).into());
 			}
 			return reply
@@ -197,7 +233,6 @@ impl Session {
 
 	fn discover(&mut self) -> Result<Report> {
 		let initialized = self.request(
-			1,
 			"initialize",
 			&json!({
 				"protocolVersion": PROTOCOL,
@@ -216,10 +251,14 @@ impl Session {
 			.ok_or("Falta el nombre del servidor MCP.")?;
 		self.send(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }))?;
 		let mut tools = Vec::new();
+		let mut cloud_input = None;
 		let mut params = json!({});
-		for id in 2..=33 {
-			let page = self.request(id, "tools/list", &params)?;
+		for _ in 0..32 {
+			let page = self.request("tools/list", &params)?;
 			for tool in page["tools"].as_array().ok_or("Lista de herramientas MCP inválida.")? {
+				if tool["name"] == "open_cloud_invoke" {
+					cloud_input = tool.get("inputSchema").cloned();
+				}
 				tools.push(
 					tool["name"]
 						.as_str()
@@ -236,6 +275,7 @@ impl Session {
 					server: server.into(),
 					protocol: protocol.into(),
 					tools,
+					cloud_input,
 				});
 			};
 			params = json!({ "cursor": cursor });

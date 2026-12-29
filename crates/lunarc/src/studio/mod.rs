@@ -1,5 +1,6 @@
 //! Configure the built-in Roblox Studio MCP server and connect over stdio.
 
+mod assets;
 pub mod audit;
 mod client;
 pub mod open;
@@ -61,6 +62,12 @@ enum Action {
 	Repair(audit::Repair),
 	/// Inicia una conexión y enumera herramientas sin ejecutarlas.
 	Test(probe::Test),
+	/// Enumera ventanas, nombres e identificadores de Studio.
+	Studios(assets::Connection),
+	/// Revisa un modelo o autoriza una única subida permanente con --apply.
+	Upload(assets::Upload),
+	/// Consulta una operación de subida sin enviar otro archivo.
+	Operation(assets::Operation),
 	/// Imprime la entrada de configuración para un cliente MCP.
 	Config(Client),
 	/// Inicia el transporte MCP por entrada y salida estándar.
@@ -114,6 +121,9 @@ impl Mcp {
 			Action::Status(options) => return status(&options.project.root()?, &options),
 			Action::Repair(repair) => repair.run()?,
 			Action::Test(test) => return test.run(),
+			Action::Studios(connection) => return connection.studios(),
+			Action::Upload(upload) => return upload.run(),
+			Action::Operation(operation) => return operation.run(),
 			Action::Config(client) => {
 				let root = client.project.root()?;
 				write!(io::stdout(), "{}", client::config(&root, &client.format)?)?;

@@ -30,6 +30,9 @@ Uso desde Linux
   lunarc mcp repair --client CLIENTE      Revisa las rutas tras una mudanza. Aplica con --apply
   lunarc mcp test [PROYECTO] [--json]     Consulta el servidor sin ejecutar herramientas
     --require-tool NOMBRE                 Comprueba si el servidor ofrece esa herramienta
+  lunarc mcp studios [PROYECTO]            Lista las ventanas y sus identificadores
+  lunarc mcp upload MODELO [--check]       Revisa el archivo o consulta permisos sin subirlo
+  lunarc mcp operation ID --studio-id ID   Consulta el estado de una subida anterior
   lunarc tunnel [PROYECTO] [--host EQUIPO] Reenvía Rojo al equipo remoto de Studio
   lunarc list [PROYECTO] [--json]         Muestra los mapas, salidas y puertos declarados
   lunarc dev [PROYECTO] [LUGAR [PUERTO]]  Compila al guardar y sincroniza con Rojo
