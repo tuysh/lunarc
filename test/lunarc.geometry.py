@@ -2,11 +2,18 @@
 import sys
 from pathlib import Path
 
+import bpy
 import numpy as np
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(sys.argv[-1]).resolve()))
 import map_geometry as geom
+
+# Blender 4.0 has the API, but the array starts empty on a fresh mesh.
+cube = bpy.context.object
+corners = geom.corner_normals(cube.data)
+assert corners.shape == (len(cube.data.loops), 3)
+assert np.allclose(np.linalg.norm(corners, axis=1), 1.0)
 
 positions = np.array([[[0, 0, 0], [2, 0, 0], [1, 1, 0]], [[0, 2, 0], [1, 1, 0], [2, 2, 0]]], dtype=float)
 normals = np.tile([0.0, 0.0, 1.0], (2, 3, 1))
