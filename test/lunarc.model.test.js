@@ -499,6 +499,7 @@ test("map detects shape changes at constant counts and preserves smooth normals 
 		assert.equal(run.status, 0, run.stderr + run.stdout);
 	};
 	fixture("lunarc.geometry.py", path.resolve(import.meta.dirname, "../crates/lunarc/templates/model"));
+	fixture("lunarc.inputs.py", path.resolve(import.meta.dirname, "../crates/lunarc/templates/model"));
 	fixture("lunarc.fidelity.py", dir);
 	const optional = (name, ...extra) => ["model", "map", name + ".blend", "--json", "-o", name, ...extra];
 	assert.match(cli(["model", "map", "curve.blend", "--dry-run", "--json"], options).stdout, /convert-curves/);

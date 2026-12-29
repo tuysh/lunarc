@@ -40,7 +40,7 @@ def duplicate(material, source_uv):
             elif node.type == "TEX_COORD":
                 for link in list(node.outputs["UV"].links):
                     tree.links.new(uv.outputs[0], link.to_socket)
-            elif node.type == "NORMAL_MAP" and not node.uv_map:
+            elif node.type in {"NORMAL_MAP", "UVMAP"} and not node.uv_map:
                 node.uv_map = source_uv
     return result
 
