@@ -14,7 +14,7 @@ También puedes [ir de una traza a la línea original](lunarc.md#ir-de-output-a-
 
 Desde `v0.6.0`, las [reglas para lugares empaquetados](lunarc.md#reglas-para-el-lugar-empaquetado) permiten comprobar clases, rutas, scripts privados y límites de bytes. Las pruebas mueven y duplican un módulo fuera del servidor y validan archivos guardados con nombres de instancia repetidos. La [reparación del cliente MCP](studio.md#si-cambias-el-proyecto-o-lunarc-de-carpeta) cubre los cambios de ruta sin reutilizar conexiones SSH.
 
-La [sincronización protegida](lunarc.md#mantener-la-última-revisión-válida) mantiene la última revisión válida de Luau. Las pruebas consultan el árbol de dos servidores de Rojo antes y después de guardar un error, corregirlo y mover archivos.
+Desde `v0.7.0`, la [sincronización protegida](lunarc.md#mantener-la-última-revisión-válida) mantiene la última revisión válida de Luau. Las pruebas consultan el árbol de dos servidores de Rojo antes y después de guardar un error, corregirlo y mover archivos.
 
 El [informe visual sin conexión](lunarc.md#informe-visual-sin-conexión) permite localizar cambios y repeticiones en un lugar. Incluye búsqueda por ruta, filtros por servicio y un modo resumido que omite los nombres de las instancias.
 
