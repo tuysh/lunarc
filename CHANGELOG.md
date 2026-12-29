@@ -4,6 +4,20 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.25.0] - 2026-12-29
+
+Para empezar con Luau sigue la [guía del paquete portátil](docs/portatil.md). Si ya tienes un clon, actualiza con `git pull --ff-only` y `./lunarc setup`. La edición completa sigue incluyendo Sloptor.
+
+### Añadido
+
+- [Distribución de Luau para Linux x86‑64 y ARM64](docs/portatil.md#descargar-y-comprobar) con gestor estático, scripts, 19 skills y MCP local. El instalador verifica el gestor y la arquitectura antes de instalar Rojo, Lune y Luau LSP. Admite descargas oficiales y reutilización sin conexión.
+- El [empaquetador](scripts/lunarc/portable/build.py) genera archivos `.tar.gz` con huellas internas y externas, información de la compilación y avisos de licencias. Su salida JSON incluye el tamaño y la huella de cada paquete.
+- `lunarc doctor --json` y la herramienta MCP `lunarc_project` indican en `installation` la edición portátil, la preferencia de Luau y la disponibilidad de la traducción de trazas a TypeScript.
+
+### Cambiado
+
+- Al importar sin indicar el lenguaje, la instalación ligera propone Luau si falta `tsconfig.json`. Para importar un proyecto de TypeScript sin ese archivo indica `lunarc init --language typescript`.
+
 ## [v0.24.0] - 2026-12-29
 
 Actualiza con `git pull --ff-only` y `./lunarc setup`. Para ver las herramientas de tu proyecto ejecuta `lunarc agent --list`. Puedes renovar la guía principal con `lunarc skills install --only lunarc-dev --update`.
@@ -330,7 +344,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.24.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.25.0...dev
+[v0.25.0]: https://github.com/tuysh/lunarc/compare/v0.24.0...v0.25.0
 [v0.24.0]: https://github.com/tuysh/lunarc/compare/v0.23.0...v0.24.0
 [v0.23.0]: https://github.com/tuysh/lunarc/compare/v0.22.0...v0.23.0
 [v0.22.0]: https://github.com/tuysh/lunarc/compare/v0.21.0...v0.22.0
