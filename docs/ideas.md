@@ -14,6 +14,8 @@ También puedes [ir de una traza a la línea original](lunarc.md#ir-de-output-a-
 
 Desde `v0.6.0`, las [reglas para lugares empaquetados](lunarc.md#reglas-para-el-lugar-empaquetado) permiten comprobar clases, rutas, scripts privados y límites de bytes. Las pruebas mueven y duplican un módulo fuera del servidor y validan archivos guardados con nombres de instancia repetidos. La [reparación del cliente MCP](studio.md#si-cambias-el-proyecto-o-lunarc-de-carpeta) cubre los cambios de ruta sin reutilizar conexiones SSH.
 
+La [sincronización protegida](lunarc.md#mantener-la-última-revisión-válida) mantiene la última revisión válida de Luau. Las pruebas consultan el árbol de dos servidores de Rojo antes y después de guardar un error, corregirlo y mover archivos.
+
 ## Entender un juego sin abrir Studio
 
 - **Atribución de tamaño.** Detectar dependencias duplicadas entre mapas y atribuir un aumento de bytes al módulo correcto. Medir el rendimiento y la memoria en Play por separado.
@@ -22,6 +24,5 @@ Desde `v0.6.0`, las [reglas para lugares empaquetados](lunarc.md#reglas-para-el-
 
 ## Trabajar entre equipos
 
-- **Sincronizar la última revisión válida.** Servir a Rojo una copia temporal del último código que pasó las comprobaciones. Provocar un error de sintaxis, verificar que el juego conserva la revisión anterior y corregir el archivo sin reiniciar la sesión.
 - **Ensayo de desconexión.** Arrancar dos servidores de Rojo y un servidor MCP de prueba en el propio equipo, interrumpir el túnel y comprobar que todos los procesos y puertos se liberan. El resultado debe identificar qué fase falló.
 - **Historial visual de un lugar.** Comparar los inventarios de dos compilaciones en un informe local. Detectar script añadido, movido, desactivado o editado sin incluir su código fuente en el informe.

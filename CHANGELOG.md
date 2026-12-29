@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- `lunarc dev --safe-sync` conserva en Rojo la última revisión válida de Luau ante errores de sintaxis, empaquetado o contrato. Admite varios mapas con rutas en el TOML y se integra con el mapa del editor, el túnel SSH y las tareas de VS Code.
+
 ## [v0.6.0] - 2026-12-29
 
 Para actualizar, ejecuta `git pull --ff-only` y repite `./lunarc setup` con las opciones de tu instalación. Los proyectos existentes pueden seguir usando su manifiesto actual. Para probar el autocompletado en una sesión de Bash, usa `source <(lunarc completion bash)`.

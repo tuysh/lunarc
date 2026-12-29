@@ -30,7 +30,9 @@ test("VS Code tasks are opt-in, portable, and use the selected place without a s
 	}
 	assert.deepEqual(tasks.filter((task) => task.args[0] === "dev").map((task) => task.args), [
 		["dev", "lobby", "--build", "--sourcemap"],
+		["dev", "lobby", "--build", "--sourcemap", "--safe-sync"],
 		["dev", "game", "--build", "--sourcemap"],
+		["dev", "game", "--build", "--sourcemap", "--safe-sync"],
 	]);
 	const settings = files[".vscode/settings.json"];
 	assert.equal(settings["luau-lsp.sourcemap.autogenerate"], false);
@@ -55,6 +57,7 @@ test("editor and MCP files are independent, existing settings and symlinks are p
 	const settings = JSON.parse(read("game/.vscode/settings.json"));
 	assert.equal(settings["typescript.tsdk"], "node_modules/typescript/lib");
 	assert(!JSON.parse(read("game/.vscode/tasks.json")).tasks.some((task) => task.args.includes("analyze")));
+	assert(!JSON.parse(read("game/.vscode/tasks.json")).tasks.some((task) => task.args.includes("--safe-sync")));
 	write("game/.vscode/settings.json", "// my config");
 	fs.unlinkSync(file("game/.vscode/tasks.json"));
 	fs.symlinkSync(file("target"), file("game/.vscode/tasks.json"));

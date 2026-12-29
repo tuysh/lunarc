@@ -179,7 +179,8 @@ impl New {
 		writeln!(io::stdout(), "\nCreado {name} en {}", folder.canonicalize()?.display())?;
 		studio.apply(&folder)?;
 		if let Some(editor) = self.editor {
-			editor.configure(&folder, language, places, false)?;
+			let aliases: Vec<_> = places.iter().map(|&alias| (alias, true)).collect();
+			editor.configure(&folder, language, &aliases, false)?;
 		}
 		if install {
 			install_dependencies(&folder)?;

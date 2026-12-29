@@ -13,6 +13,7 @@ mod manifest;
 mod prompt;
 mod rojo;
 mod runner;
+mod safe_sync;
 mod scaffold;
 mod shell;
 mod sourcemap;

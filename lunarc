@@ -29,6 +29,7 @@ Uso desde Linux
   lunarc list [PROYECTO] [--json]         Muestra los mapas, salidas y puertos declarados
   lunarc dev [PROYECTO] [LUGAR [PUERTO]]  Compila al guardar y sincroniza con Rojo
     --build --open --sourcemap --auto-port --tunnel [--host EQUIPO]   Consulta lunarc dev --help
+    --safe-sync                            En Luau, sirve la última revisión validada
   lunarc build PROYECTO [LUGAR ...]       Compila una vez y empaqueta los lugares indicados
   lunarc compile PROYECTO                 Genera solo Luau
   lunarc check PROYECTO [--watch] [--json]  Comprueba tipos de TypeScript o sintaxis de Luau

@@ -143,7 +143,7 @@ impl Inputs {
 			{
 				self.compiler_project(path)?
 			} else {
-				let value = tree(config, &config.places)?;
+				let value = tree(config, &config.places, config.project.mount_root())?;
 				self.compiler_file(Path::new(".lunarc-compiler.project.json"), &value)?
 			};
 			command.arg("--rojo").arg(project);
@@ -152,25 +152,15 @@ impl Inputs {
 	}
 
 	pub fn rojo_task(&mut self, config: &Config, place: &Place, task: RojoTask<'_>) -> Result<Command> {
-		let mut command = Command::new(std::env::var_os("LUNARC_ROJO").unwrap_or_else(|| "rojo".into()));
 		let file = self.rojo(config, place)?;
-		match task {
-			RojoTask::Serve(port) => command
-				.arg("serve")
-				.arg(file)
-				.args(["--address", "127.0.0.1", "--port"])
-				.arg(port.to_string()),
-			RojoTask::Build(output) => command.arg("build").arg(file).arg("-o").arg(output),
-		};
-		Ok(command)
+		Ok(rojo_command(&file, task))
 	}
 
 	pub fn rojo(&mut self, config: &Config, place: &Place) -> Result<PathBuf> {
 		if let Layout::File(file) = &place.layout {
 			return Ok(file.clone());
 		}
-		let mut value = tree(config, std::slice::from_ref(place))?;
-		value["name"] = json!(format!("{}-{}", config.name(), place.alias));
+		let value = project_at(config, place, config.project.mount_root())?;
 		self.temporary_json(".lunarc-", ".project.json", &value)
 	}
 
@@ -181,6 +171,25 @@ impl Inputs {
 		self.files.push(file.into_temp_path());
 		Ok(name)
 	}
+}
+
+pub fn rojo_command(file: &Path, task: RojoTask<'_>) -> Command {
+	let mut command = Command::new(std::env::var_os("LUNARC_ROJO").unwrap_or_else(|| "rojo".into()));
+	match task {
+		RojoTask::Serve(port) => command
+			.arg("serve")
+			.arg(file)
+			.args(["--address", "127.0.0.1", "--port"])
+			.arg(port.to_string()),
+		RojoTask::Build(output) => command.arg("build").arg(file).arg("-o").arg(output),
+	};
+	command
+}
+
+pub fn project_at(config: &Config, place: &Place, output: &Path) -> Result<Value> {
+	let mut value = tree(config, std::slice::from_ref(place), output)?;
+	value["name"] = json!(format!("{}-{}", config.name(), place.alias));
+	Ok(value)
 }
 
 // Only the compiler needs a combined view. Rojo always receives each original
@@ -225,13 +234,12 @@ pub fn validate_trees(config: &Config) -> Result<()> {
 		&& config.compiler.rojo.is_none()
 		&& !project_file("default").is_file()
 	{
-		tree(config, &config.places)?;
+		tree(config, &config.places, config.project.mount_root())?;
 	}
 	Ok(())
 }
 
-fn tree(config: &Config, places: &[Place]) -> Result<Value> {
-	let output = config.project.mount_root();
+fn tree(config: &Config, places: &[Place], output: &Path) -> Result<Value> {
 	let mut root = json!({ "$className": "DataModel" });
 	if config.project.language == Language::Typescript && places.iter().any(|p| matches!(p.layout, Layout::Paths(_))) {
 		root["ReplicatedStorage"] = json!({"rbxts_include": {

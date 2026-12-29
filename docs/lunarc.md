@@ -97,7 +97,7 @@ Abre `dist/lobby.rbxlx` en Studio y conecta Rojo. Al modificar `src/shared/confi
 
 - `check` y `compile` usan el compilador de Lune para revisar la sintaxis de `.lua` y `.luau` sin ejecutarlos. Se omiten declaraciones `.d.luau`, enlaces simbólicos y carpetas de herramientas. Para comprobar tipos de Roblox, usa `lunarc analyze`.
 - `check --watch` y `watch` revisan cambios al guardar. Con `--json` emiten eventos `buildStart`, `buildEnd` y `watching`, uno por línea. Un diagnóstico incluye archivo, línea y mensaje. La columna se indica como 1 porque Lune solo informa de la línea.
-- `build` comprueba la sintaxis antes de empaquetar. `dev` mantiene Rojo y el diagnóstico en vivo. Rojo sincroniza incluso los cambios con errores durante la sesión. `serve` abre solo Rojo.
+- `build` comprueba la sintaxis antes de empaquetar. `dev` mantiene Rojo y el diagnóstico en vivo. De forma predeterminada Rojo sincroniza incluso los cambios con errores. Con [`--safe-sync`](#mantener-la-última-revisión-válida) puedes retener los borradores con errores. `serve` abre solo Rojo.
 - Para importar Luau existente, usa `lunarc init --language luau`. Se conservan todos los proyectos de Rojo de la raíz, incluido `default.project.json`. Si tienes un proyecto de Rojo sin carpeta `src`, la comprobación parte de `.`. Ajusta `project.source` para limitar su alcance.
 - Sin proyectos de Rojo, `init` reconoce `src/server`, `src/client` y `src/shared`. Si faltan los tres, monta `src` en `ServerStorage.Source`. Revisa las rutas antes de sincronizar para mantener privado el código del servidor.
 
@@ -119,7 +119,27 @@ Ejecuta una de las líneas y detén la sesión con Ctrl+C. Sin alias, `dev` abre
 - `--auto-port` elige puertos temporales solo para los que ya estén ocupados en Linux. Usa los puertos que muestra la sesión. `lunarc list` y `doctor --live` siguen consultando el TOML original. Puedes trabajar así en dos copias del juego.
 - `--tunnel` espera a que cada mapa de Rojo responda antes de iniciar SSH. Si se interrumpe el túnel, también se detienen el compilador y los servidores. Consulta la [guía de Studio remoto](studio.md#studio-en-otro-equipo).
 
-`serve` admite las mismas opciones salvo `--build`, `--open` y `--launcher`. Utiliza los archivos existentes sin arrancar el compilador.
+`serve` admite las mismas opciones salvo `--build`, `--open`, `--launcher` y `--safe-sync`. Utiliza los archivos existentes sin arrancar el compilador.
+
+### Mantener la última revisión válida
+
+Si prefieres terminar una función antes de que Rojo reciba el cambio, inicia un proyecto de Luau con sincronización protegida.
+
+```bash
+lunarc new islas --language luau --template tutorial --yes
+cd islas
+lunarc dev main --safe-sync --build --sourcemap
+```
+
+Para probarla, escribe `if then` al principio de `src/shared/config.luau` y guarda. Lunarc indica el archivo y la línea, y Rojo sigue sirviendo la revisión anterior. Corrige la sintaxis y vuelve a guardar. Verás el número de la nueva revisión en la terminal. La sesión conserva el puerto y la conexión con el plugin.
+
+En cada revisión, Lunarc copia la carpeta de fuentes, comprueba la sintaxis y empaqueta temporalmente los mapas seleccionados. Revisa los scripts del lugar y las [reglas de cada mapa](#reglas-para-el-lugar-empaquetado). Solo actualiza los proyectos servidos si pasan todos. Si falla la revisión inicial, detiene el arranque antes de abrir los puertos. Cuando llega otra edición durante la comprobación, vuelve a revisar los archivos. `--sourcemap` sigue la revisión válida y apunta a tus archivos originales.
+
+- Selecciona Luau con una subcarpeta de fuentes, por ejemplo `src`, y declara las rutas en `[rojo.MAPA.paths]`. Guarda los lugares de `--build` fuera de la carpeta de fuentes. Los archivos de `dist/` solo se escriben al arrancar con `--build` o `--open`.
+- Se excluyen las carpetas de herramientas como `.git`, `.lunarc` y `node_modules`. Los enlaces simbólicos, archivos especiales y proyectos de Rojo anidados impiden validar una revisión. Para TypeScript o proyectos `.project.json` usa `lunarc dev`.
+- La copia y el empaquetado añaden trabajo al guardar. Lunarc mantiene temporalmente hasta dos revisiones y la candidata en una carpeta privada. Ctrl+C elimina las copias. Usa `TMPDIR` fuera de las fuentes y con espacio para los lugares temporales.
+- Para llevar cambios de Studio a las fuentes, guarda una copia del lugar y revisa [`syncback`](#revisar-cambios-guardados-en-studio). Los cambios que hagas en las copias temporales se perderán al cerrar la sesión.
+- La sincronización protegida deja los tipos y las pruebas para `lunarc verify`. Comprueba el funcionamiento en Play.
 
 ## Tipos de Roblox y mapas del editor
 
@@ -147,6 +167,7 @@ lunarc editor vscode               # Crea los archivos que falten en .vscode/
 En la paleta de VS Code busca **Tareas → Ejecutar tarea** y elige una opción de Lunarc.
 
 - **Desarrollar** empaqueta el lugar elegido, mantiene Rojo y actualiza el mapa del editor. Con **Mapa del editor** puedes generar el mapa una sola vez. Si cambias de lugar, termina la sesión anterior antes de iniciar otra.
+- **Sincronización protegida** ejecuta esa sesión con `--safe-sync` en mapas de Luau con rutas en el TOML.
 - **Comprobar** y, en Luau, **Analizar tipos de Roblox** envían diagnósticos al panel de problemas. **Localizar archivo activo** muestra sus rutas en Roblox. En TypeScript, primero genera el Luau con una compilación o una sesión de desarrollo.
 - **Empaquetar** y **Pruebas** son las tareas predeterminadas de compilación y pruebas. Revisa los scripts de un proyecto importado antes de ejecutar las pruebas.
 

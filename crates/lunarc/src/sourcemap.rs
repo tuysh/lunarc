@@ -51,14 +51,14 @@ pub struct Node {
 impl Node {
 	// Rojo's relative paths are relative to its project file. Ask for absolute
 	// paths first so nested .project.json files work from the game root too.
-	fn relative(&mut self, root: &Path) {
+	fn remap(&mut self, root: &Path, prefix: &Path) {
 		for path in &mut self.file_paths {
 			if let Ok(relative) = path.strip_prefix(root) {
-				*path = relative.to_owned();
+				*path = prefix.join(relative);
 			}
 		}
 		for child in &mut self.children {
-			child.relative(root);
+			child.remap(root, prefix);
 		}
 	}
 
@@ -112,25 +112,37 @@ fn command(file: &Path) -> Command {
 	command
 }
 
-fn parse(bytes: &[u8], place: &Place) -> Result<Node> {
+fn parse(bytes: &[u8], place: &Place, snapshot: Option<(&Path, &Path)>) -> Result<Node> {
 	let mut node: Node =
 		serde_json::from_slice(bytes).map_err(|e| format!("Sourcemap de {} inválido: {e}", place.alias))?;
 	if matches!(place.layout, Layout::Paths(_)) {
 		// The temporary .project.json only exists while the generator is alive.
 		node.file_paths = vec![PathBuf::from("lunarc.toml")];
 	}
-	node.relative(&env::current_dir()?);
+	if let Some((source, original)) = snapshot {
+		node.remap(source, original);
+	}
+	node.remap(&env::current_dir()?, Path::new(""));
 	Ok(node)
 }
 
 pub fn read(config: &Config, place: &Place) -> Result<Node> {
 	let mut inputs = Inputs::default();
 	let file = inputs.rojo(config, place)?;
-	let output = command(&file).stderr(Stdio::inherit()).output()?;
+	read_file(&file, place, None)
+}
+
+fn read_file(file: &Path, place: &Place, snapshot: Option<(&Path, &Path)>) -> Result<Node> {
+	let output = command(file).stderr(Stdio::inherit()).output()?;
 	if !output.status.success() {
 		return Err(format!("Rojo no pudo leer {}. Comprueba las rutas del mapa.", place.alias).into());
 	}
-	parse(&output.stdout, place)
+	parse(&output.stdout, place, snapshot)
+}
+
+pub fn write_snapshot(file: &Path, place: &Place, source: &Path, original: &Path) -> Result<()> {
+	let node = read_file(file, place, Some((source, original)))?;
+	emit(&node, true)
 }
 
 fn emit(node: &Node, write: bool) -> Result<()> {
@@ -204,7 +216,7 @@ impl<'a> Watch<'a> {
 
 	pub fn update(&self, write: bool) -> Result<()> {
 		if let Ok(line) = self.lines.try_recv() {
-			emit(&parse(line?.as_bytes(), self.place)?, write)?;
+			emit(&parse(line?.as_bytes(), self.place, None)?, write)?;
 		}
 		Ok(())
 	}

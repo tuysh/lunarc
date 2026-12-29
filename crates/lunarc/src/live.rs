@@ -20,6 +20,9 @@ pub struct Dev {
 	/// Empaqueta los lugares seleccionados una vez antes de abrir Rojo.
 	#[usage(long)]
 	build: bool,
+	/// En Luau con rutas en el TOML, entrega a Rojo solo revisiones que pasan sintaxis, empaquetado y contratos.
+	#[usage(long)]
+	safe_sync: bool,
 	/// Empaqueta un mapa y abre Studio local cuando Rojo esté listo.
 	#[usage(long)]
 	open: bool,
@@ -66,16 +69,16 @@ impl Dev {
 		} else {
 			Mode::Watch
 		};
-		self.session.launch(mode)
+		self.session.launch(mode, self.safe_sync)
 	}
 }
 
 impl Session {
 	pub fn serve(self) -> Result<u8> {
-		self.launch(Mode::Serve)
+		self.launch(Mode::Serve, false)
 	}
 
-	fn launch(self, mode: Mode) -> Result<u8> {
+	fn launch(self, mode: Mode, safe_sync: bool) -> Result<u8> {
 		if !self.tunnel && self.target.is_explicit() {
 			return Err("Usa --tunnel junto con --host para iniciar SSH.".into());
 		}
@@ -125,28 +128,40 @@ impl Session {
 
 		let mut inputs = Inputs::default();
 		let mut commands = Vec::new();
-		for (place, &local) in places.iter().zip(&ports) {
-			commands.push(inputs.rojo_task(&config, place, crate::inputs::RojoTask::Serve(local))?);
-		}
 		let build = matches!(mode, Mode::Build | Mode::Open(_));
-		if !matches!(mode, Mode::Serve) {
-			let status = prepare(&config, &mut inputs, &mut commands, build)?;
+		let mut guard = safe_sync
+			.then(|| crate::safe_sync::Guard::new(&config, &places, self.sourcemap))
+			.transpose()?;
+		if let Some(guard) = &mut guard {
+			let status = guard.start(&ports, build, &mut commands)?;
 			if status != 0 {
 				return Ok(status);
+			}
+		} else {
+			for (place, &local) in places.iter().zip(&ports) {
+				commands.push(inputs.rojo_task(&config, place, crate::inputs::RojoTask::Serve(local))?);
+			}
+			if !matches!(mode, Mode::Serve) {
+				let status = prepare(&config, &mut inputs, &mut commands, build)?;
+				if status != 0 {
+					return Ok(status);
+				}
+			}
+			if build {
+				let status = package(&config, &places, &mut inputs)?;
+				if status != 0 {
+					return Ok(status);
+				}
 			}
 		}
 		if build {
-			let status = package(&config, &places, &mut inputs)?;
-			if status != 0 {
-				return Ok(status);
-			}
 			for place in &places {
 				writeln!(io::stderr(), "Abre en Studio · {}", root.join(&place.output).display())?;
 			}
 		}
 
 		let mut children = Processes::default();
-		let watch = if self.sourcemap {
+		let watch = if self.sourcemap && !safe_sync {
 			Some(sourcemap::Watch::start(&config, places[0], &mut inputs, &mut children)?)
 		} else {
 			None
@@ -158,7 +173,16 @@ impl Session {
 			}
 			children.start(command)?;
 		}
-		supervise(&config, &places, &ports, &mut children, watch.as_ref(), tunnel, launch)
+		let tick = || {
+			if let Some(watch) = &watch {
+				watch.update(true)?;
+			}
+			if let Some(guard) = &mut guard {
+				guard.update()?;
+			}
+			Ok(())
+		};
+		supervise(&config, &places, &ports, &mut children, tick, tunnel, launch)
 	}
 }
 
@@ -195,7 +219,7 @@ fn supervise(
 	places: &[&Place],
 	ports: &[u16],
 	children: &mut Processes,
-	watch: Option<&sourcemap::Watch<'_>>,
+	mut tick: impl FnMut() -> Result<()>,
 	mut tunnel: Option<Command>,
 	mut launch: Option<Command>,
 ) -> Result<u8> {
@@ -210,9 +234,7 @@ fn supervise(
 			writeln!(io::stderr(), "Terminó el túnel SSH. Se detiene la sesión de Rojo.")?;
 			return Ok(code);
 		}
-		if let Some(watch) = watch {
-			watch.update(true)?;
-		}
+		tick()?;
 		if !pending.is_empty() {
 			for i in (0..pending.len()).rev() {
 				let (place, port) = pending[i];

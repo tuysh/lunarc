@@ -189,7 +189,7 @@ fn relative(path: &Path, field: &str) -> Result<()> {
 
 // Resolve existing ancestors as well, so two output names cannot point at the
 // same destination through symlinks or write outside the project.
-fn destination(path: &Path, field: &str) -> Result<PathBuf> {
+pub fn destination(path: &Path, field: &str) -> Result<PathBuf> {
 	relative(path, field)?;
 	let root = env::current_dir()?;
 	let mut full = root.clone();

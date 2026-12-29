@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use tempfile::NamedTempFile;
 
 use crate::Result;
-use crate::manifest::{Config, Language, ProjectDir};
+use crate::manifest::{Config, Language, Layout, ProjectDir};
 
 #[derive(Clone, Copy, Debug, usage_rs::ValueEnum)]
 pub enum Kind {
@@ -32,7 +32,14 @@ impl Editor {
 	pub fn run(&self) -> Result<u8> {
 		env::set_current_dir(self.project.root()?)?;
 		let config = Config::load()?;
-		let aliases: Vec<_> = config.places.iter().map(|place| place.alias.as_str()).collect();
+		let aliases: Vec<_> = config
+			.places
+			.iter()
+			.map(|place| {
+				let inline = matches!(place.layout, Layout::Paths(_)) && config.project.source() != Path::new(".");
+				(place.alias.as_str(), inline)
+			})
+			.collect();
 		self.kind
 			.configure(Path::new("."), config.project.language, &aliases, self.print)?;
 		Ok(0)
@@ -40,7 +47,7 @@ impl Editor {
 }
 
 impl Kind {
-	pub fn configure(self, root: &Path, language: Language, aliases: &[&str], print: bool) -> Result<()> {
+	pub fn configure(self, root: &Path, language: Language, aliases: &[(&str, bool)], print: bool) -> Result<()> {
 		let files = match self {
 			Self::Vscode => vscode(language, aliases),
 		};
@@ -122,7 +129,7 @@ fn task(label: &str, args: &[&str], problems: &Value) -> Value {
 	})
 }
 
-fn vscode(language: Language, aliases: &[&str]) -> [(&'static str, Value); 3] {
+fn vscode(language: Language, aliases: &[(&str, bool)]) -> [(&'static str, Value); 3] {
 	let syntax = diagnostics(language);
 	let mut inputs = Vec::new();
 	let mut tasks = vec![
@@ -156,12 +163,19 @@ fn vscode(language: Language, aliases: &[&str]) -> [(&'static str, Value); 3] {
 			tasks.push(task("Analizar tipos de Roblox", &["analyze"], &analysis_diagnostics()));
 		}
 	}
-	for alias in aliases {
+	for &(alias, inline) in aliases {
 		tasks.push(task(
 			&format!("Desarrollar · {alias}"),
 			&["dev", alias, "--build", "--sourcemap"],
 			&syntax,
 		));
+		if language == Language::Luau && inline {
+			tasks.push(task(
+				&format!("Sincronización protegida · {alias}"),
+				&["dev", alias, "--build", "--sourcemap", "--safe-sync"],
+				&syntax,
+			));
+		}
 		tasks.push(task(
 			&format!("Mapa del editor · {alias}"),
 			&["sourcemap", "--place", alias, "--write"],

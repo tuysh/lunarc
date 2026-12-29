@@ -164,3 +164,206 @@ test("live flags are validated before packaging and starting any session", (t) =
 	}
 	assert(!fs.existsSync(file("islas/dist")));
 });
+
+async function rojoReader(port) {
+	// Rojo 7.8 serializes the root ref as a 32-byte MessagePack str8.
+	const get = async (endpoint) => {
+		const response = await fetch("http://127.0.0.1:" + port + "/api/" + endpoint, { signal: AbortSignal.timeout(2500) });
+		assert.equal(response.status, 200);
+		return Buffer.from(await response.arrayBuffer()).toString("latin1");
+	};
+	const info = await get("rojo");
+	const root = info.match(/rootInstanceId\xd9 ([0-9a-f]{32})/)?.[1];
+	const session = info.match(/sessionId\xd9\$([0-9a-f-]{36})/)?.[1];
+	assert(root && session, info);
+	return async () => {
+		const state = await get("read/" + root);
+		assert(state.includes(session), "Rojo session changed");
+		return state;
+	};
+}
+
+test("safe sync keeps both real Rojo trees on the last valid snapshot and recovers without reconnecting", {
+	...live, timeout: 65000,
+}, async (t) => {
+	const { file, ok, read, write } = sandbox(t);
+	const port = await availablePair();
+	ok(["new", "islas", "--yes", "--language", "luau", "--template", "multiplace", "--port", String(port)]);
+	const manifest = read("islas/lunarc.toml").replace("game.rbxlx", "game.rbxl") + `
+[[contract.forbid]]
+place = "game"
+path = ["ReplicatedStorage", "Shared", "doNotShip"]
+`;
+	write("islas/lunarc.toml", manifest);
+	const tmp = file("private tmp");
+	fs.mkdirSync(tmp);
+	const mod = "islas/src/shared/config.luau";
+	const valid = version => 'return { projectName = "LUNARC_MARK_' + version + '" }\n';
+	write(mod, valid(1));
+	const dev = session(file("islas"), ["dev", "--safe-sync", "--build"], { TMPDIR: tmp });
+	const initial = file("islas/dist/lobby.rbxlx");
+	try {
+		await dev.wait(log => log.includes("Conecta el plugin"));
+		const readers = await Promise.all([port, port + 1].map(rojoReader));
+		const served = async () => Promise.all(readers.map((reader) => reader()));
+		const contains = async version => (await served()).every(s => s.includes("LUNARC_MARK_" + version));
+		assert(await contains(1));
+		assert(fs.existsSync(file("islas/dist/game.rbxl")));
+		assert(fs.readFileSync(initial, "utf8").includes("LUNARC_MARK_1"));
+		const folders = fs.readdirSync(tmp).filter(p => p.startsWith("lunarc-sync-"));
+		assert.equal(folders.length, 1);
+		const root = file("private tmp", folders[0]);
+		assert.equal(fs.statSync(root).mode & 0o077, 0);
+
+		// The other map must not receive the otherwise valid edit either.
+		write(mod, valid(2));
+		write("islas/src/game/server/broken.server.luau", 'if then\n');
+		await dev.wait(log => log.includes("Rojo conserva la revisión 1"));
+		assert.match(dev.log(), /src\/game\/server\/broken.server.luau:1:1/);
+		assert(await contains(1));
+		assert(!(await contains(2)));
+		fs.unlinkSync(file("islas/src/game/server/broken.server.luau"));
+		await dev.wait(() => contains(2));
+
+		write(mod, valid(3));
+		write("islas/src/shared/doNotShip.luau", 'return "MUST_NEVER_SYNC"\n');
+		await dev.wait(log => log.includes("contract.forbid") && log.includes("Rojo conserva la revisión 2"));
+		assert(await contains(2));
+		assert((await served()).every(s => !s.includes("MUST_NEVER_SYNC")));
+		fs.renameSync(file("islas/src/shared/doNotShip.luau"), file("islas/src/shared/new.luau"));
+		write("islas/src/shared/new.luau", 'return "ADDED_AFTER_FIX"\n');
+		await dev.wait(() => contains(3));
+		assert((await served()).every(s => s.includes("ADDED_AFTER_FIX")));
+		fs.unlinkSync(file("islas/src/shared/new.luau"));
+		write(mod, valid(4));
+		await dev.wait(() => contains(4));
+		assert((await served()).every(s => !s.includes("ADDED_AFTER_FIX")));
+
+		write("outside", 'return "NOT_FOR_ROJO"\n');
+		fs.symlinkSync(file("outside"), file("islas/src/shared/link.luau"));
+		write(mod, valid(5));
+		await dev.wait(log => log.includes("no admite enlaces"));
+		assert(await contains(4));
+		assert((await served()).every(s => !s.includes("NOT_FOR_ROJO")));
+		fs.unlinkSync(file("islas/src/shared/link.luau"));
+		await dev.wait(() => contains(5));
+		assert(fs.readdirSync(root, { withFileTypes: true }).filter(p => p.isDirectory()).length <= 2);
+		assert.equal(read("islas/lunarc.toml"), manifest);
+		assert.equal(read(mod), valid(5));
+		assert(fs.readFileSync(initial, "utf8").includes("LUNARC_MARK_1"));
+	} finally {
+		await dev.stop();
+	}
+	assert.deepEqual(fs.readdirSync(tmp), []);
+	assert.deepEqual(fs.readdirSync(file("islas")).filter(p => p.startsWith(".lunarc-")), []);
+	for (const active of [port, port + 1]) (await reserve(active)).close();
+});
+
+test("safe sync never starts Rojo on initial syntax failures or external and nested source mounts", async (t) => {
+	const { file, cli, read, write, ok } = sandbox(t);
+	const port = await availablePair();
+	const args = ["dev", "demo", "--safe-sync", "--build"];
+	ok(["new", "demo", "--language", "luau", "--port", String(port), "--yes"]);
+	const manifest = read("demo/lunarc.toml");
+	write("demo/dist/main.rbxlx", "untouched");
+	write("demo/src/shared/test.luau", "not valid!");
+	const bad = cli(args);
+	assert.equal(bad.status, 1, bad.stderr);
+	assert.match(bad.stdout, /LuauSyntax/);
+	fs.unlinkSync(file("demo/src/shared/test.luau"));
+	write("demo/src/shared/default.project.jsonc", '{"tree":{"$path":"/outside"}}');
+	assert.match(cli(args).stderr, /proyectos de Rojo anidados/);
+	fs.unlinkSync(file("demo/src/shared/default.project.jsonc"));
+	write("demo/main.project.json", '{"name":"demo","tree":{"$className":"DataModel"}}');
+	write("demo/lunarc.toml", manifest.split("[rojo.main.paths]")[0]);
+	assert.match(cli(args).stderr, /Luau y rutas/);
+	write("demo/lunarc.toml", manifest.replace('language = "luau"', 'language = "typescript"'));
+	assert.match(cli(args).stderr, /Luau y rutas/);
+	write("demo/lunarc.toml", manifest.replace('source = "src"', 'source = "."'));
+	assert.match(cli(args).stderr, /subcarpeta/);
+	assert.equal(read("demo/dist/main.rbxlx"), "untouched");
+	(await reserve(port)).close();
+});
+
+test("safe sync keeps editor paths stable on metadata errors, atomic saves, rapid drafts and source root replacement", {
+	...live, timeout: 65000,
+}, async (t) => {
+	const { file, ok, read, write } = sandbox(t);
+	const port = await availablePair();
+	ok(["new", "tutorial", "--yes", "--language", "luau", "--editor", "vscode", "--template", "tutorial", "--port", String(port)]);
+	const cwd = file("tutorial");
+	const manifest = read("tutorial/lunarc.toml").replace('"src"', '"mis scripts"');
+	write("tutorial/lunarc.toml", manifest);
+	const src = "tutorial/mis scripts";
+	fs.renameSync(file("tutorial/src"), file(src));
+	const tmp = file("tutorial/work tmp");
+	fs.mkdirSync(tmp);
+	const task = JSON.parse(read("tutorial/.vscode/tasks.json")).tasks.find(t => t.args.includes("--safe-sync"));
+	const dev = session(cwd, task.args, { TMPDIR: tmp });
+	const map = () => read("tutorial/.lunarc/sourcemap.json");
+	try {
+		await dev.wait(log => log.includes("Conecta el plugin"));
+		const state = await rojoReader(port);
+		const original = map();
+		assert.match(original, /mis scripts\/shared\/config.luau/);
+		assert.doesNotMatch(original, /lunarc-sync-|work tmp|map-0.project.json/);
+		write(src + "/shared/config.meta.json", "{]");
+		write(src + "/shared/new.luau", 'return "KEEP_DRAFT"\n');
+		await dev.wait(log => log.includes("Rojo conserva la revisión 1"));
+		assert.equal(map(), original);
+		assert(!(await state()).includes("KEEP_DRAFT"));
+		fs.unlinkSync(file(src + "/shared/config.meta.json"));
+		await dev.wait(async () => (await state()).includes("KEEP_DRAFT"));
+		assert.match(map(), /mis scripts\/shared\/new.luau/);
+		for (let i = 0; i < 32; i++) {
+			write("temp-file", i === 31 ? 'return "FINAL_DRAFT"\n' : "this will not parse\n");
+			fs.renameSync(file("temp-file"), file(src + "/shared/new.luau"));
+		}
+		await dev.wait(async () => (await state()).includes("FINAL_DRAFT"));
+		fs.cpSync(file(src), file("replacement"), { recursive: true });
+		write("replacement/shared/new.luau", 'return "REPLACED_ROOT"\n');
+		fs.renameSync(file(src), file("previous"));
+		fs.renameSync(file("replacement"), file(src));
+		await dev.wait(async () => (await state()).includes("REPLACED_ROOT"));
+		write(src + "/shared/new.luau", 'return "STILL_WATCHING"\n');
+		await dev.wait(async () => (await state()).includes("STILL_WATCHING"));
+		assert.doesNotMatch(map(), /lunarc-sync-|work tmp|map-0.project.json/);
+	} finally {
+		await dev.stop();
+	}
+	assert.deepEqual(fs.readdirSync(tmp), []);
+	(await reserve(port)).close();
+});
+
+test("a newer save supersedes a snapshot while Rojo is still validating it", live, async (t) => {
+	const { file, ok, read, write } = sandbox(t);
+	const port = await availablePair();
+	ok(["new", "demo", "--yes", "--language", "luau", "--port", String(port)]);
+	const mod = "demo/src/shared/config.luau";
+	write(mod, 'return "ORIGINAL_CODE"\n');
+	// Make the edit deterministic by performing it immediately before the real build.
+	write("during build", `#!/usr/bin/env bash
+set -eu
+if [[ $1 == build && -f edit-pending ]]; then
+    mv edit-pending src/shared/config.luau
+fi
+exec rojo "$@"
+`, 0o755);
+	const dev = session(file("demo"), ["dev", "--safe-sync"], { LUNARC_ROJO: file("during build") });
+	try {
+		await dev.wait(log => log.includes("Conecta el plugin"));
+		const state = await rojoReader(port);
+		write("demo/edit-pending", "if then\n");
+		write(mod, 'return "OBSOLETE_CODE"\n');
+		await dev.wait(log => log.includes("Rojo conserva la revisión 1"));
+		assert.match(await state(), /ORIGINAL_CODE/);
+		assert.doesNotMatch(await state(), /OBSOLETE_CODE/);
+		assert.equal(read(mod), "if then\n");
+		write(mod, 'return "FIXED_CODE"\n');
+		await dev.wait(async () => (await state()).includes("FIXED_CODE"));
+		assert.match(dev.log(), /revisión 2 validada/);
+		assert(!fs.existsSync(file("demo/dist")));
+	} finally {
+		await dev.stop();
+	}
+});

@@ -1,4 +1,4 @@
-//! Check native Luau without executing it. Rojo watches the same sources directly.
+//! Check native Luau without executing it.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -89,7 +89,21 @@ fn compile(files: &[PathBuf]) -> Result<Vec<Diagnostic>> {
 	Ok(diagnostics)
 }
 
-pub fn pass(source: &Path, as_json: bool, changes: Option<&BTreeSet<PathBuf>>, mut out: impl Write) -> Result<u8> {
+pub fn pass(source: &Path, as_json: bool, changes: Option<&BTreeSet<PathBuf>>, out: impl Write) -> Result<u8> {
+	pass_at(source, source, as_json, changes, out)
+}
+
+pub fn snapshot(source: &Path, original: &Path) -> Result<u8> {
+	pass_at(source, original, false, None, io::stdout().lock())
+}
+
+fn pass_at(
+	source: &Path,
+	display: &Path,
+	as_json: bool,
+	changes: Option<&BTreeSet<PathBuf>>,
+	mut out: impl Write,
+) -> Result<u8> {
 	let start = Instant::now();
 	let version = env!("CARGO_PKG_VERSION");
 	if as_json && let Some(files) = changes {
@@ -98,7 +112,14 @@ pub fn pass(source: &Path, as_json: bool, changes: Option<&BTreeSet<PathBuf>>, m
 		writeln!(out, "{event}")?;
 	}
 	let files = scripts(source)?;
-	let diagnostics = compile(&files)?;
+	let mut diagnostics = compile(&files)?;
+	if source != display {
+		for diagnostic in &mut diagnostics {
+			if let Ok(file) = Path::new(&diagnostic.file).strip_prefix(source) {
+				diagnostic.file = display.join(file).to_string_lossy().into_owned();
+			}
+		}
+	}
 	let ok = diagnostics.is_empty();
 	if as_json {
 		let mut result = json!({
