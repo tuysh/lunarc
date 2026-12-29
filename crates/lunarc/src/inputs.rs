@@ -37,7 +37,7 @@ pub fn compiler_locked(path: &Path) -> bool {
 }
 
 #[cfg(not(unix))]
-pub fn compiler_locked(_: &Path) -> bool {
+pub const fn compiler_locked(_: &Path) -> bool {
 	false
 }
 
