@@ -199,3 +199,61 @@ exec "${git}" "$@"
 	assert.equal(read(config), "return 42\n");
 	assert.notEqual(read(config), local);
 });
+
+test("Studio text patches match Rojo's LF form and preserve uniform Windows endings byte for byte", t => {
+	const { file, cli, ok, write, read } = sandbox(t);
+	ok(["new", "isla", "--language", "luau", "--yes"]);
+	const name = "isla/src/shared/windows.luau";
+	const before = "local score = 1\r\nreturn score\r\n";
+	const after = "local score = 2\r\nreturn score\r\n";
+	write(name, before);
+	ok(["build", "isla"]);
+	fs.renameSync(file("isla/dist/main.rbxlx"), file("old.rbxlx"));
+	write(name, after);
+	ok(["build", "isla"]);
+	write(name, before);
+	const args = ["syncback", "isla", "-i", "isla/dist/main.rbxlx", "--base", "old.rbxlx"];
+	assert.equal(JSON.parse(ok([...args, "--json"])).ready, 1);
+	const patch = ok([...args, "--patch"]);
+	assert.match(patch, /\+local score = 2\r\n/);
+	execFileSync("git", ["apply", "--whitespace=nowarn", "-"], { cwd: file("isla"), input: patch });
+	assert.equal(read(name), after);
+	assert.equal(JSON.parse(ok([...args, "--json"])).alreadyApplied, 1);
+	write(name, before.replace("\r\n", "\n"));
+	const mixed = cli([...args, "--json"]);
+	assert.equal(mixed.status, 1);
+	assert.equal(JSON.parse(mixed.stdout).changes[0].status, "unsupportedText");
+	assert.equal(cli([...args, "--patch"]).stdout, "");
+});
+
+test("large binary place edits stay complete, suppress script bodies by default and never execute code", t => {
+	const { file, ok, read, write, cli } = sandbox(t);
+	ok(["new", "demo", "--language", "luau", "--yes"]);
+	write("demo/lunarc.toml", read("demo/lunarc.toml").replace("main.rbxlx", "main.rbxl"));
+	const target = "demo/src/shared/big.luau";
+	write(target, "return 1\n");
+	ok(["build", "demo"]);
+	fs.renameSync(file("demo/dist/main.rbxl"), file("original.rbxl"));
+	const args = ["syncback", "demo", "-i", "demo/dist/main.rbxl", "--base", "original.rbxl"];
+	const sentinel = file("should not execute");
+	const source = 'require("@lune/fs").writeFile(' + JSON.stringify(sentinel) + ', "TEST_BODY")\n' +
+		'-- PRIVATE_TEXT\n'.repeat(8800) + 'return 2\n';
+	write(target, source);
+	ok(["build", "demo"]);
+	write(target, "return 1\n");
+	const review = cli([...args, "--json"]);
+	assert.equal(review.status, 0, review.stderr);
+	assert.doesNotMatch(review.stdout + review.stderr, /TEST_BODY|PRIVATE_TEXT|should not execute/);
+	const patch = ok([...args, "--patch"]);
+	assert(patch.length > 128 * 1024);
+	execFileSync("git", ["apply", "-"], { cwd: file("demo"), input: patch });
+	assert.equal(read(target), source);
+	assert(!fs.existsSync(sentinel));
+	write(target, "-- control \x1b[31m\nreturn 2\n");
+	ok(["build", "demo"]);
+	write(target, "return 1\n");
+	const blocked = cli([...args, "--json"]);
+	assert.equal(blocked.status, 1);
+	assert.equal(JSON.parse(blocked.stdout).changes[0].status, "unsupportedText");
+	assert.equal(cli([...args, "--patch"]).stdout, "");
+});

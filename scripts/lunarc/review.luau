@@ -33,11 +33,13 @@ local ok = pcall(inventory, process.args[1], function(obj, parts, valid)
 		end
 		cursor = cursor.Parent
 	end
-	local source = obj.Source
+	-- Rojo normalizes CRLF on import. Match local text independently of the
+	-- platform on which the place was last saved.
+	local source = obj.Source:gsub("\r\n", "\n")
 	local script = {
 		path = path, classes = classes, ambiguous = ambiguous, syntaxOk = valid,
 		sha256 = serde.hash("sha256", source),
-		text = utf8.len(source) ~= nil and not source:find("[%z\1-\8\11\12\14-\31\127]")
+		text = utf8.len(source) ~= nil and not source:find("[%z\1-\8\11-\31\127]")
 			and not source:find("\194[\128-\159]"),
 	}
 	if obj.ClassName ~= "ModuleScript" then

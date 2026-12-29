@@ -635,7 +635,7 @@ lunarc syncback --base original.rbxlx --input copia.rbxl
 lunarc syncback --base original.rbxlx --input copia.rbxl --json
 ```
 
-Esta comparación lee los scripts de ambos lugares sin ejecutarlos y busca la fuente correspondiente en el árbol actual de Rojo. Acepta archivos `.rbxl` y `.rbxlx` en cualquier combinación. Si hay varios mapas, indica `--place MAPA`. Un cambio exclusivo de Linux se conserva y queda fuera de la propuesta. La comparación usa el contenido exacto de cada script, incluidos sus saltos de línea.
+Esta comparación lee los scripts de ambos lugares sin ejecutarlos y busca la fuente correspondiente en el árbol actual de Rojo. Acepta archivos `.rbxl` y `.rbxlx` en cualquier combinación. Si hay varios mapas, indica `--place MAPA`. Un cambio exclusivo de Linux se conserva y queda fuera de la propuesta. Al empaquetar, Rojo convierte los saltos de línea de Windows (CRLF) al formato de Linux (LF). Lunarc tiene en cuenta esa conversión y conserva el formato del archivo local al generar el parche. Si un archivo mezcla LF y CRLF, revísalo manualmente.
 
 | Resultado | Qué hacer |
 | --- | --- |

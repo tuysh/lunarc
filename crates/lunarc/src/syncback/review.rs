@@ -61,8 +61,20 @@ struct Change {
 	sources: Option<(Vec<u8>, Vec<u8>)>,
 }
 
-fn text(bytes: &[u8]) -> bool {
-	std::str::from_utf8(bytes).is_ok_and(|s| !s.chars().any(|c| c.is_control() && !matches!(c, '\t' | '\r' | '\n')))
+fn text(value: &str) -> bool {
+	!value.chars().any(|c| c.is_control() && !matches!(c, '\t' | '\n'))
+}
+
+// Match Rojo's LF form, but only emit a patch if the original line endings
+// can be reconstructed exactly. A mixed file needs a manual review.
+fn normalize(local: &[u8]) -> Option<(String, bool)> {
+	let bytes = std::str::from_utf8(local).ok()?;
+	let value = bytes.replace("\r\n", "\n");
+	let crlf = bytes.len() != value.len();
+	if !text(&value) || crlf && value.replace('\n', "\r\n") != bytes {
+		return None;
+	}
+	Some((value, crlf))
 }
 
 fn compare(
@@ -97,22 +109,31 @@ fn compare(
 		return Ok(Some(change));
 	};
 	let local = fs::read(&file)?;
-	let hash = sha256(&local)?;
 	change.file = Some(file);
+	let Some((normalized, crlf)) = normalize(&local) else {
+		change.status = State::UnsupportedText;
+		return Ok(Some(change));
+	};
+	let hash = sha256(normalized.as_bytes())?;
 	change.status = if hash == studio.sha256 {
 		State::AlreadyApplied
 	} else if hash != base.sha256 {
 		State::Conflict
 	} else if !studio.syntax_ok {
 		State::InvalidSyntax
-	} else if !text(&local) || !studio.text {
+	} else if !studio.text {
 		State::UnsupportedText
 	} else {
 		if let Some(value) = &studio.source {
-			if !text(value.as_bytes()) || sha256(value.as_bytes())? != studio.sha256 {
+			if !text(value) || sha256(value.as_bytes())? != studio.sha256 {
 				return Err("El contenido no coincide con la huella del script guardado.".into());
 			}
-			change.sources = Some((local, value.as_bytes().to_vec()));
+			let replacement = if crlf {
+				value.replace('\n', "\r\n").into_bytes()
+			} else {
+				value.as_bytes().to_vec()
+			};
+			change.sources = Some((local, replacement));
 		}
 		State::Ready
 	};

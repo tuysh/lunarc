@@ -12,6 +12,7 @@ Para actualizar, ejecuta `git pull --ff-only` y repite `./lunarc setup` con tus 
 
 - `lunarc syncback --base original.rbxlx --input copia.rbxl` compara los scripts de Studio con el lugar original y las fuentes de Luau actuales. El informe detecta conflictos, reconoce cambios ya incorporados y omite el código fuente.
 - Con `--patch` puedes revisar el código en un parche de texto de Git. Lunarc no modifica el juego. Si una ruta es ambigua, hay cambios incompatibles o se modifica una fuente durante la exportación, detiene el parche.
+- Al comparar lugares guardados en Windows y Linux, Lunarc reconoce la conversión de saltos de línea de Rojo y mantiene el formato local LF o CRLF. Los archivos con finales de línea mezclados requieren revisión manual.
 
 ## [v0.10.0] - 2026-12-29
 
