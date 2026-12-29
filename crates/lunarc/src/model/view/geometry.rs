@@ -1,5 +1,8 @@
 //! Decode static, self-contained GLB 2.0 triangles. Never dereference URIs or extensions.
 
+mod material;
+pub use material::Embedded;
+
 use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
@@ -24,6 +27,11 @@ pub struct Part {
 struct Surface {
 	color: [f32; 4],
 	positions: Vec<Point>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	normals: Option<Vec<Point>>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	coordinates: Option<Vec<[f32; 2]>>,
+	material: material::Material,
 	indices: Vec<u32>,
 	uv: bool,
 	textured: bool,
@@ -43,6 +51,12 @@ struct Document {
 	accessors: Vec<Accessor>,
 	#[serde(default)]
 	materials: Vec<Value>,
+	#[serde(default)]
+	images: Vec<material::Image>,
+	#[serde(default)]
+	textures: Vec<material::Texture>,
+	#[serde(default)]
+	samplers: Vec<material::Sampler>,
 	#[serde(default)]
 	animations: Vec<Value>,
 	#[serde(default)]
@@ -92,6 +106,7 @@ struct Primitive {
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 struct Attributes {
 	position: usize,
+	normal: Option<usize>,
 	texcoord_0: Option<usize>,
 }
 
@@ -120,6 +135,8 @@ struct Accessor {
 	#[serde(default)]
 	byte_offset: usize,
 	component_type: u32,
+	#[serde(default)]
+	normalized: bool,
 	#[serde(rename = "type")]
 	kind: String,
 	count: usize,
@@ -211,6 +228,7 @@ struct Decoder<'a> {
 	bin: &'a [u8],
 	visited: HashSet<usize>,
 	parts: Vec<Part>,
+	library: material::Library,
 	limits: &'a mut Limits,
 }
 
@@ -218,6 +236,9 @@ pub struct Limits {
 	points: usize,
 	triangles: usize,
 	parts: usize,
+	images: usize,
+	pixels: usize,
+	image_bytes: usize,
 }
 
 impl Default for Limits {
@@ -227,15 +248,19 @@ impl Default for Limits {
 			points: 2_000_000,
 			triangles: 1_000_000,
 			parts: 2048,
+			images: 256,
+			pixels: 64 * 1024 * 1024,
+			image_bytes: super::LIMIT,
 		}
 	}
 }
 
 impl<'a> Decoder<'a> {
-	fn rows(&self, id: usize, position: bool) -> Result<Row<'a>> {
+	fn rows(&self, id: usize, kind: &str) -> Result<Row<'a>> {
 		let accessor = self.doc.accessors.get(id).ok_or(INVALID)?;
 		let view = self.doc.buffer_views.get(accessor.buffer_view).ok_or(INVALID)?;
-		if accessor.sparse.is_some()
+		if accessor.kind != kind
+			|| accessor.sparse.is_some()
 			|| accessor.count == 0
 			|| view.buffer != 0
 			|| view
@@ -245,11 +270,12 @@ impl<'a> Decoder<'a> {
 		{
 			return Err(UNSUPPORTED.into());
 		}
-		let width = match (position, accessor.kind.as_str(), accessor.component_type) {
-			(true, "VEC3", 5126) => 12,
-			(false, "SCALAR", 5121) => 1,
-			(false, "SCALAR", 5123) => 2,
-			(false, "SCALAR", 5125) => 4,
+		let width = match (kind, accessor.component_type, accessor.normalized) {
+			("VEC3", 5126, false) => 12,
+			("VEC2", 5126, false) => 8,
+			("SCALAR", 5121, false) => 1,
+			("SCALAR", 5123, false) | ("VEC2", 5121, true) => 2,
+			("SCALAR", 5125, false) | ("VEC2", 5123, true) => 4,
 			_ => return Err(UNSUPPORTED.into()),
 		};
 		let stride = view.byte_stride.unwrap_or(width);
@@ -275,6 +301,65 @@ impl<'a> Decoder<'a> {
 		})
 	}
 
+	fn coordinates(&self, id: usize, count: usize) -> Result<Vec<[f32; 2]>> {
+		let rows = self.rows(id, "VEC2")?;
+		if rows.count != count {
+			return Err(INVALID.into());
+		}
+		let mut values = Vec::with_capacity(count);
+		for row in rows.iter() {
+			let uv = match rows.width {
+				2 => [row[0], row[1]].map(|n| f32::from(n) / 255.),
+				4 => [[row[0], row[1]], [row[2], row[3]]].map(|n| f32::from(u16::from_le_bytes(n)) / 65535.),
+				_ => [u32_at(row, 0)?, u32_at(row, 4)?].map(f32::from_bits),
+			};
+			if !uv.iter().all(|n| n.is_finite()) {
+				return Err(INVALID.into());
+			}
+			values.push(uv);
+		}
+		Ok(values)
+	}
+
+	fn normals(&self, id: usize, world: &Matrix, count: usize) -> Result<Vec<Point>> {
+		let rows = self.rows(id, "VEC3")?;
+		if rows.count != count {
+			return Err(INVALID.into());
+		}
+		// The columns of the cofactor matrix yield the inverse transpose
+		// after dividing by det. Keep its sign when normalizing a reflection.
+		let cross = |a: [f32; 4], b: [f32; 4]| -> Point {
+			std::array::from_fn(|i| {
+				let j = (i + 1) % 3;
+				let k = (i + 2) % 3;
+				a[j].mul_add(b[k], -a[k] * b[j])
+			})
+		};
+		let x = cross(world[1], world[2]);
+		let y = cross(world[2], world[0]);
+		let z = cross(world[0], world[1]);
+		let det: f32 = (0..3).map(|i| x[i] * world[0][i]).sum();
+		if !det.is_finite() || det == 0. {
+			return Err("No se pueden transformar las normales de una malla con escala nula.".into());
+		}
+		let mut values = Vec::with_capacity(count);
+		for row in rows.iter() {
+			let [nx, ny, nz] = [u32_at(row, 0)?, u32_at(row, 4)?, u32_at(row, 8)?].map(f32::from_bits);
+			let n: Point = std::array::from_fn(|i| nx.mul_add(x[i], ny.mul_add(y[i], nz * z[i])));
+			let length = n[0].hypot(n[1]).hypot(n[2]);
+			if !length.is_finite() {
+				return Err(INVALID.into());
+			}
+			// A zero normal on a degenerate face falls back to face shading.
+			values.push(if length == 0. {
+				[0.; 3]
+			} else {
+				n.map(|v| v / length * det.signum())
+			});
+		}
+		Ok(values)
+	}
+
 	fn surface(&mut self, primitive: &Primitive, world: &Matrix) -> Result<Surface> {
 		if primitive.mode.unwrap_or(4) != 4
 			|| primitive.targets.is_some()
@@ -285,9 +370,9 @@ impl<'a> Decoder<'a> {
 		{
 			return Err(UNSUPPORTED.into());
 		}
-		let rows = self.rows(primitive.attributes.position, true)?;
+		let rows = self.rows(primitive.attributes.position, "VEC3")?;
 		self.limits.points = self.limits.points.checked_sub(rows.count).ok_or(LARGE)?;
-		let index_rows = primitive.indices.map(|id| self.rows(id, false)).transpose()?;
+		let index_rows = primitive.indices.map(|id| self.rows(id, "SCALAR")).transpose()?;
 		let count = index_rows.as_ref().map_or(rows.count, |rows| rows.count);
 		if !count.is_multiple_of(3) {
 			return Err(INVALID.into());
@@ -319,25 +404,31 @@ impl<'a> Decoder<'a> {
 		} else {
 			(0..u32::try_from(count)?).collect()
 		};
-		let material = primitive
-			.material
-			.map(|id| self.doc.materials.get(id).ok_or(INVALID))
+		let (color, material) = self
+			.library
+			.read(&self.doc, self.bin, self.limits, primitive.material)?;
+		let normals = primitive
+			.attributes
+			.normal
+			.map(|id| self.normals(id, world, positions.len()))
 			.transpose()?;
-		let pbr = material.map(|item| &item["pbrMetallicRoughness"]);
-		let color: [f32; 4] = pbr
-			.and_then(|item| item.get("baseColorFactor"))
-			.map(|item| serde_json::from_value(item.clone()))
-			.transpose()?
-			.unwrap_or([0.72, 0.77, 0.83, 1.0]);
-		if !color.iter().all(|n| (0.0..=1.0).contains(n)) {
-			return Err(INVALID.into());
+		let coordinates = primitive
+			.attributes
+			.texcoord_0
+			.map(|id| self.coordinates(id, positions.len()))
+			.transpose()?;
+		if material.textured() && coordinates.is_none() {
+			return Err("La malla con textura no tiene coordenadas UV.".into());
 		}
 		Ok(Surface {
 			color,
 			positions,
 			indices,
-			uv: primitive.attributes.texcoord_0.is_some(),
-			textured: pbr.is_some_and(|p| p.get("baseColorTexture").is_some()),
+			uv: coordinates.is_some(),
+			textured: material.textured(),
+			material,
+			normals,
+			coordinates,
 		})
 	}
 
@@ -379,7 +470,7 @@ impl<'a> Decoder<'a> {
 	}
 }
 
-pub fn decode(bytes: &[u8], limits: &mut Limits) -> Result<Vec<Part>> {
+pub fn decode(bytes: &[u8], limits: &mut Limits) -> Result<(Vec<Part>, Vec<Embedded>)> {
 	if !bytes.starts_with(b"glTF") || u32_at(bytes, 4)? != 2 || u32_at(bytes, 8)? as usize != bytes.len() {
 		return Err(INVALID.into());
 	}
@@ -401,6 +492,7 @@ pub fn decode(bytes: &[u8], limits: &mut Limits) -> Result<Vec<Part>> {
 		bin,
 		parts: Vec::new(),
 		visited: HashSet::new(),
+		library: material::Library::default(),
 		limits,
 	};
 	for node in roots {
@@ -409,7 +501,7 @@ pub fn decode(bytes: &[u8], limits: &mut Limits) -> Result<Vec<Part>> {
 	if decoder.parts.is_empty() {
 		return Err("La escena activa no contiene mallas.".into());
 	}
-	Ok(decoder.parts)
+	Ok((decoder.parts, decoder.library.images))
 }
 
 impl Part {

@@ -11,7 +11,9 @@ default = ["typescript-traces"]
 typescript-traces = ["dep:tsrs_sourcemap"]
 
 [dependencies]
+base64.workspace = true
 ctrlc.workspace = true
+imagesize.workspace = true
 jiff.workspace = true
 jsonc-parser.workspace = true
 notify.workspace = true

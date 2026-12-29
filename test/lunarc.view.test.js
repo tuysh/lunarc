@@ -6,8 +6,8 @@ import { Script } from "node:vm";
 
 import { sandbox } from "./lunarc.fixture.js";
 
-function triangle(edit = () => {}) {
-	const data = Buffer.alloc(56);
+function triangle(edit = () => {}, length = 56) {
+	const data = Buffer.alloc(length);
 	for (const [i, vertex] of [[0,[0,0,0]], [1,[1,0,0]], [2,[0,1,0]]]) {
 		for (let axis = 0; axis < 3; axis++) data.writeFloatLE(vertex[axis], 16*i + 4*axis);
 		data.writeUInt16LE(i,48+2*i);
@@ -92,5 +92,88 @@ test("viewer rejects malformed, cyclic and unsupported GLBs without creating par
 		write("mal.glb",data);
 		assert.equal(cli(["model","view","mal.glb","-o","out.html"]).status,1);
 		assert.ok(!fs.existsSync(file("out.html")));
+	}
+});
+
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
+
+function painted(edit = () => {}) {
+	return triangle((doc, data) => {
+		doc.buffers[0].byteLength = data.length;
+		doc.bufferViews.push({buffer:0,byteOffset:56,byteLength:36},{buffer:0,byteOffset:92,byteLength:12},
+			{buffer:0,byteOffset:104,byteLength:png.length});
+		doc.accessors.push({bufferView:2,type:"VEC3",count:3,componentType:5126},
+			{bufferView:3,type:"VEC2",count:3,componentType:5123,normalized:true});
+		for (let i=0;i<3;i++) {
+			data.writeFloatLE(Math.SQRT1_2,56+12*i);
+			data.writeFloatLE(Math.SQRT1_2,60+12*i);
+		}
+		data.writeUInt16LE(65535,96);
+		data.writeUInt16LE(32768,102);
+		png.copy(data,104);
+		doc.images=[{bufferView:4,mimeType:"image/png"}];
+		doc.textures=[{source:0,sampler:0}];
+		doc.samplers=[{wrapS:33071,magFilter:9728}];
+		doc.nodes[1].scale=[-2,1,1];
+		const primitive=doc.meshes[0].primitives[0];
+		Object.assign(primitive.attributes,{NORMAL:2,TEXCOORD_0:3});
+		doc.materials=[{alphaMode:"MASK",alphaCutoff:0.33,pbrMetallicRoughness:{
+			baseColorTexture:{index:0}, metallicRoughnessTexture:{index:0},metallicFactor:0.25,roughnessFactor:0.67},
+			normalTexture:{index:0,scale:0.6},emissiveTexture:{index:0},emissiveFactor:[0.25,0.5,0.75],
+			extensions:{KHR_materials_emissive_strength:{emissiveStrength:2}}}];
+		doc.meshes[0].primitives.push(primitive);
+		edit(doc,data);
+	},104 + Math.ceil(png.length/4)*4);
+}
+
+test("portable materials reuse GLB images, transform normals, retain UVs and expose independent PBR channels",t=>{
+	const {write,read,ok}=sandbox(t);
+	write("prueba.glb",painted());
+	const report=JSON.parse(ok(["model","view","prueba.glb","--json","-o","materiales.html"]));
+	assert.equal(report.models[0].textures,1);
+	const page=read("materiales.html");
+	const [model]=JSON.parse(page.match(/id="data">([\s\S]*?)<\/script>/)[1]);
+	assert.equal(model.images.length,1);
+	assert.deepEqual(Buffer.from(model.images[0].data,"base64"),png);
+	assert.deepEqual(model.images[0].wrap,[33071,10497]);
+	assert.deepEqual(model.images[0].filter,[9987,9728]);
+	const surface=model.parts[0].surfaces[0];
+	assert.deepEqual(surface.color,[1,1,1,1]);
+	assert.deepEqual(surface.coordinates.slice(0,2),[[0,0],[1,0]]);
+	assert.ok(Math.abs(surface.coordinates[2][1]-32768/65535)<1e-6);
+	assert.ok(Math.abs(surface.normals[0][0]+1/Math.sqrt(5))<1e-6);
+	assert.ok(Math.abs(surface.normals[0][1]-2/Math.sqrt(5))<1e-6);
+	assert.equal(surface.textured,true);
+	assert.deepEqual(surface.material,{base:0,normal:0,packed:0,emission:0,alpha:"MASK",cutoff:0.33,
+		roughness:0.67,metalness:0.25,normalScale:0.6,emissive:[0.5,1,1.5]});
+	assert.match(page,/Materiales para Studio/);
+	assert.match(page,/RoughnessMap/);
+	assert.match(page,/MetalnessMap/);
+});
+
+test("bad UVs, invalid channels and unsupported texture references cannot leak into the portable viewer",t=>{
+	const {write,file,cli}=sandbox(t);
+	for (const edit of [
+		d=>{d.images[0].uri="https://example.invalid/c.png";},
+		d=>{d.images[0].mimeType="image/jpeg";},
+		d=>{d.images[0].bufferView=99;},
+		d=>{d.textures[0].source=1;},
+		d=>{d.textures[0].sampler=20;},
+		d=>{d.samplers[0].magFilter=999;},
+		d=>{d.accessors[3].normalized=false;},
+		d=>{d.accessors[2].count=1;},
+		d=>{delete d.meshes[0].primitives[0].attributes.TEXCOORD_0;},
+		d=>{d.materials[0].normalTexture.texCoord=2;},
+		d=>{d.materials[0].pbrMetallicRoughness.baseColorTexture.extensions={KHR_texture_transform:{offset:[0,1]}};},
+		d=>{d.materials[0].pbrMetallicRoughness.metallicFactor=-1;},
+		d=>{d.materials[0].alphaMode="none";},
+		(_d,bin)=>{bin.writeFloatLE(NaN,56);},
+		(_d,bin)=>{bin.writeUInt32BE(4097,104+16);},
+	]) {
+		write("invalid.glb",painted(edit));
+		const result=cli(["model","view","invalid.glb","-o","view.html","--json"]);
+		assert.equal(result.status,1,String(edit));
+		assert.equal(JSON.parse(result.stdout).ok,false);
+		assert.ok(!fs.existsSync(file("view.html")));
 	}
 });

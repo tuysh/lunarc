@@ -14,10 +14,12 @@ license = "MIT"
 publish = false
 
 [workspace.dependencies]
+base64 = "0.22.1"
 ctrlc = { version = "3.5.2", features = ["termination"] }
 dunce = "1.0.5"
 getrandom = "0.4"
 icu_normalizer = { version = "2.3", default-features = false, features = ["compiled_data"] }
+imagesize = { version = "0.15", default-features = false, features = ["jpeg", "png"] }
 jiff = "0.2.24"
 jsonc-parser = { version = "0.27", features = ["serde"] }
 libc = "0.2.191"

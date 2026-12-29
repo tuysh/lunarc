@@ -32,6 +32,7 @@ pub struct View {
 struct Model {
 	name: String,
 	parts: Vec<geometry::Part>,
+	images: Vec<geometry::Embedded>,
 	bytes: usize,
 	triangles: usize,
 	#[serde(skip_serializing_if = "Option::is_none")]
@@ -54,11 +55,12 @@ fn read(path: &Path, limits: &mut geometry::Limits, remaining: &mut usize) -> Re
 	*remaining = remaining
 		.checked_sub(bytes.len())
 		.ok_or("Elige hasta 80 MiB de modelos para un solo visor.")?;
-	let parts = geometry::decode(&bytes, limits).map_err(|error| format!("{} · {error}", path.display()))?;
+	let (parts, images) = geometry::decode(&bytes, limits).map_err(|error| format!("{} · {error}", path.display()))?;
 	let triangles = parts.iter().map(geometry::Part::triangles).sum();
 	Ok(Model {
 		name: name.to_owned(),
 		parts,
+		images,
 		triangles,
 		bytes: bytes.len(),
 		zones: None,
@@ -98,7 +100,10 @@ impl View {
 				}
 				model.zones = Some(catalog);
 			}
-			summary.push(json!({"name":model.name,"triangles":model.triangles,"meshCount":model.parts.len()}));
+			summary.push(
+				json!({"name":model.name,"triangles":model.triangles,"meshCount":model.parts.len(),
+				"textures":model.images.len()}),
+			);
 			catalog.push(model);
 		}
 		let (before, after) = TEMPLATE
