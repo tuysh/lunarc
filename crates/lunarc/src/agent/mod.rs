@@ -47,6 +47,9 @@ pub struct Agent {
 	/// Autoriza un lugar, registro de lighting probe o informe JSON para revisar iluminación.
 	#[usage(long,value_name="LUZ",value_hint=usage_rs::ValueHint::FilePath)]
 	lighting: Option<PathBuf>,
+	/// Autoriza un GLB o informe de lighting pbr para leer materiales sin compartir imágenes.
+	#[usage(long,value_name="GLB_O_INFORME",value_hint=usage_rs::ValueHint::FilePath)]
+	pbr: Option<PathBuf>,
 	/// Presupuesto por diagnóstico compacto en bytes (512 a 16384).
 	#[usage(long, default = "1600")]
 	max_bytes: usize,
@@ -60,6 +63,7 @@ struct Server {
 	ui: Option<PathBuf>,
 	profile: Option<PathBuf>,
 	lighting: Option<PathBuf>,
+	pbr: Option<PathBuf>,
 	budget: usize,
 }
 
@@ -95,6 +99,7 @@ impl Agent {
 		}
 		let mut server = Server {
 			launcher: studio::client::launcher()?.canonicalize()?,
+			pbr: self.pbr.as_deref().map(|p| bound(p, None)).transpose()?,
 			lighting: self.lighting.as_deref().map(|p| bound(p, None)).transpose()?,
 			map: self.map.as_deref().map(|p| bound(p, Some("map.json"))).transpose()?,
 			profile: self
@@ -126,6 +131,7 @@ impl Agent {
 				("--ui", server.ui.as_ref()),
 				("--profile", server.profile.as_ref()),
 				("--lighting", server.lighting.as_ref()),
+				("--pbr", server.pbr.as_ref()),
 			] {
 				if let Some(path) = selected {
 					args.push(flag.to_owned());

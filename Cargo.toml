@@ -21,6 +21,7 @@ getrandom = "0.4"
 icu_normalizer = { version = "2.3", default-features = false, features = ["compiled_data"] }
 imagesize = { version = "0.15", default-features = false, features = ["jpeg", "png"] }
 jiff = "0.2.24"
+jpeg-decoder = { version = "0.3.2", default-features = false }
 jsonc-parser = { version = "0.27", features = ["serde"] }
 libc = "0.2.191"
 libmimalloc-sys2 = { version = "0.1.64", default-features = false, features = ["extended"] }

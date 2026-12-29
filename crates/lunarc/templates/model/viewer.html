@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-WB5yHIajR04tPp2dAo0yck/+F9gwEpZJbry0c1ZUaqY='; img-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-AfTcWSGr2W6PFLAqLCFEDUEAr83kBrdDejy04D/sCgk='; img-src blob:; base-uri 'none'; form-action 'none'">
 <title>Lunarc · Visor 3D</title>
 <style>
 :root{--ink:#172139;--muted:#63718b;--edge:#dce2ed;--accent:#5543cd;--soft:#efedff;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
@@ -373,6 +373,7 @@ async function inspectMaterial() {
 	const alpha=m.alpha==="OPAQUE"?"Opaque": "Transparency";
 	const tint=surface.color.slice(0,3).map(displayByte);
 	const message=["AlphaMode · "+alpha+"."];
+	if(surface.colors) message.push("El visor aplica los colores por vértice. Para conservarlos en una textura de Studio, hornéalos en el albedo una sola vez.");
 	if(m.alpha!=="OPAQUE") {
 		message.push("Transparency recorta la malla. Overlay deja ver el color de la pieza.");
 		if(m.alpha==="MASK") message.push("Corte de alfa en el GLB · "+percent(m.cutoff)+".");
@@ -448,7 +449,7 @@ byId("materials").onclick=()=>{
 	options=[];
 	const items=current().parts;
 	items.forEach((item,index)=>item.surfaces.forEach((surface,j)=>{
-		const name=item.name+(item.surfaces.length>1?" · "+(j+1):"");
+		const name="P"+(index+1)+" · "+item.name+(item.surfaces.length>1?" · "+(j+1):"");
 		const key=item.name.match(/^Z\d+_\d+/)?.[0]||"Malla-"+(index+1);
 		const prefix=key+(item.surfaces.length>1?"-"+(j+1):"");
 		options.push({item,name,surface,prefix});
@@ -524,22 +525,24 @@ function makeRenderer() {
 		layout(location=1) in vec3 vertexNormal;
 		layout(location=2) in vec2 coord;
 		layout(location=3) in vec4 tangent;
+		layout(location=4) in vec4 color0;
 		uniform vec3 center;
-		uniform float depth;
+		uniform float depth,painted;
 		out vec3 world, bary, vertexN;
-		out vec4 vertexT;
+		out vec4 vertexT,tint;
 		out vec2 uv;
 		void main(){
 			world=position-center;
 			vertexN=vertexNormal;
 			vertexT=tangent;
+			tint=painted>.5?color0:vec4(1.);
 			uv=coord;
 			vec2 xy=vec2(dot(world,rightAxis),dot(world,upAxis))*2./span+shift;
 			gl_Position=vec4(xy,-dot(world,eye)/depth,1.);
 			bary=vec3(gl_VertexID%3==0,gl_VertexID%3==1,gl_VertexID%3==2);
 		}`,`
 		in vec3 bary,world,vertexN;
-		in vec4 vertexT;
+		in vec4 vertexT,tint;
 		in vec2 uv;
 		out vec4 fragment;
 		uniform vec4 paint;
@@ -547,9 +550,6 @@ function makeRenderer() {
 		uniform vec2 opacity;
 		uniform float wire,selected,hasNormal,unlit;
 		uniform sampler2D albedoMap,materialMap,normalMap,emissionMap;
-		vec3 linearRGB(vec3 c){
-			return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(vec3(.04045),c));
-		}
 		vec3 srgb(vec3 c){
 			c=clamp(c,0.,1.);
 			return mix(12.92*c,1.055*pow(c,vec3(1./2.4))-.055,step(vec3(.0031308),c));
@@ -582,12 +582,12 @@ function makeRenderer() {
 		}
 		void main(){
 			vec4 texel=texture(albedoMap,uv);
-			vec3 base=linearRGB(texel.rgb)*paint.rgb;
+			vec3 base=texel.rgb*paint.rgb*tint.rgb;
 			vec2 rm=texture(materialMap,uv).gb*properties.xy;
 			vec3 normal=normalAt(texture(normalMap,uv).rgb);
-			vec3 light=linearRGB(texture(emissionMap,uv).rgb)*emissive;
+			vec3 light=texture(emissionMap,uv).rgb*emissive;
 			vec3 smoothEdge=smoothstep(vec3(0.),fwidth(bary)*1.25,bary);
-			float alpha=opacity.x==0.?1.:texel.a*paint.a;
+			float alpha=opacity.x==0.?1.:texel.a*paint.a*tint.a;
 			if(opacity.x==1.){
 				if(alpha<opacity.y) discard;
 				alpha=1.;
@@ -610,6 +610,11 @@ function makeRenderer() {
 	mesh.use();
 	["albedoMap","materialMap","normalMap","emissionMap"].forEach((name,i)=>mesh.sampler(name,i));
 	const buffers=[],textures=[];
+	// The same image can carry both color and linear data. WebGL decodes
+	// sRGB before filtering and mipmapping. Alpha stays linear in both.
+	function textureKey(id,slot) {
+		return id===null?null:2*id+Number(slot===0||slot===3);
+	}
 	const blank=gl.createTexture();
 	gl.bindTexture(gl.TEXTURE_2D,blank);
 	gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
@@ -631,7 +636,7 @@ function makeRenderer() {
 				if(stale()) return;
 				texture=gl.createTexture();
 				gl.bindTexture(gl.TEXTURE_2D,texture);
-				gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bitmap);
+				gl.texImage2D(gl.TEXTURE_2D,0,id%2?gl.SRGB8_ALPHA8:gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,bitmap);
 				gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,image.wrap[0]);
 				gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,image.wrap[1]);
 				gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,image.filter[0]);
@@ -667,7 +672,8 @@ function makeRenderer() {
 		model.parts.forEach((item,index) => {
 			for (const surface of item.surfaces) {
 				const count=surface.indices.length;
-				const stride=surface.tangents?12:8;
+				const colorOffset=surface.tangents?12:8;
+				const stride=colorOffset+(surface.colors?4:0);
 				const values=new Float32Array(count*stride);
 				surface.indices.forEach((key,i)=>{
 					const start=i*stride;
@@ -675,22 +681,26 @@ function makeRenderer() {
 					if(surface.normals) values.set(surface.normals[key],start+3);
 					if(surface.coordinates) values.set(surface.coordinates[key],start+6);
 					if(surface.tangents) values.set(surface.tangents[key],start+8);
+					if(surface.colors) values.set(surface.colors[key],start+colorOffset);
 				});
 				const buffer=gl.createBuffer(),vao=gl.createVertexArray();
 				gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
 				gl.bufferData(gl.ARRAY_BUFFER,values,gl.STATIC_DRAW);
 				const fields=[[0,3,0],[1,3,12],[2,2,24]];
 				if(surface.tangents) fields.push([3,4,32]);
+				if(surface.colors) fields.push([4,4,colorOffset*4]);
 				for(const [slot,size,offset] of fields){
 					gl.enableVertexAttribArray(slot);gl.vertexAttribPointer(slot,size,gl.FLOAT,false,stride*4,offset);
 				}
 				const m=surface.material;
-				for(const key of [m.base,m.packed,m.normal,m.emission]) if(key!==null) required.add(key);
+				[m.base,m.packed,m.normal,m.emission].forEach((id,slot)=>{
+					if(id!==null) required.add(textureKey(id,slot));
+				});
 				buffers.push({index,buffer,vao,count,surface,center:item.box.center});
 			}
 		});
 		gl.bindVertexArray(null);
-		populate(++generation,new Map([...required].map(i=>[i,model.images[i]])));
+		populate(++generation,new Map([...required].map(i=>[i,model.images[i>>1]])));
 	}
 	function render(cam,picking=false) {
 		gl.viewport(0,0,canvas.width,canvas.height);
@@ -706,10 +716,13 @@ function makeRenderer() {
 			gl.drawArrays(gl.TRIANGLES,0,3);
 		}
 		gl.enable(gl.DEPTH_TEST);
+		// The default attribute would multiply unpainted meshes by black.
+		gl.vertexAttrib4f(4,1,1,1,1);
 		setup(mesh);mesh.set("center",...cam.center);mesh.set("depth",cam.span*1.5);
 		mesh.set("wire",state.mode===1?1:0);
 		mesh.set("unlit",state.mode===3?1:0);
 		const pieces=state.mode===2;
+		mesh.set("painted",pieces?0:1);
 		const translucent=[];
 		function paint(item) {
 			const i=item.index, surface=item.surface, m=surface.material;
@@ -718,10 +731,10 @@ function makeRenderer() {
 			mesh.set("opacity",pieces||m.alpha==="OPAQUE"?0:m.alpha==="MASK"?1:2,m.cutoff);
 			mesh.set("properties",pieces ? .66:m.roughness,pieces?0:m.metalness,m.normalScale);
 			mesh.set("emissive",...(pieces?[0,0,0]:m.emissive));
-			mesh.set("hasNormal",!pieces&&textures[m.normal]?1:0);
+			mesh.set("hasNormal",!pieces&&textures[textureKey(m.normal,2)]?1:0);
 			[m.base,m.packed,m.normal,m.emission].forEach((id,slot)=>{
 				gl.activeTexture(gl.TEXTURE0+slot);
-				gl.bindTexture(gl.TEXTURE_2D,pieces?blank:textures[id]||blank);
+				gl.bindTexture(gl.TEXTURE_2D,pieces?blank:textures[textureKey(id,slot)]||blank);
 			});
 			mesh.set("selected",state.selected<0||state.solo?0:i===state.selected?1:-1);
 			mesh.set("pick",(i%256)/255,Math.floor(i/256)/255,picking?1:0);

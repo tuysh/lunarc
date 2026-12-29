@@ -1,6 +1,7 @@
 //! Decode static, self-contained GLB 2.0 triangles. Never dereference URIs or extensions.
 
 mod material;
+pub mod pbr;
 pub use material::Embedded;
 
 use std::collections::HashSet;
@@ -26,6 +27,8 @@ pub struct Part {
 #[derive(Serialize)]
 struct Surface {
 	color: [f32; 4],
+	#[serde(skip_serializing_if = "Option::is_none")]
+	colors: Option<Vec<[f32; 4]>>,
 	positions: Vec<Point>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	normals: Option<Vec<Point>>,
@@ -111,6 +114,7 @@ struct Attributes {
 	normal: Option<usize>,
 	tangent: Option<usize>,
 	texcoord_0: Option<usize>,
+	color_0: Option<usize>,
 }
 
 #[derive(Deserialize)]
@@ -260,6 +264,10 @@ impl Default for Limits {
 
 impl<'a> Decoder<'a> {
 	fn rows(&self, id: usize, kind: &str) -> Result<Row<'a>> {
+		self.attribute(id, kind, false)
+	}
+
+	fn attribute(&self, id: usize, kind: &str, color: bool) -> Result<Row<'a>> {
 		let accessor = self.doc.accessors.get(id).ok_or(INVALID)?;
 		let view = self.doc.buffer_views.get(accessor.buffer_view).ok_or(INVALID)?;
 		if accessor.kind != kind
@@ -274,6 +282,10 @@ impl<'a> Decoder<'a> {
 			return Err(UNSUPPORTED.into());
 		}
 		let width = match (kind, accessor.component_type, accessor.normalized) {
+			("VEC3", 5121, true) if color => 3,
+			("VEC4", 5121, true) if color => 4,
+			("VEC3", 5123, true) if color => 6,
+			("VEC4", 5123, true) if color => 8,
 			("VEC4", 5126, false) => 16,
 			("VEC3", 5126, false) => 12,
 			("VEC2", 5126, false) => 8,
@@ -303,6 +315,35 @@ impl<'a> Decoder<'a> {
 			stride,
 			count: accessor.count,
 		})
+	}
+
+	fn vertex_colors(&self, id: usize, count: usize) -> Result<Vec<[f32; 4]>> {
+		let accessor = self.doc.accessors.get(id).ok_or(INVALID)?;
+		let channels = match accessor.kind.as_str() {
+			"VEC3" => 3,
+			"VEC4" => 4,
+			_ => return Err(UNSUPPORTED.into()),
+		};
+		let rows = self.attribute(id, &accessor.kind, true)?;
+		if rows.count != count {
+			return Err(INVALID.into());
+		}
+		let mut colors = Vec::with_capacity(count);
+		for row in rows.iter() {
+			let mut rgba = [1.; 4];
+			for (channel, bytes) in rgba.iter_mut().zip(row.chunks_exact(rows.width / channels)) {
+				*channel = match *bytes {
+					[v] => f32::from(v) / 255.,
+					[lo, hi] => f32::from(u16::from_le_bytes([lo, hi])) / 65535.,
+					_ => f32::from_le_bytes(bytes.try_into()?),
+				};
+				if !(0.0..=1.0).contains(channel) {
+					return Err(INVALID.into());
+				}
+			}
+			colors.push(rgba);
+		}
+		Ok(colors)
 	}
 
 	fn coordinates(&self, id: usize, count: usize) -> Result<Vec<[f32; 2]>> {
@@ -452,8 +493,14 @@ impl<'a> Decoder<'a> {
 		if material.textured() && coordinates.is_none() {
 			return Err("La malla con textura no tiene coordenadas UV.".into());
 		}
+		let colors = primitive
+			.attributes
+			.color_0
+			.map(|id| self.vertex_colors(id, positions.len()))
+			.transpose()?;
 		Ok(Surface {
 			color,
+			colors,
 			positions,
 			indices,
 			uv: coordinates.is_some(),

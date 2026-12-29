@@ -1,7 +1,7 @@
 //! Emit a standalone viewer with inert geometry data, no network and no external scripts.
 
 mod geometry;
-pub use geometry::validate_asset;
+pub use geometry::{pbr, validate_asset};
 
 use std::fs;
 use std::io::{self, Read as _, Write};

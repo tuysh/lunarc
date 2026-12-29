@@ -35,12 +35,12 @@ pub(super) struct Sampler {
 
 #[derive(Serialize)]
 pub struct Embedded {
-	mime: &'static str,
-	width: usize,
-	height: usize,
-	data: String,
-	wrap: [u32; 2],
-	filter: [u32; 2],
+	pub(super) mime: &'static str,
+	pub(super) width: usize,
+	pub(super) height: usize,
+	pub(super) data: String,
+	pub(super) wrap: [u32; 2],
+	pub(super) filter: [u32; 2],
 }
 
 #[derive(Default)]
@@ -52,16 +52,18 @@ pub(super) struct Library {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Material {
-	base: Option<usize>,
-	packed: Option<usize>,
+	#[serde(skip)]
+	pub(super) extra: bool,
+	pub(super) base: Option<usize>,
+	pub(super) packed: Option<usize>,
 	pub(super) normal: Option<usize>,
-	emission: Option<usize>,
-	alpha: &'static str,
-	cutoff: f32,
-	roughness: f32,
-	metalness: f32,
+	pub(super) emission: Option<usize>,
+	pub(super) alpha: &'static str,
+	pub(super) cutoff: f32,
+	pub(super) roughness: f32,
+	pub(super) metalness: f32,
 	normal_scale: f32,
-	emissive: [f32; 3],
+	pub(super) emissive: [f32; 3],
 }
 
 impl Material {
@@ -261,6 +263,9 @@ impl Library {
 		Ok((
 			rgba,
 			Material {
+				extra: value["extensions"]
+					.as_object()
+					.is_some_and(|ext| ext.keys().any(|key| key != "KHR_materials_emissive_strength")),
 				base,
 				packed,
 				normal,

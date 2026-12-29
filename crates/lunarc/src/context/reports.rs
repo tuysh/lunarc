@@ -20,7 +20,14 @@ fn interface(data: &Value, focus: Option<&str>) -> Result<Digest> {
 }
 
 pub(super) fn focus(data: &Value, id: &str) -> Result<Digest> {
-	if data["kind"] == "ui" {
+	if data["kind"] == "lighting" {
+		let (heading, rows) = crate::lighting::describe_focus(data, Some(id))?;
+		let mut digest = Digest::new("lighting", true, heading);
+		for row in rows {
+			digest.push(row);
+		}
+		Ok(digest)
+	} else if data["kind"] == "ui" {
 		interface(data, Some(id))
 	} else {
 		map::focus(data, id)

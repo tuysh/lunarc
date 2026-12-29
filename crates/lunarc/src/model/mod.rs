@@ -3,7 +3,7 @@
 mod blender;
 mod map;
 mod view;
-pub use view::validate_asset;
+pub use view::{pbr, validate_asset};
 
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};

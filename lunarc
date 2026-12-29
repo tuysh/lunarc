@@ -34,6 +34,7 @@ Uso desde Linux
   lunarc ui check --example -o CARPETA    Genera un ejemplo sin Studio con dos avisos deliberados
   lunarc lighting kit -o TallerLuz        Genera un patio para practicar con sol, sombras y reflejos
   lunarc lighting audit --input LUGAR     Revisa iluminación y materiales sin modificar el mapa
+  lunarc lighting pbr Mapa.glb            Mide el albedo, la rugosidad y el metal sobre la malla
   lunarc lighting probe -o Medir.luau     Prepara una consulta de luz y cámara para Studio
   lunarc lighting trial exposure          Muestra un ensayo temporal para el cliente de Play
   lunarc lighting viewer -o Luz.html      Marca una región en dos capturas para medirla

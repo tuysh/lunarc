@@ -147,6 +147,7 @@ impl Server {
 		digest["logBound"] = json!(self.log.is_some());
 		digest["mapBound"] = json!(self.map.is_some());
 		digest["profileBound"] = json!(self.profile.is_some());
+		digest["pbrBound"] = json!(self.pbr.is_some());
 		digest["lightingBound"] = json!(self.lighting.is_some());
 		digest["uiBound"] = json!(self.ui.is_some());
 		digest["smokeBound"] = json!(self.smoke.is_some());
