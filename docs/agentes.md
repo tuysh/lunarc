@@ -53,6 +53,8 @@ Si cambias de carpeta, `lunarc mcp status --check-clients` comprueba las rutas b
 | `lunarc_logs` | `{"level":"error","place":"main"}` | Solo con `--log`. Agrupa ubicaciones locales y recuentos, sin texto de mensajes. |
 | `lunarc_map` | `{"focus":"Z001_0006"}` | Solo con `--map`. Examina una zona, pieza o marcador. Con `{}` devuelve un resumen de la entrega. |
 
+Desde v0.25.0, `lunarc_project` incluye [las capacidades de la edición instalada](portatil.md#comprobar-la-edición-desde-un-agente) en `installation`.
+
 `place` es opcional. Usa un alias exacto del proyecto. El agente puede consultar las 19 guías sin instalarlas. `lunarc_skill` lee la versión de Lunarc, incluso si modificaste una copia del proyecto.
 
 ## Compartir solo una entrega y un registro

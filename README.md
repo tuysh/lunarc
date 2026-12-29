@@ -4,7 +4,9 @@ Lunarc crea proyectos de Roblox en Linux y sincroniza uno o varios lugares con R
 
 ## Crear un juego
 
-Con [los requisitos de Linux](docs/lunarc.md#preparar-el-entorno), ejecuta lo siguiente desde el repositorio. `--link` crea un enlace en `~/.local/bin`. Añade esa carpeta al `PATH` si hace falta. Instala Node.js y npm si vas a usar TypeScript.
+**Luau sin compilar.** Descarga la [edición portátil de Linux](docs/portatil.md) para x86‑64 o ARM64 desde [GitHub Releases](https://github.com/tuysh/lunarc/releases). Verifica el paquete, extráelo en una carpeta nueva y usa `./lunarc setup --link`. Puedes crear tu primer juego sin instalar Rust ni Node.js.
+
+**Desde las fuentes.** Con [los requisitos de Linux](docs/lunarc.md#preparar-el-entorno), ejecuta lo siguiente desde el repositorio. `--link` crea un enlace en `~/.local/bin`. Añade esa carpeta al `PATH` si hace falta. Instala Node.js y npm si vas a usar TypeScript.
 
 ```bash
 ./lunarc setup --check

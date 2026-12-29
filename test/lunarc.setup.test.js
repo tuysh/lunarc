@@ -13,7 +13,7 @@ function installer(t) {
 	for (const name of ["lunarc", "scripts/lunarc/setup.sh", "crates/lunarc/src/studio/rojo.sha256"]) {
 		write(name, fs.readFileSync(path.join(root, name)), 0o755);
 	}
-	for (const tool of ["bash", "realpath", "dirname", "uname", "sha256sum", "mktemp", "rm", "mkdir", "chmod", "mv", "ln", "cp"]) {
+	for (const tool of ["bash", "cat", "realpath", "dirname", "uname", "sha256sum", "mktemp", "rm", "mkdir", "chmod", "mv", "ln", "cp"]) {
 		fs.mkdirSync(file("tools"), { recursive: true });
 		fs.symlinkSync("/usr/bin/" + tool, file("tools", tool));
 	}
@@ -171,6 +171,9 @@ test("a portable manager checks its own architecture and hash before a download 
 	prepare("unknown");
 	assert.match(setup().stderr, /variante para Linux/);
 	prepare(arch);
+	const help = setup("--help");
+	assert.match(help.stdout, /portátil para Luau/);
+	assert.doesNotMatch(help.stdout, /Cargo|distrobox/);
 	const check = setup("--check", "--link");
 	assert.equal(check.status, 0, check.stderr);
 	assert.match(check.stdout, /Luau portátil/);

@@ -4,6 +4,8 @@ Lunarc es el nombre provisional del fork de Sloptor. El comando `./lunarc` coord
 
 ## Preparar el entorno
 
+Si vas a usar Luau y quieres empezar sin compilar el repositorio, sigue los pasos de la [edición portátil para Linux](portatil.md). Para usar TypeScript o compilar Lunarc, sigue con la instalación desde las fuentes.
+
 Desde la raíz del fork, con Bash, Rust 1.100, un enlazador de C, curl, unzip y las utilidades GNU instaladas, ejecuta una de estas opciones.
 
 ```bash
@@ -20,7 +22,7 @@ Puedes combinar `--link` y `--distrobox`. Con `~/.local/bin` en tu `PATH`, ejecu
 
 En Linux x86_64 o aarch64, el instalador descarga Rojo 7.8.1, Lune 0.11.2 y [Luau Language Server 1.71.0](https://github.com/JohnnyMorganz/luau-lsp/releases/tag/1.71.0) desde sus repositorios oficiales, verifica sus sumas SHA-256 y deja las herramientas en `target/lunarc/bin`. También verifica las [definiciones de Roblox para juegos](https://github.com/JohnnyMorganz/luau-lsp/blob/af698a2473a0c79217164dc9608a607538aa0d62/scripts/globalTypes.None.d.luau). Cargo genera el gestor de proyectos `target/fastrel/lunarc` y, en una instalación completa, el compilador `target/fastrel/sloptor`. Si borras `target/`, repite el comando. Para probar otro compilador, usa `LUNARC_BIN=/ruta/al/sloptor`.
 
-En una instalación ligera sin Sloptor, `new` propone Luau. Puedes seguir importando proyectos con `init --language luau`. Para añadir TypeScript después, ejecuta `./lunarc setup` sin `--luau-only`. Los proyectos existentes conservan su lenguaje y un modo ligero posterior mantiene cualquier instalación previa de Sloptor. Con `--distrobox`, `--check` revisa los requisitos del equipo anfitrión. Comprueba Rust, Cargo y el enlazador dentro del contenedor.
+En una instalación ligera sin Sloptor, `new` propone Luau. `init` propone Luau si no encuentra `tsconfig.json`. Puedes indicar `--language` explícitamente. Para añadir TypeScript después, ejecuta `./lunarc setup` sin `--luau-only`. Los proyectos existentes conservan su lenguaje y un modo ligero posterior mantiene cualquier instalación previa de Sloptor. Con `--distrobox`, `--check` revisa los requisitos del equipo anfitrión. Comprueba Rust, Cargo y el enlazador dentro del contenedor.
 
 El instalador también deja el plugin de Rojo en `target/lunarc/Rojo.rbxm`. Sigue la [guía del plugin para Studio](studio.md#preparar-el-plugin-de-rojo) para revisar su destino y realizar la copia.
 

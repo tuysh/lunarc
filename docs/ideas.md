@@ -36,6 +36,8 @@ Desde `v0.22.0` la [publicación por entorno](open-cloud.md) comprueba el lugar 
 
 En `v0.24.0`, el [MCP local de Lunarc](agentes.md) expone las revisiones y el catálogo de guías a agentes sin acceso a una terminal. Las pruebas usan los cuatro formatos de cliente y comprueban que el agente solo reciba las trazas nuevas de un registro elegido por la persona que desarrolla el juego.
 
+Desde `v0.25.0` los [paquetes para Linux](portatil.md) permiten empezar con Luau sin instalar Rust. La prueba con una carpeta de usuario nueva verifica el asistente, los resúmenes para agentes y el ensayo de dos lugares en Linux x86‑64. La comprobación de ARM64 ejecuta el gestor mediante QEMU.
+
 ## Cómo elegimos las próximas herramientas
 
 Priorizamos acciones del ciclo diario que puedan repetirse desde una terminal, un editor o un agente. Cada operación de escritura en Roblox necesita una vista previa local y una confirmación vinculada a lo revisado. Para leer datos basta con un comando acotado y una salida que permita decidir el siguiente paso.

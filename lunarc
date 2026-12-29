@@ -11,6 +11,10 @@ else
 fi
 
 usage() {
+	if [[ -n "${LUNARC_PORTABLE:-}" ]]; then
+		echo "Edición portátil de Luau. Las funciones de TypeScript y bench requieren la instalación completa."
+		echo "Usa lunarc setup --help para consultar las opciones del paquete."
+	fi
 	cat <<'EOF'
 Uso desde Linux
   lunarc setup [--check] [--luau-only] [--link] [--distrobox NOMBRE]
@@ -128,6 +132,10 @@ case "${1:-}" in
 	-h|--help|help|'') usage; exit 0 ;;
 	-V|--version|version)
 		if [[ -x "$root/target/fastrel/lunarc" ]]; then exec "$root/target/fastrel/lunarc" --version; fi
+		if [[ -n "${LUNARC_PORTABLE:-}" ]]; then
+			echo "Falta el gestor de Lunarc. Extrae de nuevo el paquete completo en otra carpeta." >&2
+			exit 1
+		fi
 		sed -n 's/^version = "\(.*\)"$/lunarc \1/p' "$root/crates/lunarc/Cargo.toml"
 		exit 0
 		;;
@@ -157,7 +165,11 @@ fi
 manager() {
 	if [[ "$command" == agent ]]; then unset ROBLOX_API_KEY; fi
 	if [[ ! -x "$root/target/fastrel/lunarc" ]]; then
-		echo "Ejecuta $launcher setup para preparar Lunarc." >&2
+		if [[ -n "${LUNARC_PORTABLE:-}" ]]; then
+			echo "Falta el gestor de Lunarc. Extrae de nuevo el paquete completo en otra carpeta." >&2
+		else
+			echo "Ejecuta $launcher setup para preparar Lunarc." >&2
+		fi
 		exit 1
 	fi
 	exec "$root/target/fastrel/lunarc" "$command" "$@"

@@ -12,6 +12,19 @@ from=
 # The portable packager fills this constant. Never source a local manifest.
 portable=
 usage() {
+	if [[ -n "$portable" ]]; then
+		cat <<'EOF'
+Lunarc portátil para Luau
+Uso: ./lunarc setup [--check] [--link] [--offline] [--tools-from CARPETA]
+     ./lunarc setup --verify [--tools-from CARPETA]
+  --check      Comprueba el gestor y los requisitos sin descargar ni instalar.
+  --verify     Verifica el gestor y las cinco descargas por SHA-256 sin ejecutarlos.
+  --offline    Usa solo las descargas locales.
+  --tools-from Reutiliza las descargas de otra carpeta target/lunarc para esta arquitectura.
+  --link       Crea un enlace en ~/.local/bin sin sustituir otros programas.
+EOF
+		return
+	fi
 	cat <<'EOF'
 Uso: ./lunarc setup [--check] [--luau-only] [--link] [--distrobox NOMBRE] [--offline] [--tools-from CARPETA]
      ./lunarc setup --verify [--tools-from CARPETA]
