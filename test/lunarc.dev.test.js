@@ -116,6 +116,39 @@ test("two dev sessions keep free ports and only remap occupied ones, without edi
 	for (const p of [port, port + 1, replacement]) (await reserve(p)).close();
 });
 
+test("dev retries a reset during startup and still checks which Rojo project answered", live, async (t) => {
+	const { file, ok, read, write, cli } = sandbox(t);
+	const port = await availablePair();
+	ok(["new", "demo", "--language", "luau", "--port", String(port), "--yes"]);
+	write("bin/startup.cjs", `#!/usr/bin/env node
+const fs = require("node:fs");
+const net = require("node:net");
+// Tiny MessagePack map with four short strings as keys and a positive fixint.
+const fields = { projectName: process.env.PROJECT_NAME, serverVersion: "7.8.1", protocolVersion: 4, sessionId: "test" };
+const body = Buffer.concat([Buffer.of(0x84), ...Object.entries(fields).flat().map(v =>
+	typeof v === "number" ? Buffer.of(v) : Buffer.concat([Buffer.of(0xa0 + Buffer.byteLength(v)), Buffer.from(v)]))]);
+let count = 0;
+net.createServer(socket => socket.once("data", () => {
+	fs.writeFileSync("requests", String(++count));
+	if (count === 1) return socket.resetAndDestroy();
+	socket.write("HTTP/1.1 200 OK\\r\\nContent-Type: application/msgpack\\r\\nConnection: close\\r\\n\\r\\n");
+	socket.end(body);
+})).listen(Number(process.argv.at(-1)), "127.0.0.1");
+`, 0o755);
+	const env = { LUNARC_ROJO: file("bin/startup.cjs"), PROJECT_NAME: "otro-main" };
+	const wrong = cli(["dev"], {cwd: file("demo"), env});
+	assert.equal(wrong.status, 2, wrong.stderr);
+	assert.match(wrong.stderr, /otro-main.*demo-main/);
+	assert.doesNotMatch(wrong.stderr, /Conecta el plugin/);
+	const proc = session(file("demo"), ["dev"], { ...env, PROJECT_NAME: "demo-main" });
+	try {
+		await proc.wait((log) => log.includes("Conecta el plugin"));
+		assert.equal(read("demo/requests"), "2");
+	} finally {
+		await proc.stop();
+	}
+});
+
 test("dev packages only the selected map, updates editor paths, and tears down its SSH child on Ctrl+C", live, async (t) => {
 	const { file, ok, read, write } = sandbox(t);
 	const port = await availablePair();

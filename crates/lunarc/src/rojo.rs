@@ -144,7 +144,31 @@ pub fn contains(port: u16, name: &str, marker: &str) -> Result<bool> {
 }
 
 pub fn identify(config: &Config, place: &Place, port: u16) -> Result<Option<Session>> {
-	let result = read(port).map_err(|e| format!("{} · 127.0.0.1:{port} · {e}", place.alias))?;
+	check_session(config, place, port, read(port))
+}
+
+/// Only the supervisor of a newly launched server can wait for another poll.
+/// Doctor and standalone tunnels keep reporting transport errors immediately.
+pub fn ready(config: &Config, place: &Place, port: u16) -> Result<bool> {
+	let result = read(port);
+	if let Err(error) = &result
+		&& let Some(io) = error.downcast_ref::<io::Error>()
+		&& matches!(
+			io.kind(),
+			io::ErrorKind::ConnectionReset | io::ErrorKind::ConnectionAborted | io::ErrorKind::BrokenPipe
+		) {
+		return Ok(false);
+	}
+	Ok(check_session(config, place, port, result)?.is_some())
+}
+
+fn check_session(
+	config: &Config,
+	place: &Place,
+	port: u16,
+	response: Result<Option<Session>>,
+) -> Result<Option<Session>> {
+	let result = response.map_err(|e| format!("{} · 127.0.0.1:{port} · {e}", place.alias))?;
 	if let Some(server) = &result {
 		let name = project_name(config, place)?;
 		if server.project_name != name {

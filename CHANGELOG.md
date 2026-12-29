@@ -19,6 +19,7 @@ Actualiza con `git pull --ff-only` y `./lunarc setup`. Renueva la guía con `lun
 - Los renders de referencia y el horneado conservan el color y el índice del objeto y la inclinación de las piezas que heredan escalas distintas por eje. Se evita que dos copias blancas oculten la pérdida de un tinte o que una vista de referencia deformada indique un falso cambio de forma.
 - `MAP_SHADER` avisa cuando una entrada depende de la cámara, el rayo, **Object Info → Random** o atributos del objeto o la instancia. Se omite la sugerencia de hornear cuando antes hay que corregir el material.
 - El visor espera a terminar la carga de las texturas y descarta las pendientes al cambiar de zona. Se evita mostrar una pieza blanca durante la carga o guardar una captura incompleta.
+- Si se reinicia la conexión local al arrancar Rojo, `dev` y `serve` vuelven a intentarlo dentro del plazo original. Se sigue comprobando la identidad de cada mapa antes de abrir Studio o el túnel SSH.
 
 ## [v0.17.0] - 2026-12-29
 

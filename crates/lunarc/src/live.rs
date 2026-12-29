@@ -243,7 +243,7 @@ fn supervise(
 		if !pending.is_empty() {
 			for i in (0..pending.len()).rev() {
 				let (place, port) = pending[i];
-				if rojo::identify(config, place, port)?.is_some() {
+				if rojo::ready(config, place, port)? {
 					writeln!(io::stderr(), "Rojo · {} → 127.0.0.1:{port}", place.alias)?;
 					pending.swap_remove(i);
 				} else if start.elapsed() > Duration::from_secs(30) {
