@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.19.0] - 2026-12-29
+
+Actualiza con `git pull --ff-only` y `./lunarc setup`. Genera una carpeta nueva con `lunarc model map Mundo.blend -o Revision --compare` para usar las capturas locales. En el proyecto puedes renovar la guía con `lunarc skills install --only lunarc-blender-map --update`.
+
 ### Añadido
 
 - [Comparación con Studio](docs/fidelidad.md#comparar-una-captura-de-studio) en `Comparar.html`. Admite una captura local PNG o JPEG por ángulo. Puedes alinearla, superponerla o verla junto a Blender y al GLB. Las capturas se descartan al cerrar la página y no alteran las mediciones de la entrega.
@@ -261,7 +265,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.18.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.19.0...dev
+[v0.19.0]: https://github.com/tuysh/lunarc/compare/v0.18.0...v0.19.0
 [v0.18.0]: https://github.com/tuysh/lunarc/compare/v0.17.0...v0.18.0
 [v0.17.0]: https://github.com/tuysh/lunarc/compare/v0.16.0...v0.17.0
 [v0.16.0]: https://github.com/tuysh/lunarc/compare/v0.15.0...v0.16.0
