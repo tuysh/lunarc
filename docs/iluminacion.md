@@ -94,6 +94,7 @@ Cambia los números por `X,Y,ancho,alto` de cada zona, en píxeles desde la esqu
 
 - **Casi blanco** cuenta los píxeles con los tres canales en 250 o más. **Casi negro** exige los tres canales en 5 o menos. **Algún canal** detecta también saturación de colores como el rojo.
 - **Luma** usa los canales codificados y los pesos de Rec. 709. Los percentiles 5, 50 y 95 resumen tonos oscuros, medios y claros del recorte. No miden la luminancia física del lugar.
+- **Pares vecinos** compara píxeles contiguos en horizontal o vertical dentro del recorte. Si los dos estaban casi blancos, cuenta cuántos pares ahora difieren en al menos 16 niveles de luma sobre 255. También detecta pares con esa separación que quedan casi negros. El umbral sirve para el diagnóstico. Ruido, cambios de cámara o movimiento pueden crear diferencias.
 - Menos blanco puede indicar que has recuperado detalle o que has convertido una pared blanca plana en una gris plana. Mira las juntas y los escalones. Comprueba una calidad inferior y el ciclo completo de día antes de conservar el cambio.
 
 Anota la vista, la propiedad y su valor inicial, el cambio probado, el detalle recuperado y cómo volver atrás. Si solo tienes cifras o el mapa local, indica qué queda pendiente de ver en Studio.

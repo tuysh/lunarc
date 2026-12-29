@@ -43,10 +43,91 @@ struct Stats {
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Pair {
+	#[serde(default)]
+	detail: Option<Detail>,
 	size: [u32; 2],
 	region: [u32; 4],
 	before: Stats,
 	after: Stats,
+}
+
+// Keep just two bytes per pixel in the region. Compare exactly the same
+// horizontal and vertical neighbors across both images, without crossing
+// row boundaries. A lower highlight count alone can mean flat gray.
+#[derive(Clone, Copy, PartialEq)]
+enum Tone {
+	White,
+	Black,
+	Other,
+}
+#[derive(Clone, Copy)]
+struct Pixel {
+	tone: Tone,
+	luma: u8,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Detail {
+	white_pairs_before: u32,
+	separated_after: u32,
+	black_pairs_after: u32,
+	separated_before: u32,
+}
+
+impl Detail {
+	fn compare(before: &[Pixel], after: &[Pixel], width: usize) -> Self {
+		let mut detail = Self::default();
+		let mut inspect = |i: usize, j: usize| {
+			if before[i].tone == Tone::White && before[j].tone == Tone::White {
+				detail.white_pairs_before += 1;
+				detail.separated_after += u32::from(after[i].luma.abs_diff(after[j].luma) >= 16);
+			}
+			if after[i].tone == Tone::Black && after[j].tone == Tone::Black {
+				detail.black_pairs_after += 1;
+				detail.separated_before += u32::from(before[i].luma.abs_diff(before[j].luma) >= 16);
+			}
+		};
+		for i in 0..before.len() {
+			if !i.is_multiple_of(width) {
+				inspect(i, i - 1);
+			}
+			if i >= width {
+				inspect(i, i - width);
+			}
+		}
+		detail
+	}
+
+	fn describe(&self, size: [u32; 2], prior: &Stats, current: &Stats, rows: &mut Vec<String>) -> Result<()> {
+		let [width, height] = size;
+		let max_pairs = width * height * 2 - width - height;
+		if self.separated_after > self.white_pairs_before
+			|| self.separated_before > self.black_pairs_after
+			|| self.white_pairs_before > max_pairs.min(prior.near_white.saturating_sub(1) * 2)
+			|| self.black_pairs_after > max_pairs.min(current.near_black.saturating_sub(1) * 2)
+		{
+			return Err(INVALID.into());
+		}
+		if self.white_pairs_before > 0 {
+			rows.push(format!(
+				"Pares vecinos antes casi blancos · {} de {} tienen ahora una diferencia de luma de 16 o más.",
+				self.separated_after, self.white_pairs_before
+			));
+			if self.separated_after == 0 && current.near_white < prior.near_white {
+				rows.push(
+					"Hay menos blanco, pero esas zonas podrían seguir planas. Revisa una junta o un borde.".into(),
+				);
+			}
+		}
+		if self.separated_before > 0 {
+			rows.push(format!(
+				"Pares vecinos ahora casi negros · {} de {} tenían una diferencia de luma de 16 o más. Revisa el interior.",
+				self.separated_before, self.black_pairs_after
+			));
+		}
+		Ok(())
+	}
 }
 
 fn checked([w, h]: [u32; 2], [x, y, width, height]: [u32; 4]) -> Result<u32> {
@@ -82,8 +163,14 @@ fn rank(hist: &[u32; 256], n: u32, percent: u32) -> Result<u8> {
 	Err(INVALID.into())
 }
 
-fn measure(bytes: &[u8], color: ColorType, stride: u32, [x, y, width, height]: [u32; 4]) -> Result<Stats> {
+fn measure(
+	bytes: &[u8],
+	color: ColorType,
+	stride: u32,
+	[x, y, width, height]: [u32; 4],
+) -> Result<(Stats, Vec<Pixel>)> {
 	let count = width * height;
+	let mut samples = Vec::with_capacity(count as usize);
 	let channels = color.samples();
 	let mut hist = [0_u32; 256];
 	let (mut white, mut black, mut high) = (0, 0, 0);
@@ -103,24 +190,46 @@ fn measure(bytes: &[u8], color: ColorType, stride: u32, [x, y, width, height]: [
 			// Rec.709 weights applied to encoded sRGB bytes, not scene luminance.
 			let luma = (2126 * usize::from(red) + 7152 * usize::from(green) + 722 * usize::from(blue) + 5000) / 10000;
 			hist[luma] += 1;
+			let tone = if max <= 5 {
+				Tone::Black
+			} else if red.min(green).min(blue) >= 250 {
+				Tone::White
+			} else {
+				Tone::Other
+			};
+			samples.push(Pixel {
+				tone,
+				luma: u8::try_from(luma)?,
+			});
 		}
 	}
-	Ok(Stats {
-		near_white: white,
-		near_black: black,
-		high_channel: high,
-		p05: rank(&hist, count, 5)?,
-		p50: rank(&hist, count, 50)?,
-		p95: rank(&hist, count, 95)?,
-	})
+	Ok((
+		Stats {
+			near_white: white,
+			near_black: black,
+			high_channel: high,
+			p05: rank(&hist, count, 5)?,
+			p50: rank(&hist, count, 50)?,
+			p95: rank(&hist, count, 95)?,
+		},
+		samples,
+	))
 }
 
 struct Frame {
+	samples: Vec<Pixel>,
 	size: [u32; 2],
 	area: [u32; 4],
 	stats: Stats,
-	profile: Option<Vec<u8>>,
+	profile: Profile,
+}
+
+#[derive(PartialEq)]
+struct Profile {
+	icc: Option<Vec<u8>>,
 	gamma: Option<u32>,
+	primaries: Option<png::SourceChromaticities>,
+	codes: Option<png::CodingIndependentCodePoints>,
 }
 
 fn read(path: &Path, rect: Option<&str>) -> Result<Frame> {
@@ -139,12 +248,20 @@ fn read(path: &Path, rect: Option<&str>) -> Result<Frame> {
 	let area = region(rect, size)?;
 	checked(size, area)?;
 	let gamma = header.source_gamma.map(png::ScaledFloat::into_scaled);
-	let profile = header.icc_profile.as_deref().map(<[u8]>::to_vec);
+	let profile = Profile {
+		icc: header.icc_profile.as_deref().map(<[u8]>::to_vec),
+		gamma,
+		primaries: header.source_chromaticities,
+		codes: header.coding_independent_code_points,
+	};
 	if header.animation_control.is_some()
 		|| header.bit_depth == BitDepth::Sixteen
-		|| header
-			.coding_independent_code_points
-			.is_some_and(|c| c.transfer_function != 13)
+		|| header.coding_independent_code_points.is_some_and(|c| {
+			c.transfer_function != 13
+				|| c.color_primaries != 1
+				|| c.matrix_coefficients != 0
+				|| !c.is_video_full_range_image
+		})
 		|| gamma.is_some_and(|g| !(45000..=46000).contains(&g))
 	{
 		return Err(IMAGE.into());
@@ -163,13 +280,13 @@ fn read(path: &Path, rect: Option<&str>) -> Result<Frame> {
 	{
 		return Err(IMAGE.into());
 	}
-	let stats = measure(&pixels, image.color_type, size[0], area)?;
+	let (stats, samples) = measure(&pixels, image.color_type, size[0], area)?;
 	Ok(Frame {
+		samples,
 		size,
 		area,
 		stats,
 		profile,
-		gamma,
 	})
 }
 
@@ -177,10 +294,11 @@ impl Diff {
 	pub(super) fn run(&self) -> Result<u8> {
 		let a = read(&self.before, self.region.as_deref())?;
 		let b = read(&self.after, self.region.as_deref())?;
-		if a.size != b.size || a.profile != b.profile || a.gamma != b.gamma {
+		if a.size != b.size || a.profile != b.profile {
 			return Err("Las capturas deben tener la misma resolución y el mismo perfil de color.".into());
 		}
 		let pair = Pair {
+			detail: Some(Detail::compare(&a.samples, &b.samples, a.area[2] as usize)),
 			size: a.size,
 			region: a.area,
 			before: a.stats,
@@ -224,6 +342,9 @@ pub(super) fn describe(data: Value) -> Result<(String, Vec<String>)> {
 			prior.p05, prior.p50, prior.p95, current.p05, current.p50, current.p95
 		),
 	];
+	if let Some(detail) = pair.detail {
+		detail.describe([width, height], &prior, &current, &mut rows)?;
+	}
 	if current.near_white < prior.near_white && current.near_black > prior.near_black {
 		rows.push("Disminuye el blanco y aumenta el negro. Comprueba el detalle en las sombras.".into());
 	}

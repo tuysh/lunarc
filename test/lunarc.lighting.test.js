@@ -159,7 +159,7 @@ test("the inspectable probe separates camera and Lighting, deduplicates selected
 });
 
 // Minimal SDR RGBA fixtures with known pixel counts and correct chunk CRCs.
-function png(pixels, width = 4, height = 2) {
+function png(pixels, width = 4, height = 2, tags = []) {
 	const number = (n) => {
 		const b = Buffer.alloc(4);
 		b.writeUInt32BE(n);
@@ -172,6 +172,7 @@ function png(pixels, width = 4, height = 2) {
 	return Buffer.concat([
 		Buffer.from("89504e470d0a1a0a", "hex"),
 		chunk("IHDR", Buffer.concat([number(width), number(height), Buffer.from([8, 6, 0, 0, 0])])),
+		...tags.map(([name, data]) => chunk(name, Buffer.from(data))),
 		chunk(
 			"IDAT",
 			deflateSync(
@@ -229,6 +230,54 @@ test("PNG comparison measures only the matching crop, distinguishes white from r
 		assert.doesNotMatch(r.stderr + r.stdout, forbidden);
 	}
 	assert.equal(cli([...args, "-o", "Cambios.json"]).status, 2);
+});
+
+test("local contrast distinguishes a flat gray facade from returning ridges and notices disappearing steps", (t) => {
+	const { ok, write, cli } = sandbox(t);
+	const draw = (name, data, width = 3) => write(name + ".png", png(data, width, 2));
+	draw("White", Array(6).fill(250));
+	draw("Gray", Array(6).fill(206));
+	draw("Edges", [200, 200, 200, 216, 216, 216]);
+	draw("Faint", [200, 200, 200, 215, 215, 215]);
+	draw("Night", Array(6).fill(5));
+	const check = (a, b, ...area) => JSON.parse(ok([...diff, a + ".png", b + ".png", ...area, "--json"]));
+	const flat = check("White", "Gray");
+	assert.equal(flat.sample.after.nearWhite, 0);
+	assert.deepEqual(flat.sample.detail, {
+		whitePairsBefore: 7,
+		separatedAfter: 0,
+		blackPairsAfter: 0,
+		separatedBefore: 0,
+	});
+	assert.match(flat.observations.join(" "), /podrían seguir planas/);
+	const lines = check("White", "Edges");
+	assert.deepEqual(lines.sample.detail, { ...flat.sample.detail, separatedAfter: 3 });
+	assert.equal(check("White", "Faint").sample.detail.separatedAfter, 0);
+	assert.equal(check("White", "Edges", "--region", "1,0,1,2").sample.detail.separatedAfter, 1);
+	assert.equal(check("White", "Edges", "--region", "1,0,1,1").sample.detail.whitePairsBefore, 0);
+	const dark = check("Edges", "Night");
+	assert.deepEqual(dark.sample.detail, {
+		whitePairsBefore: 0,
+		separatedAfter: 0,
+		blackPairsAfter: 7,
+		separatedBefore: 3,
+	});
+	assert.match(dark.observations.join(" "), /Revisa el interior/);
+	dark.sample.detail.separatedBefore = 8;
+	write("Broken.json", JSON.stringify(dark));
+	assert.notEqual(cli(["context", "--from", "Broken.json"]).status, 0);
+	// Same content, but inconsistent color-space information.
+	write("Wide.png", png(Array(6).fill(206), 3, 2, [["cICP", [12, 13, 0, 1]]]));
+	write("HDR.png", png(Array(6).fill(206), 3, 2, [["cICP", [9, 16, 0, 1]]]));
+	write("BT709.png", png(Array(6).fill(206), 3, 2, [["cICP", [1, 13, 0, 1]]]));
+	check("BT709", "BT709");
+	for (const [a, b] of [
+		["BT709", "Gray"],
+		["Wide", "Wide"],
+		["HDR", "HDR"],
+	]) {
+		assert.equal(cli([...diff, a + ".png", b + ".png"]).status, 2);
+	}
 });
 
 function rpc(ok, args, name, params = {}) {
