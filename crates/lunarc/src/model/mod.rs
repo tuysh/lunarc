@@ -48,8 +48,8 @@ struct New {
 	/// Archivo .blend nuevo en una carpeta existente.
 	#[usage(arg, value_name = "ARCHIVO", value_hint = usage_rs::ValueHint::FilePath)]
 	output: PathBuf,
-	/// Faro, puente colgante o caja de suministros.
-	#[usage(long, choices("lighthouse", "bridge", "crate"), default = "lighthouse")]
+	/// Faro, puente, caja de suministros o un mapa de dos islas.
+	#[usage(long, choices("lighthouse", "bridge", "crate", "island"), default = "lighthouse")]
 	template: String,
 	/// Colores de puerto, bosque o atardecer.
 	#[usage(long, choices("harbor", "alpine", "dusk"), default = "harbor")]

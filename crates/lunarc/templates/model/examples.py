@@ -75,7 +75,7 @@ def lighthouse(shop):
     flag.add([(x, y + side, z) for side in (-0.014, 0.014)
               for x, y, z in [(0, 0, 9.42), (1.26, 0, 9.64), (0, 0, 9.86)]],
              [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)])
-    shop.finish("Lighthouse")
+    return shop.finish("Lighthouse")
 
 
 def bridge(shop):
@@ -137,7 +137,7 @@ def bridge(shop):
                                       [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1),
                                        (1, 4, 5, 2), (2, 5, 3, 0)])
     timber.box((0, 0, deck(0) - 0.27), (0.28, 2.33, 0.18))
-    shop.finish("Bridge")
+    return shop.finish("Bridge")
 
 
 def crate(shop):
@@ -192,9 +192,12 @@ def crate(shop):
                 for length, width in ((0.031, -0.078), (0.3, 0), (0.031, 0.078))
             ], [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)])
         brass.beam((0, side * 0.844, 0.68), (0, side * 0.876, 0.68), 0.066, 12)
-    shop.finish("Crate")
+    return shop.finish("Crate")
 
 
 def create(template, palette):
+    if template == "island":
+        import island
+        return island.create(palette, lighthouse, bridge, crate)
     builders = {"lighthouse": lighthouse, "crate": crate, "bridge": bridge}
     builders[template](Workshop(palette))

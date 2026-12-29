@@ -18,6 +18,7 @@ const SCRIPTS: &[(&str, &str)] = &[
 	("audit.py", include_str!("../../templates/model/audit.py")),
 	("examples.py", include_str!("../../templates/model/examples.py")),
 	("parts.py", include_str!("../../templates/model/parts.py")),
+	("island.py", include_str!("../../templates/model/island.py")),
 	("studio_light.py", include_str!("../../templates/model/studio_light.py")),
 ];
 

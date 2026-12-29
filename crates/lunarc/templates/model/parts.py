@@ -159,3 +159,4 @@ class Workshop:
                     view.region_3d.view_distance = max(span * 1.55, height * 1.8)
                     view.region_3d.view_rotation = Vector((-0.6, 1, -0.47)).to_track_quat("-Z", "Y")
                     view.region_3d.view_perspective = "ORTHO"
+        return collection
