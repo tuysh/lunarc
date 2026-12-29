@@ -4,6 +4,22 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.16.0] - 2026-12-29
+
+Actualiza con `git pull --ff-only` y `./lunarc setup`. En tu juego puedes renovar la guía con `lunarc skills install --only lunarc-blender-map --update`. Revisa primero una colección pequeña de tu mapa con `--dry-run`.
+
+### Añadido
+
+- [Comparación visual de Blender y GLB](docs/fidelidad.md) con `lunarc model map --compare`. El visor sin conexión permite revisar tres pares de renders, ampliar detalles y consultar diferencias de color y opacidad.
+- `--bake` hornea en Cycles los materiales que requieren adaptación y genera un atlas por malla afectada. `--convert-curves` permite convertir texto, superficies y curvas estáticas en la copia temporal. `--realize-instances` convierte las instancias de Geometry Nodes en mallas.
+- `lunarc model verify` comprueba los archivos de la entrega y permite fijar la huella de `map.json`. Con `--input` y Lune revisa las posiciones y propiedades de una copia guardada de Studio, detecta duplicados y estima cambios comunes de escala y posición.
+- `lunarc context --from Entrega/map.json --focus Z003` acota la consulta a una zona, pieza o marcador. Los resúmenes incluyen el horneado y las medidas visuales cuando se solicitan. La skill de mapas añade tres referencias opcionales sobre formas, materiales y montaje.
+
+### Corregido
+
+- Se evita entregar un mapa incompleto cuando hay texturas procedurales, canales que se perderían, instancias sin convertir o imágenes sin UV de origen. Las diferencias de modificadores entre vista y render generan un aviso.
+- Se conserva la triangulación y se transforman las normales de las mallas con escala no uniforme o reflejada. Cada GLB se comprueba por esquina, orientación, normales, UV, material, factores y píxeles de los canales de textura.
+
 ## [v0.15.0] - 2026-12-29
 
 Actualiza con `git pull --ff-only` y `./lunarc setup`. Consulta [el flujo de mapas](docs/mapas.md) y prueba `lunarc model map Mundo.blend --dry-run` con Blender 4 o posterior. En el juego usa `lunarc skills install --only lunarc-blender-map` si quieres la nueva guía.
@@ -207,7 +223,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.15.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.16.0...dev
+[v0.16.0]: https://github.com/tuysh/lunarc/compare/v0.15.0...v0.16.0
 [v0.15.0]: https://github.com/tuysh/lunarc/compare/v0.14.0...v0.15.0
 [v0.14.0]: https://github.com/tuysh/lunarc/compare/v0.13.0...v0.14.0
 [v0.13.0]: https://github.com/tuysh/lunarc/compare/v0.12.0...v0.13.0
