@@ -163,6 +163,10 @@ def generate(job, report, grouped, meters, export, load):
     directory = Path(job["output"])
     directory.mkdir()
     bpy.context.view_layer.update()
+    if job.get("compare"):
+        import map_compare
+        originals = [obj for _, objects, _ in grouped for obj in objects]
+        frames = map_compare.reference(directory.parent, originals, meters)
     all_objects = []
     batches = []
     materials = {mesh["name"]: mesh["appearance"] for mesh in report["meshes"]}
@@ -210,6 +214,8 @@ def generate(job, report, grouped, meters, export, load):
         report["reimport"] = batches[0][0]["reimport"]
         report["channels"] = batches[0][0]["channels"]
     if not audit.blocked(report, job.get("strict")):
+        if job.get("compare"):
+            report["visual"] = map_compare.compare(directory, frames, job.get("zonesOnly"))
         map_place.write(directory, report["zones"])
 
 

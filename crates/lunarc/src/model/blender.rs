@@ -23,6 +23,8 @@ const SCRIPTS: &[(&str, &str)] = &[
 	("map_bake.py", include_str!("../../templates/model/map_bake.py")),
 	("map_geometry.py", include_str!("../../templates/model/map_geometry.py")),
 	("map_channels.py", include_str!("../../templates/model/map_channels.py")),
+	("map_compare.py", include_str!("../../templates/model/map_compare.py")),
+	("compare.html", include_str!("../../templates/model/compare.html")),
 	("map_place.py", include_str!("../../templates/model/map_place.py")),
 	("island.py", include_str!("../../templates/model/island.py")),
 	("studio_light.py", include_str!("../../templates/model/studio_light.py")),

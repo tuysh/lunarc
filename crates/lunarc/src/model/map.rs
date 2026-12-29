@@ -44,6 +44,9 @@ pub(super) struct Map {
 	/// Hornea materiales no portátiles con Cycles en una copia. Resolución por malla de 128 a 2048.
 	#[usage(long, value_name = "PX")]
 	bake: Option<u16>,
+	/// Compara el original y los GLB en tres vistas de Cycles con la misma cámara y luz.
+	#[usage(long)]
+	compare: bool,
 	/// Exporta las zonas separadas sin crear el GLB combinado.
 	#[usage(long)]
 	zones_only: bool,
@@ -74,7 +77,7 @@ impl Map {
 		let job = json!({
 			"action": "map", "collection": self.collection, "studsPerUnit": self.studs_per_unit,
 			"strict": self.limits.strict, "maxTriangles": self.limits.max_triangles,
-			"zonesOnly": self.zones_only, "dryRun": self.dry_run, "bake": self.bake,
+			"zonesOnly": self.zones_only, "dryRun": self.dry_run, "bake": self.bake, "compare": self.compare,
 		});
 		let output = if self.dry_run { None } else { self.output.as_deref() };
 		self.settings.run(job, Some(&self.source), output)
@@ -148,6 +151,12 @@ pub(super) fn summary(report: &Value, out: &mut impl Write) -> Result<()> {
 				"No se pudo incluir el visor portátil. Revisa cada zona por separado con model view."
 			)?;
 		}
+		if report["visual"].is_array() {
+			writeln!(
+				out,
+				"Abre Comparar.html para cotejar las tres vistas de Blender con el GLB reimportado."
+			)?;
+		}
 	}
 	Ok(())
 }
@@ -169,6 +178,9 @@ fn guide(report: &Value) -> Result<String> {
 		files.push_str(
 			"\nAbre `Vista.html` en un navegador con WebGL 2 para revisar los colores base y la escala sin conexión.\n",
 		);
+	}
+	if report["visual"].is_array() {
+		files.push_str("\nRevisa `Comparar.html` para comparar el original y el GLB con texturas en las tres vistas de Cycles. Repite la revisión en Studio.\n");
 	}
 	let markers = if report["collisions"] != 0 {
 		"Las cajas de la maqueta son visuales. Las piezas azules de `Colisiones` definen las superficies sólidas. Para usar estos mismos volúmenes en el lugar final, copia `Colisiones` desde la maqueta conservando sus coordenadas o inserta `Colisiones.rbxmx` una sola vez. Verifica su posición tras insertarlo. Revisa antes qué superficies cubren y evita duplicar la colisión de las mallas decorativas."
@@ -256,6 +268,9 @@ fn artifacts(source: &Path, stage: &Path, report: &mut Value) -> Result<u64> {
 	let mut bytes = include(source, stage, "Maqueta.rbxlx", &mut files)?;
 	if report["collisions"] != 0 || report["spawns"] != 0 {
 		bytes += include(source, stage, "Colisiones.rbxmx", &mut files)?;
+	}
+	if report["visual"].is_array() {
+		bytes += include(source, stage, "Comparar.html", &mut files)?;
 	}
 	let mut models = Vec::new();
 	if report["file"] == "Mapa.glb" {

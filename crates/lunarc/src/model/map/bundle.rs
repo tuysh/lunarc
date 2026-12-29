@@ -146,6 +146,7 @@ pub(super) struct Bundle {
 	collisions: usize,
 	spawns: usize,
 	viewer: bool,
+	visual: Option<Vec<Value>>,
 	artifacts: Vec<Artifact>,
 }
 
@@ -170,6 +171,9 @@ impl Bundle {
 		}
 		if self.viewer {
 			expected.insert("Vista.html".into());
+		}
+		if self.visual.is_some() {
+			expected.insert("Comparar.html".into());
 		}
 		let separate = self.zones_only || self.zones.iter().filter(|z| !z.meshes.is_empty()).count() > 1;
 		let (mut count, mut triangles, mut boxes, mut spawns) = (0, 0, 0, 0);

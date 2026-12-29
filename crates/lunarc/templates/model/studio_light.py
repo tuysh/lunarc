@@ -32,7 +32,8 @@ def floor(scene, center, low, extent):
     obj.location = (center.x, center.y, low - extent * 0.0003)
 
 
-def render(objects, output, view, resolution, transparent, samples):
+def render(objects, output, view, resolution, transparent, samples, *, meters=1.0, frame=None):
+    active = bpy.context.window.scene
     scene = bpy.data.scenes.new("Lunarc Preview")
     # Evaluated geometry contains the current frame of rigs and modifiers.
     # Do not render the source scene's compositor, cameras or other collections.
@@ -40,7 +41,10 @@ def render(objects, output, view, resolution, transparent, samples):
     points = []
     for obj in objects:
         evaluated = obj.evaluated_get(graph)
-        mesh = bpy.data.meshes.new_from_object(evaluated)
+        mesh = bpy.data.meshes.new_from_object(evaluated, preserve_all_data_layers=True, depsgraph=graph)
+        for index, slot in enumerate(evaluated.material_slots):
+            if slot.link == "OBJECT" and index < len(mesh.materials):
+                mesh.materials[index] = slot.material
         copy = bpy.data.objects.new(obj.name, mesh)
         scene.collection.objects.link(copy)
         copy.matrix_world = evaluated.matrix_world
@@ -51,6 +55,8 @@ def render(objects, output, view, resolution, transparent, samples):
     high = Vector(max(p[i] for p in points) for i in range(3))
     center = (low + high) / 2
     extent = max(high - low)
+    if frame:
+        center, extent = Vector(frame["center"]) / meters, frame["extent"] / meters
     if extent < 0.00001:
         raise ValueError("La geometría es demasiado pequeña para la vista previa.")
 
@@ -61,7 +67,8 @@ def render(objects, output, view, resolution, transparent, samples):
     scene.collection.objects.link(camera)
     scene.camera = camera
     angle = 0.38 if high.z - low.z > 1.4 * max(high.x - low.x, high.y - low.y) else 0.62
-    direction = {"iso": (0.69, -1, angle), "front": (0, -1, 0), "side": (1, 0, 0), "top": (0, 0, 1)}[view]
+    direction = {"iso": (0.69, -1, angle), "reverse": (-0.69, 1, angle),
+                 "front": (0, -1, 0), "side": (1, 0, 0), "top": (0, 0, 1)}[view]
     camera.location = center + Vector(direction).normalized() * extent * 4
     point(camera, center)
     rotation = camera.rotation_euler.to_matrix()
@@ -70,6 +77,13 @@ def render(objects, output, view, resolution, transparent, samples):
     bottom, top = min(p.y for p in projected), max(p.y for p in projected)
     camera.location += rotation @ Vector(((left + right) / 2, (top + bottom) / 2, 0))
     lens.ortho_scale = max(right - left, top - bottom) * 1.21
+    if frame:
+        camera.location = Vector(frame["camera"]) / meters
+        camera.rotation_euler = frame["rotation"]
+        lens.ortho_scale = frame["scale"] / meters
+    reference = {"center": list(center * meters), "extent": extent * meters,
+                 "camera": list(camera.location * meters), "rotation": list(camera.rotation_euler),
+                 "scale": lens.ortho_scale * meters}
 
     world = bpy.data.worlds.new("Softbox")
     world.use_nodes = True
@@ -106,5 +120,17 @@ def render(objects, output, view, resolution, transparent, samples):
     scene.render.filepath = str(output)
     scene.render.use_compositing = False
     scene.render.use_sequencer = False
-    bpy.context.window.scene = scene
-    bpy.ops.render.render(write_still=True, scene=scene.name)
+    try:
+        bpy.context.window.scene = scene
+        bpy.ops.render.render(write_still=True, scene=scene.name)
+    finally:
+        bpy.context.window.scene = active
+        # Remove only the temporary copies. Never purge the user's data blocks.
+        for obj in list(scene.objects):
+            data, kind = obj.data, obj.type
+            bpy.data.objects.remove(obj, do_unlink=True)
+            if not data.users:
+                {"MESH": bpy.data.meshes, "LIGHT": bpy.data.lights, "CAMERA": bpy.data.cameras}[kind].remove(data)
+        bpy.data.scenes.remove(scene)
+        bpy.data.worlds.remove(world)
+    return reference

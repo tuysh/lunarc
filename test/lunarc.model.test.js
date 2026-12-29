@@ -401,7 +401,8 @@ test("map catches procedural channels, extra UVs and several materials before wr
 	}
 	for (const [model, required] of [["checker", ["color"]], ["two", ["color", "roughness", "metalness", "normal"]]]) {
 		const original = fs.readFileSync(file(model + ".blend"));
-		const data = JSON.parse(ok(args(model, "--bake", "256", "--strict", "-o", model), options));
+		const compare = model === "checker" ? ["--compare"] : [];
+		const data = JSON.parse(ok(args(model, "--bake", "256", "--strict", "-o", model, ...compare), options));
 		assert.equal(data.appearance.baked, 1);
 		assert.deepEqual(data.meshes[0].appearance.baked, required);
 		assert.deepEqual(fs.readFileSync(file(model + ".blend")), original);
@@ -412,6 +413,16 @@ test("map catches procedural channels, extra UVs and several materials before wr
 		assert.deepEqual(Object.keys(doc.meshes[0].primitives[0].attributes).filter((k) => k.startsWith("TEXCOORD_")), ["TEXCOORD_0"]);
 		assert.ok(doc.images.every((image) => image.uri === undefined && Number.isInteger(image.bufferView)));
 		assert.ok(doc.materials[0].pbrMetallicRoughness.baseColorTexture);
+		if (compare.length) {
+			assert.deepEqual(data.visual.map(({ view }) => view), ["iso", "reverse", "top"]);
+			assert.ok(data.visual.every(({ color, opacity, pixels }) => color < 0.07 && opacity < 0.01 && pixels > 50000));
+			const html = fs.readFileSync(file(model, "Comparar.html"), "utf8");
+			assert.ok(!html.includes(dir));
+			const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+			assert.ok(html.includes("script-src 'sha256-" + createHash("sha256").update(script).digest("base64") + "'"));
+			assert.equal((html.match(/iVBORw0KGgo/g) || []).length, 6);
+			ok(["model", "verify", model]);
+		}
 		if (model === "two") {
 			assert.ok(doc.materials[0].pbrMetallicRoughness.metallicRoughnessTexture);
 			assert.ok(doc.materials[0].normalTexture);
