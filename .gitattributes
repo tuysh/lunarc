@@ -7,6 +7,8 @@ tools/mirror/overlay/NOTICE.tmpl -whitespace
 *.luau text eol=lf
 *.ts text eol=lf
 *.json text eol=lf
+# Keep the inline script identical to its Content Security Policy hash.
+scripts/lunarc/inspect.html text eol=lf
 # Keep CI shell/YAML LF-only so bash `run:` blocks don't break on Linux runners.
 *.yml text eol=lf
 *.yaml text eol=lf

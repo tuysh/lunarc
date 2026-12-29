@@ -188,9 +188,18 @@ pub struct Inspect {
 	/// Limita los bytes de código de los scripts seleccionados.
 	#[usage(long)]
 	max_bytes: Option<u64>,
+	#[usage(flatten)]
+	output: ReportFormat,
+}
+
+#[derive(Debug, usage_rs::Args)]
+struct ReportFormat {
 	/// Imprime el informe en JSON.
 	#[usage(long)]
 	json: bool,
+	/// Imprime el informe HTML interactivo. Redirige la salida a un archivo.
+	#[usage(long)]
+	html: bool,
 }
 
 #[derive(Debug, usage_rs::Args)]

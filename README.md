@@ -36,7 +36,7 @@ Para [abrir el lugar local](docs/studio.md#abrir-un-lugar-local) desde la termin
 
 **Antes de compartir.** En proyectos de confianza, [`lunarc verify`](docs/lunarc.md#verificar-antes-de-compartir) comprueba tipos y pruebas, genera lugares temporales y revisa sus scripts sin sustituir los archivos de Studio. Las [reglas del lugar](docs/lunarc.md#reglas-para-el-lugar-empaquetado) ayudan a detectar eventos ausentes y copias de código privado fuera del servidor.
 
-**Revisar el lugar.** [`lunarc inspect dist/main.rbxlx`](docs/lunarc.md#revisar-los-lugares-antes-de-abrir-studio) muestra los scripts empaquetados y su tamaño. Añade `--diff anterior.rbxlx` para localizar los cambios desde la última compilación.
+**Revisar el lugar.** [`lunarc inspect dist/main.rbxlx`](docs/lunarc.md#revisar-los-lugares-antes-de-abrir-studio) muestra los scripts empaquetados y su tamaño. Añade `--diff anterior.rbxlx --html > cambios.html` para investigar diferencias y copias en un [informe visual sin conexión](docs/lunarc.md#informe-visual-sin-conexión).
 
 **Volver de Studio.** Guarda una copia con otro nombre y ejecuta [`lunarc syncback --input copia.rbxl`](docs/lunarc.md#revisar-cambios-guardados-en-studio) para revisar los cambios propuestos sin aplicarlos.
 

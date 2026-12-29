@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-bUMqdDIiArs/i0UTAIl1vVXPkwtSc9jnLOxsj7aEvks='; base-uri 'none'; form-action 'none'">
+<title>Lunarc · Inspector de lugares</title>
+<style>
+:root {
+	--ink:#161d34; --muted:#556079; --paper:#f6f7fb; --line:#dce1ec;
+	--violet:#5148c8; --soft:#efedff; --green:#086449; --red:#a72a46;
+	--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+	font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;
+	color:var(--ink); background:var(--paper); font-variant-numeric:tabular-nums;
+}
+* {box-sizing:border-box}
+body,h1,h2,p {margin:0}
+main,.nav {width:min(1140px,92%); margin:auto}
+header {background:#161e37; color:#fff}
+.nav,.brand,.heading,.tools,.line,.actions,.tabs,.metrics,.legend,.pager,.budget {display:flex;align-items:center}
+.nav,.heading,.line,.tools,.pager {justify-content:space-between}
+.nav {min-height:68px;gap:14px}
+.brand {gap:11px;font-weight:730;font-size:20px;letter-spacing:-.5px}
+.brand small {font-size:14px;font-weight:450;color:#c4cbe3;letter-spacing:0;border-left:1px solid #49516a;margin-left:5px;padding-left:16px}
+svg {flex:none;vertical-align:middle}
+button,select,input {font:inherit;color:inherit}
+button,select {cursor:pointer}
+button,select,.search {border:1px solid #cdd4e2;border-radius:8px;background:white;padding:8px 13px;font-weight:550;font-size:13px}
+button:hover,select:hover {background:#f3f3ff;border-color:#a9a3e3}
+:focus-visible,.search:focus-within {outline:3px solid #786dff;outline-offset:3px}
+button:disabled {opacity:.45;cursor:default}
+button[aria-pressed="true"] {color:var(--violet);background:var(--soft);border-color:#948de0}
+#print {background:#252f4c;color:white;border-color:#505a75;display:flex;gap:9px;align-items:center}
+#print:hover {background:#364363}
+.heading {gap:20px;flex-wrap:wrap;padding:34px 0 23px}
+h1 {font-size:clamp(26px,3.3vw,36px);line-height:1.2;letter-spacing:-1.35px}
+.heading p,footer,.pager,.hint {font-size:13px;color:var(--muted)}
+.heading p {margin-top:6px}
+#status {font-size:13px;border-radius:32px;color:var(--green);font-weight:650;background:#def5eb;padding:8px 14px}
+#status.bad {background:#ffe6e9;color:var(--red)}
+.card {background:white;border:1px solid var(--line);border-radius:15px;box-shadow:0 3px 7px #19295206;overflow:hidden}
+.metrics {align-items:stretch;padding:24px 0}
+.metric {width:25%;min-width:0;padding:0 2.4%;border-left:1px solid var(--line);overflow-wrap:anywhere}
+.metric:first-child {border:none}
+.metric span {font-size:13px;font-weight:550;color:var(--muted)}
+.metric strong {display:block;letter-spacing:-.9px;font-size:clamp(22px,2.5vw,30px);line-height:1.5}
+.metric small {display:block;color:var(--muted);font-size:12px}
+.metric.alert strong,.error {color:var(--red)}
+.distribution {border-top:1px solid var(--line);padding:19px 2.4% 21px}
+h2 {font-size:16px;letter-spacing:-.25px}
+.bar {height:16px;display:flex;background:#edf0f7;border-radius:5px;margin:14px 0 12px;overflow:hidden}
+.bar span {display:block;min-width:0;box-shadow:inset -2px 0 white}
+.legend {gap:7px 17px;flex-wrap:wrap}
+.legend button,.legend .entry {display:flex;align-items:center;gap:7px;padding:3px 5px;overflow-wrap:anywhere;max-width:100%;font-size:12px;text-align:left}
+.legend button:not([aria-pressed="true"]) {border-color:transparent}
+.legend b {flex:none;width:10px;height:10px;border-radius:3px}
+.legend em {font:12px var(--mono);color:var(--muted);white-space:nowrap}
+.budget {margin-top:12px;gap:13px;flex-wrap:wrap;font-size:13px}
+progress {accent-color:var(--violet);height:14px;max-width:100%}
+.error progress {accent-color:var(--red)}
+#explorer {margin-top:28px}
+.tabs {gap:24px;flex-wrap:wrap;padding:0 22px;border-bottom:1px solid var(--line)}
+.tabs button {display:flex;align-items:center;gap:8px;border:0;background:none;border-bottom:3px solid transparent;border-radius:0;padding:15px 0 12px;color:var(--muted);font-size:14px}
+.tabs button:hover {color:var(--ink)}
+.tabs button[aria-pressed="true"] {border-color:var(--violet);color:var(--violet)}
+.tabs span {font:600 12px var(--mono);background:#eef0f6;padding:3px 7px;border-radius:6px}
+.tabs [aria-pressed="true"] span {background:#ebe9ff}
+.tools,.pager {gap:12px;flex-wrap:wrap;padding:16px 22px}
+.actions {gap:10px;flex-wrap:wrap;min-width:0}
+.search {display:flex;align-items:center;gap:9px;flex:1;max-width:440px;font-weight:400;min-width:min(260px,100%);color:var(--muted)}
+.search input {border:none;outline:none;padding:0;background:none;width:100%;color:var(--ink);min-width:0}
+.search input::placeholder {color:#687289}
+#clear {border:0;color:var(--violet);padding:6px}
+table {width:100%;border-collapse:collapse;table-layout:fixed;text-align:left}
+th,td {border-block:1px solid #e6eaf2;padding:13px 12px;vertical-align:top}
+th:first-child,td:first-child {padding-left:22px}
+th:last-child,td:last-child {padding-right:22px;text-align:right}
+th {padding-block:10px;color:var(--muted);font-size:12px;font-weight:600;background:#f7f8fc}
+th:nth-child(2) {width:17%}
+th:nth-child(3) {width:18%}
+th:nth-child(4) {width:15%}
+td {font-size:13px;overflow-wrap:anywhere}
+td:last-child {font:600 13px/1.65 var(--mono)}
+td:last-child small {display:block;color:var(--muted);font-size:12px}
+td:first-child {padding-right:16px}
+summary {cursor:pointer;font-weight:620;overflow-wrap:anywhere;color:var(--ink)}
+summary::marker {color:#79839c}
+summary:hover {color:var(--violet)}
+details[open] summary {margin-bottom:8px}
+.route,.detail {display:block;color:var(--muted);font:12px/1.6 var(--mono);margin:2px 0 0 15px;overflow-wrap:anywhere}
+.detail {padding-top:7px}
+.detail button {display:block;margin:9px 0 0;font:600 12px system-ui;color:var(--violet)}
+#selection {display:none}
+.tag {display:inline-flex;padding:2px 7px;margin:0 4px 3px 0;border-radius:5px;background:#eef1f7;color:#45506c;font-weight:600;font-size:12px}
+.tag.bad,.removed {color:var(--red);background:#ffe9ed}
+.added {background:#dbf6e9;color:var(--green)}
+.modified {background:#fff0d1;color:#865118}
+.moved,.copies {background:var(--soft);color:var(--violet)}
+#empty {text-align:center;padding:34px 14px;color:var(--muted)}
+.pager {padding-block:13px}
+footer {padding:24px 0 36px;line-height:1.7}
+[hidden] {display:none!important}
+@media(max-width:800px) {
+	.heading {gap:12px;padding:24px 0 17px}
+	.metrics {display:grid;grid-template-columns:1fr 1fr;row-gap:20px;padding:19px 0}
+	.metric {width:auto;padding:0 16px}
+	.metric:nth-child(odd) {border-left:0}
+	.distribution {padding:16px}
+	.search {flex-basis:100%;max-width:none}
+	.tools,.pager {padding:14px 16px}
+	.tabs {gap:0 16px;padding:0 16px}
+	.tabs button {font-size:13px}
+	.tabs span {font-size:11px}
+	.actions {gap:7px}
+	.brand small {display:none}
+	th:nth-child(2),th:nth-child(3),th:nth-child(4) {width:20%}
+}
+@media(max-width:600px) {
+	.nav {min-height:58px}
+	.line {flex-wrap:wrap;gap:6px}
+	.tabs button {gap:4px;padding-block:12px 9px}
+	.tabs {gap:0 11px}
+	.actions select {max-width:100%;flex:1}
+	thead {display:none}
+	table,tbody {display:block}
+	tbody tr {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;padding:14px 16px;border-top:1px solid var(--line);gap:7px 10px}
+	td,td:first-child,td:last-child {border:none;display:block;padding:0}
+	td:first-child {grid-area:1/1/2/2}
+	td:last-child {grid-area:1/2/2/3;max-width:80px}
+	td:nth-child(2),td:nth-child(3) {grid-column:1/-1;margin-left:15px}
+	td:nth-child(2) {color:var(--muted);font-size:12px}
+	.pager {border-top:1px solid var(--line)}
+}
+@media print {
+	:root {background:white}
+	main,.nav {width:100%}
+	header {background:transparent;color:var(--ink)}
+	.brand small {color:var(--muted)}
+	.tools,.pager,#print,.tabs button[aria-pressed="false"],#filterHint,.detail button {display:none}
+	#selection {display:block;margin:10px 22px}
+	.card {box-shadow:none;overflow:visible}
+	tr,.metrics,.distribution {break-inside:avoid}
+	* {print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<header>
+	<div class="nav">
+		<div class="brand">
+			<svg width="31" height="31" viewBox="0 0 32 32" aria-hidden="true">
+				<path d="M28 20A14 14 0 1 1 12 2a12 12 0 0 0 16 18Z" fill="#b3adff"/>
+				<path d="M23 1q1 8 8 9-7 1-8 8-1-7-8-8 7-1 8-9Z" fill="#75e1c2"/>
+			</svg>
+			Lunarc<small>Inspector de lugares</small>
+		</div>
+		<button id="print"><svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 6V2h10v4M4 13H1V6h16v7h-3M4 10h10v6H4zM13 8h1"/></svg>Imprimir</button>
+	</div>
+</header>
+<main>
+	<div class="heading">
+		<div><h1 id="title">Inventario del lugar</h1><p id="subtitle"></p></div>
+		<div id="status"></div>
+	</div>
+	<noscript>Activa JavaScript para ver el informe sin conexión.</noscript>
+	<section class="card" aria-label="Resumen del lugar actual">
+		<div class="metrics" id="metrics"></div>
+		<div class="distribution">
+			<div class="line"><h2>Código por servicio</h2><span class="hint" id="filterHint"></span></div>
+			<div class="bar" id="bar" aria-hidden="true"></div>
+			<div class="legend" id="legend"></div>
+			<div id="budget" class="budget" hidden></div>
+		</div>
+	</section>
+	<section class="card" id="explorer" aria-label="Explorar scripts" hidden>
+		<div class="tabs" id="tabs"></div>
+		<div id="selection" class="hint"></div>
+		<div class="tools">
+			<label class="search">
+				<svg width="17" height="17" fill="none" viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.8"/><path d="m12 12 4.2 4.2"/></svg>
+				<input type="search" id="search" aria-label="Buscar por nombre o ruta" placeholder="Buscar por nombre o ruta" autocomplete="off">
+			</label>
+			<div class="actions">
+				<select id="type" aria-label="Clase de script"><option value="">Todas las clases</option></select>
+				<select id="sort" aria-label="Ordenar por">
+					<option value="size">Mayor tamaño</option><option value="name">Nombre A–Z</option>
+				</select>
+				<button id="errors" aria-pressed="false">Con errores</button>
+				<button id="clear">Limpiar</button>
+			</div>
+		</div>
+		<table aria-label="Scripts">
+			<thead><tr><th>Nombre y ubicación</th><th>Clase</th><th>Estado</th><th>Tamaño</th></tr></thead>
+			<tbody id="rows"></tbody>
+		</table>
+		<div id="empty" hidden></div>
+		<div class="pager">
+			<p role="status" id="count"></p>
+			<div class="actions" id="navigation">
+				<button id="prev">Anterior</button><button id="next">Siguiente</button>
+			</div>
+		</div>
+	</section>
+	<footer>Informe local de Lunarc. Los tamaños miden bytes de código fuente, incluidas las dependencias. Las repeticiones cuentan las copias exactas adicionales de código no vacío. Comprueba el consumo de memoria y el rendimiento en Studio.</footer>
+</main>
+<script id="data" type="application/json">__LUNARC_DATA__</script>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const report = JSON.parse(byId("data").textContent);
+const totals = report.summary;
+const format = new Intl.NumberFormat("es-ES", { useGrouping: "always" });
+const bytes = n => format.format(n) + " B";
+const delta = n => (n > 0 ? "+" : "") + bytes(n);
+const plural = (n, one, many) => format.format(n) + " " + (n === 1 ? one : many);
+const comparing = totals.changes !== undefined;
+const exceeded = report.maxBytes !== undefined && totals.sourceBytes > report.maxBytes;
+const detailed = Array.isArray(report.scripts);
+const colors = ["#5d55d8", "#15947c", "#ea9841", "#4687d8", "#b55794", "#70815e", "#996f56", "#767e99"];
+const changes = { added:"Añadido", removed:"Eliminado", moved:"Movido", modified:"Editado" };
+const fields = { source:"código", disabled:"activación", className:"clase", classes:"contenedor", runContext:"contexto" };
+const scopes = { server:"Servidor", shared:"Compartido", other:"Otro contenedor" };
+const pageSize = 40;
+
+// Instance names are arbitrary game data. Never interpret them as markup, attributes or selectors.
+function add(parent, tag, text, className) {
+	const element = document.createElement(tag);
+	if (text !== null) element.textContent = text;
+	if (className) element.className = className;
+	parent.append(element);
+	return element;
+}
+function metric(label, number, note, problem) {
+	const box = add(byId("metrics"), "div", null, problem ? "metric alert" : "metric");
+	add(box, "span", label);
+	add(box, "strong", number);
+	add(box, "small", note);
+}
+function pressed(button, active) {
+	button.setAttribute("aria-pressed", String(active));
+}
+const title = comparing ? "Comparación de lugares" : "Inventario del lugar";
+byId("title").textContent = title;
+document.title = title + " · Lunarc";
+byId("subtitle").textContent = [
+	report.shared ? "Solo contenedores compartidos" : "Todos los contenedores",
+	detailed ? "Inspección estática" : "Resumen sin rutas",
+	"Informe sin conexión",
+].join("  ·  ");
+const warnings = [];
+if (totals.syntaxErrors) warnings.push(plural(totals.syntaxErrors, "error de sintaxis", "errores de sintaxis"));
+if (exceeded) warnings.push("Límite superado");
+if (report.failOnChange && totals.changes) warnings.push("Hay diferencias");
+byId("status").textContent = warnings.length ? warnings.join(" · ") : "✓  Sin errores de sintaxis";
+if (!report.ok) byId("status").className = "bad";
+metric("Scripts", format.format(totals.scripts), plural(Object.keys(totals.byService).length, "servicio", "servicios"));
+metric("Código fuente", bytes(totals.sourceBytes), comparing ? delta(totals.deltaBytes) + " frente al anterior" : "Lugar actual", exceeded);
+if (comparing) {
+	metric("Cambios", format.format(totals.changes), "Respecto al anterior");
+} else {
+	metric("Errores de sintaxis", format.format(totals.syntaxErrors), "Sin ejecutar los scripts", totals.syntaxErrors);
+}
+metric("Código repetido", bytes(totals.duplicateBytes), plural(totals.duplicateGroups, "grupo de copias", "grupos de copias"));
+if (report.maxBytes !== undefined) {
+	const budget = byId("budget");
+	budget.hidden = false;
+	if (exceeded) budget.classList.add("error");
+	const bar = add(budget, "progress", null);
+	bar.max = Math.max(report.maxBytes, 1);
+	bar.value = totals.sourceBytes;
+	bar.setAttribute("aria-label", "Uso de bytes de código");
+	add(budget, "span", "Límite de " + bytes(report.maxBytes) + " · " +
+		bytes(Math.abs(totals.sourceBytes - report.maxBytes)) + (exceeded ? " de exceso" : " disponibles"));
+}
+
+let service = "", fingerprint = "", view = comparing ? "changes" : "scripts", page = 0, errorsOnly = false;
+const services = Object.entries(totals.byService).sort((a,b) => b[1].sourceBytes - a[1].sourceBytes);
+const filters = new Map();
+if (!services.length) {
+	byId("bar").hidden = true;
+	add(byId("legend"), "span", "No hay scripts en esta selección.", "hint");
+} else if (detailed) {
+	byId("filterHint").textContent = "Selecciona un servicio para filtrar";
+}
+services.forEach(([key, group], i) => {
+	const color = colors[i % colors.length];
+	const part = add(byId("bar"), "span", null);
+	part.style.backgroundColor = color;
+	part.style.width = (100 * group.sourceBytes / (totals.sourceBytes || 1)) + "%";
+	const item = add(byId("legend"), detailed ? "button" : "span", null, "entry");
+	add(item, "b", null).style.backgroundColor = color;
+	add(item, "span", key);
+	add(item, "em", bytes(group.sourceBytes));
+	if (detailed) {
+		filters.set(key, item);
+		item.onclick = () => { service = service === key ? "" : key; resetPage(); };
+	}
+});
+
+const counts = new Map();
+for (const entry of report.scripts || []) {
+	if (entry.sourceBytes > 0) counts.set(entry.sha256, (counts.get(entry.sha256) || 0) + 1);
+}
+function printable(part) {
+	return /[\/\u0000-\u001f]/.test(part) ? JSON.stringify(part) : part;
+}
+function path(parts) {
+	return parts.map(printable).join(" / ");
+}
+function row(change) {
+	const { before, after } = change;
+	const entry = after || before;
+	return {
+		change, entry,
+		name:entry.path.at(-1), service:entry.classes[0],
+		search:[before, after].filter(Boolean).map(e => e.path.join("/")).join(" ").toLocaleLowerCase("es"),
+		size:entry.sourceBytes, diff:(after?.sourceBytes || 0) - (before?.sourceBytes || 0),
+		copies:after ? counts.get(after.sha256) || 0 : 0,
+	};
+}
+const records = {
+	scripts:(report.scripts || []).map(after => row({ after })),
+	changes:(report.changes || []).map(row),
+};
+records.copies = records.scripts.filter(record => record.copies > 1);
+const tabs = new Map();
+function tab(id, label) {
+	const btn = add(byId("tabs"), "button", label);
+	add(btn, "span", format.format(records[id].length));
+	btn.onclick = () => { view = id; fingerprint = ""; resetPage(); };
+	tabs.set(id, btn);
+}
+
+function showRecord(record) {
+	const { entry, change, name, size, diff, copies } = record;
+	const tr = add(byId("rows"), "tr", null);
+	const identity = add(tr, "td", null);
+	const details = add(identity, "details", null);
+	const summary = add(details, "summary", null);
+	add(summary, "bdi", printable(name) || "(sin nombre)");
+	add(summary, "span", path(entry.path.slice(0, -1)) || "Raíz", "route");
+	const info = add(details, "div", null, "detail");
+	if (change.kind === "moved") add(info, "div", "Antes en " + path(change.before.path));
+	if (change.fields) add(info, "div", "Cambió " + change.fields.map(key => fields[key]).join(", "));
+	if (change.before && change.after && change.kind === "modified") {
+		add(info, "div", "Antes · " + change.before.className + " · " + bytes(change.before.sourceBytes));
+	}
+	add(info, "div", scopes[entry.container] + (entry.runContext ? " · " + entry.runContext : ""));
+	add(info, "div", "SHA-256 · " + entry.sha256);
+	if (copies > 1 && !fingerprint) {
+		const same = add(info, "button", "Ver las " + format.format(copies) + " copias");
+		same.onclick = () => {
+			view = "copies";
+			fingerprint = entry.sha256;
+			byId("search").value = byId("type").value = service = "";
+			errorsOnly = false;
+			resetPage();
+			tabs.get(view).focus();
+		};
+	}
+	add(tr, "td", entry.className);
+	const status = add(tr, "td", null);
+	if (change.kind) add(status, "span", changes[change.kind], "tag " + change.kind);
+	if (!entry.syntaxOk) add(status, "span", "Error de sintaxis", "tag bad");
+	if (entry.disabled) add(status, "span", "Desactivado", "tag");
+	if (copies > 1) add(status, "span", plural(copies, "copia", "copias"), "tag copies");
+	if (!status.childElementCount) add(status, "span", scopes[entry.container], "tag");
+	const amount = add(tr, "td", bytes(size));
+	if (change.kind && diff) add(amount, "small", delta(diff));
+}
+function resetPage() {
+	page = 0;
+	render();
+}
+function render(printing = false) {
+	if (!detailed) return;
+	const term = byId("search").value.trim().toLocaleLowerCase("es");
+	const type = byId("type").value;
+	const sort = byId("sort");
+	const diffSort = sort.querySelector('[value="delta"]');
+	if (diffSort) {
+		diffSort.disabled = view !== "changes";
+		if (diffSort.disabled && sort.value === "delta") sort.value = "size";
+	}
+	for (const [key, button] of tabs) pressed(button, key === view);
+	for (const [key, button] of filters) pressed(button, key === service);
+	pressed(byId("errors"), errorsOnly);
+	byId("clear").disabled = !term && !type && !service && !errorsOnly && !fingerprint;
+	byId("clear").textContent = fingerprint ? "Ver todos los grupos" : "Limpiar";
+	const matches = records[view].filter(item =>
+		(!fingerprint || item.entry.sha256 === fingerprint) &&
+		(!service || service === item.service) && (!type || type === item.entry.className) &&
+		(!errorsOnly || !item.entry.syntaxOk) && item.search.includes(term));
+	const nameOrder = (a, b) => a.name.localeCompare(b.name, "es");
+	if (sort.value === "name") matches.sort(nameOrder);
+	else if (sort.value === "delta") matches.sort((a,b) => b.diff - a.diff || nameOrder(a,b));
+	else matches.sort((a,b) => b.size - a.size || nameOrder(a,b));
+	const start = printing ? 0 : page * pageSize;
+	const end = printing ? matches.length : Math.min(start + pageSize, matches.length);
+	byId("rows").replaceChildren();
+	for (const record of matches.slice(start, end)) showRecord(record);
+	byId("empty").hidden = matches.length !== 0;
+	byId("empty").textContent = records[view].length ? "Ningún resultado. Prueba a limpiar los filtros." :
+		({ changes:"No se encontraron diferencias.", copies:"No hay copias exactas.", scripts:"No hay scripts en esta selección." })[view];
+	byId("count").textContent = (matches.length ? (start + 1) + "–" + end + " de " : "") +
+		plural(matches.length, "resultado", "resultados");
+	byId("selection").textContent = [byId("count").textContent, service, type,
+		errorsOnly && "Con errores", fingerprint && "Un grupo de copias", term && "Búsqueda «" + term + "»"]
+		.filter(Boolean).join(" · ");
+	byId("navigation").hidden = matches.length <= pageSize;
+	byId("prev").disabled = !page;
+	byId("next").disabled = end >= matches.length;
+}
+if (detailed) {
+	byId("explorer").hidden = false;
+	if (comparing) {
+		tab("changes", "Cambios");
+		add(byId("sort"), "option", "Mayor aumento").value = "delta";
+		byId("sort").value = "delta";
+	}
+	tab("scripts", "Inventario");
+	tab("copies", "Copias");
+	const types = new Set([...records.scripts, ...records.changes].map(r => r.entry.className));
+	for (const type of [...types].sort()) add(byId("type"), "option", type).value = type;
+	byId("search").oninput = resetPage;
+	byId("type").onchange = resetPage;
+	byId("sort").onchange = resetPage;
+	byId("errors").onclick = () => { errorsOnly = !errorsOnly; resetPage(); };
+	byId("clear").onclick = () => {
+		byId("search").value = byId("type").value = service = fingerprint = "";
+		errorsOnly = false;
+		resetPage();
+	};
+	byId("prev").onclick = () => { page--; render(); };
+	byId("next").onclick = () => { page++; render(); };
+	window.addEventListener("beforeprint", () => render(true));
+	window.addEventListener("afterprint", () => render());
+	render();
+}
+byId("print").onclick = () => window.print();
+</script>
+</body>
+</html>

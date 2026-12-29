@@ -477,6 +477,22 @@ Con `--diff`, el primer archivo es el actual y la referencia es el anterior. El 
 
 Para integración continua, un error de sintaxis en la selección actual o superar el límite de bytes devuelve código 1. Si añades `--fail-on-change` a `--diff`, también falla ante cambios. Los argumentos inválidos o un archivo ilegible devuelven código 2.
 
+### Informe visual sin conexión
+
+Para revisar una versión, guarda la salida de `--html` en un archivo nuevo. La terminal sustituye el archivo de destino si ya existe. Puedes abrirlo directamente en el navegador, sin servidor ni conexión a Internet.
+
+```bash
+lunarc inspect dist/main.rbxlx --html > inventario.html
+lunarc inspect dist/main.rbxlx --diff anterior.rbxlx --max-bytes 150000 --html > cambios.html
+lunarc inspect dist/main.rbxlx --shared --summary --html > resumen.html
+```
+
+- En **Cambios** ordena por **Mayor aumento** para encontrar el script que más creció. Despliega su nombre para ver los campos modificados o su ubicación anterior.
+- En **Inventario** filtra por servicio, clase, nombre o ruta. **Con errores** limita la lista a problemas de sintaxis. Para guardar un PDF, usa **Imprimir**. Se incluyen todas las filas que coinciden con los filtros, aunque ocupen varias páginas.
+- En **Copias** despliega un script para consultar las instancias con la misma huella SHA-256. En `summary`, `duplicateGroups` cuenta los grupos de código idéntico no vacío y `duplicateBytes` suma las copias adicionales. Por ejemplo, tres scripts idénticos de 200 bytes aportan un grupo y 400 bytes repetidos. Comprueba si las copias tienen responsabilidades distintas antes de unificarlas.
+
+El HTML detallado contiene nombres de instancias y huellas del código. Para compartir solo cantidades por clase y servicio, usa `--summary --html`. El informe utiliza JavaScript integrado y limita su ejecución al programa del visor. El código de los scripts del juego queda fuera del archivo. Si la revisión devuelve código 1, el informe sigue disponible.
+
 ### Revisar cambios guardados en Studio
 
 Guarda una copia con otro nombre en Studio antes de volver a ejecutar `build`. Si guardas encima de la salida de Rojo, la siguiente compilación puede sustituir tus cambios.

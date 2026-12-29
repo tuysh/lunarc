@@ -12,6 +12,7 @@ local usage = [[Uso: lunarc inspect LUGAR.rbxlx [opciones]
   --summary           Resume totales sin enumerar el inventario
   --max-bytes N       Limita los bytes de código de los scripts seleccionados
   --json              Imprime un informe sin incluir el código fuente
+  --html              Imprime un informe interactivo para guardar con > informe.html
 
 Admite .rbxl y .rbxlx. Los contenedores solo describen la estructura estática.]]
 
@@ -28,7 +29,7 @@ local function args()
 		if key == "--help" or key == "-h" then
 			print(usage)
 			process.exit(0)
-		elseif key == "--json" or key == "--shared" or key == "--summary" or key == "--fail-on-change" then
+		elseif key == "--json" or key == "--html" or key == "--shared" or key == "--summary" or key == "--fail-on-change" then
 			options[key] = true
 		elseif key == "--diff" or key == "--max-bytes" then
 			i += 1
@@ -51,6 +52,9 @@ local function args()
 		end
 		i += 1
 	end
+	if options["--json"] and options["--html"] then
+		fail("Elige --html o --json.")
+	end
 	if not options.file or (options["--fail-on-change"] and not options["--diff"]) then
 		fail(usage)
 	end
@@ -61,7 +65,10 @@ local containers = require("./containers")
 
 local function read(file, shared)
 	local entries = {}
+	local copies = {}
 	local totals = { scripts = 0, sourceBytes = 0, syntaxErrors = 0, byService = {}, byClass = {} }
+	totals.duplicateGroups = 0
+	totals.duplicateBytes = 0
 	local ok = pcall(inventory, file, function(obj, parts, valid)
 		local service = parts[1][1]
 		local scope = containers[service] or "other"
@@ -83,6 +90,12 @@ local function read(file, shared)
 			entry.disabled = obj.Disabled
 		end
 		table.insert(entries, entry)
+		if entry.sourceBytes > 0 then
+			local count = copies[entry.sha256] or 0
+			if count == 1 then totals.duplicateGroups += 1 end
+			if count > 0 then totals.duplicateBytes += entry.sourceBytes end
+			copies[entry.sha256] = count + 1
+		end
 		totals.scripts += 1
 		totals.sourceBytes += #source
 		if not valid then
@@ -143,7 +156,7 @@ end
 local maxBytes = options["--max-bytes"]
 local exceeded = maxBytes ~= nil and totals.sourceBytes > maxBytes
 local ok = totals.syntaxErrors == 0 and not exceeded and not (options["--fail-on-change"] and #changes > 0)
-if options["--json"] then
+if options["--json"] or options["--html"] then
 	local fields = {
 		`"ok":{tostring(ok)}`,
 		`"summary":{serde.encode("json", totals)}`,
@@ -157,11 +170,31 @@ if options["--json"] then
 	if maxBytes then
 		table.insert(fields, `"maxBytes":{maxBytes}`)
 	end
-	print("{" .. table.concat(fields, ",") .. "}")
+	if options["--html"] then
+		local fs = require("@lune/fs")
+		local loaded, template = pcall(fs.readFile, process.env.LUNARC_INSPECT_TEMPLATE or "")
+		if not loaded then
+			fail("No se encontró la plantilla HTML. Usa el lanzador del repositorio.")
+		end
+		if options["--shared"] then table.insert(fields, '"shared":true') end
+		if options["--fail-on-change"] then table.insert(fields, '"failOnChange":true') end
+		-- Even an inert application/json element can be closed by a literal end tag.
+		-- Use a callback for substitution so user-controlled percent signs remain literal.
+		local data = "{" .. table.concat(fields, ",") .. "}"
+		local escaped = data:gsub("<", "\\u003c"):gsub(">", "\\u003e"):gsub("&", "\\u0026")
+		local html, count = template:gsub("__LUNARC_DATA__", function() return escaped end)
+		if count ~= 1 then fail("Plantilla de informe inválida.") end
+		stdio.write(html)
+	else
+		print("{" .. table.concat(fields, ",") .. "}")
+	end
 else
 	local unit = if totals.scripts == 1 then "script" else "scripts"
 	local errors = if totals.syntaxErrors == 1 then "error" else "errores"
 	print(`{totals.scripts} {unit} · {totals.sourceBytes} B de código · {totals.syntaxErrors} {errors} de sintaxis`)
+	if totals.duplicateGroups > 0 then
+		print(`Código repetido · {totals.duplicateBytes} B · grupos de copias exactas {totals.duplicateGroups}`)
+	end
 	if changes then
 		local change = if #changes == 1 then "cambio" else "cambios"
 		print(`{#changes} {change} · diferencia de {totals.deltaBytes} B`)

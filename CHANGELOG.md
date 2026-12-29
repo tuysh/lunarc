@@ -7,6 +7,7 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 ### Añadido
 
 - `lunarc dev --safe-sync` conserva en Rojo la última revisión válida de Luau ante errores de sintaxis, empaquetado o contrato. Admite varios mapas con rutas en el TOML y se integra con el mapa del editor, el túnel SSH y las tareas de VS Code.
+- `lunarc inspect --html` genera un informe interactivo sin conexión. Puedes comparar versiones, buscar scripts por ruta, investigar copias exactas e imprimir los resultados filtrados. El resumen JSON añade el número de grupos y los bytes repetidos.
 
 ## [v0.6.0] - 2026-12-29
 

@@ -16,6 +16,8 @@ Desde `v0.6.0`, las [reglas para lugares empaquetados](lunarc.md#reglas-para-el-
 
 La [sincronización protegida](lunarc.md#mantener-la-última-revisión-válida) mantiene la última revisión válida de Luau. Las pruebas consultan el árbol de dos servidores de Rojo antes y después de guardar un error, corregirlo y mover archivos.
 
+El [informe visual sin conexión](lunarc.md#informe-visual-sin-conexión) permite localizar cambios y repeticiones en un lugar. Incluye búsqueda por ruta, filtros por servicio y un modo resumido que omite los nombres de las instancias.
+
 ## Entender un juego sin abrir Studio
 
 - **Atribución de tamaño.** Detectar dependencias duplicadas entre mapas y atribuir un aumento de bytes al módulo correcto. Medir el rendimiento y la memoria en Play por separado.
@@ -25,4 +27,3 @@ La [sincronización protegida](lunarc.md#mantener-la-última-revisión-válida) 
 ## Trabajar entre equipos
 
 - **Ensayo de desconexión.** Arrancar dos servidores de Rojo y un servidor MCP de prueba en el propio equipo, interrumpir el túnel y comprobar que todos los procesos y puertos se liberan. El resultado debe identificar qué fase falló.
-- **Historial visual de un lugar.** Comparar los inventarios de dos compilaciones en un informe local. Detectar script añadido, movido, desactivado o editado sin incluir su código fuente en el informe.

@@ -44,6 +44,7 @@ Uso desde Linux
   lunarc watch PROYECTO [OPCIONES ...]    Compila al guardar
   lunarc serve PROYECTO [LUGAR [PUERTO]]  Sincroniza con Rojo en localhost
   lunarc inspect ARCHIVO [--diff ANTERIOR] [--json]  Revisa scripts y tamaños de un lugar
+    --html > informe.html                  Genera un informe local con filtros y comparaciones
   lunarc syncback [PROYECTO] --input ARCHIVO  Previsualiza cambios de Studio sin aplicarlos
   lunarc compare REFERENCIA CANDIDATO     Compara los scripts de dos archivos de lugar
   lunarc bench PROYECTO CASO.json [--runs 10] [--report archivo.json]
@@ -80,7 +81,11 @@ case "${1:-}" in
 		exit 0
 		;;
 	setup) shift; cd "$root"; exec bash scripts/lunarc/setup.sh "$@" ;;
-	inspect) shift; exec lune run "$root/scripts/lunarc/inspect.luau" "$@" ;;
+	inspect)
+		shift
+		export LUNARC_INSPECT_TEMPLATE="$root/scripts/lunarc/inspect.html"
+		exec lune run "$root/scripts/lunarc/inspect.luau" "$@"
+		;;
 	compare)
 		if [[ $# != 3 || ! -f "$2" || ! -f "$3" ]]; then usage >&2; exit 2; fi
 		exec lune run "$root/scripts/lunarc/compare.luau" "$2" "$3"
