@@ -33,11 +33,12 @@ Con varios destinos en el entorno es obligatorio elegir uno. Puedes llamar a `lu
 
 - **Qué se revisa.** El archivo `.rbxl` o `.rbxlx` ya existente. Lunarc limita el tamaño a [100 MiB](https://create.roblox.com/docs/projects/place-files), evita enlaces, toma una copia temporal privada y la deserializa con Lune. Aplica las [reglas del lugar](lunarc.md#reglas-para-el-lugar-empaquetado) sin ejecutar los scripts del juego. El servicio puede imponer límites adicionales.
 - **Qué se confirma.** `file.sha256` identifica los bytes. `confirmation` identifica el plan, incluidas las reglas, el archivo, la ruta, el entorno, el mapa, el ID y el modo. Si algo cambia al aplicar, vuelve a revisar el plan. Un cambio de código que aún no se ha empaquetado queda fuera del archivo. Verifica la revisión de Git y compila de nuevo si corresponde.
+- **Materiales y formas.** `studioOnly` cuenta las clases que [la API no actualiza](https://create.roblox.com/docs/cloud/guides/usage-place-publishing#limitations). Entre ellas están `SurfaceAppearance`, `EditableImage`, `EditableMesh` y los derivados de `PartOperation` y `BaseWrap`. Si cambiaste alguna, publica desde Studio. El aviso indica presencia en el paquete, sin comparar con Roblox. También puedes ver el aviso al guardar en `staging`.
 - **Qué falta por comprobar.** La vista previa no consulta la cuenta, la propiedad del lugar ni su última versión remota. Coordina el cambio con el equipo y anota una versión recuperable del [historial de Roblox](https://create.roblox.com/docs/projects/version-history).
 
 ## Guardar o publicar una versión
 
-Instala `curl` en el equipo que hará el envío. Crea una [clave de Open Cloud](https://create.roblox.com/docs/cloud/auth/api-keys) restringida al destino. Según la [guía oficial de publicación](https://create.roblox.com/docs/cloud/guides/usage-place-publishing), guardar necesita `universe-places:write` y publicar necesita `universe:publish`. Configura los permisos de consulta correspondientes para leer la operación.
+Instala `curl` en el equipo que hará el envío. Crea una [clave de Open Cloud](https://create.roblox.com/docs/cloud/auth/api-keys) restringida al destino. Según la [guía oficial de publicación](https://create.roblox.com/docs/cloud/guides/usage-place-publishing), guardar necesita `universe-places:write` y publicar necesita `universe:publish`. Para publicar, crea la clave desde tu cuenta de usuario, incluso si el juego pertenece a un grupo. Las claves de grupo no admiten el permiso de publicación. Configura los permisos de consulta correspondientes para leer la operación.
 
 Usa un gestor de secretos o el entorno de un proceso de confianza. Evita guardar claves en el juego, los argumentos, el historial de la terminal o el chat. Este ejemplo de Bash pide la clave en un subshell y no la muestra. Pega la huella del **plan** que acabas de revisar. El ejemplo supone el entorno `staging` de arriba.
 
@@ -75,6 +76,6 @@ lunarc publish --env staging --place main --operation operations/ID --wait 30 --
 
 ## Uso con agentes
 
-Instala `lunarc skills install --only lunarc-release --update` en el proyecto. Empieza con `--json` y sin clave. Pide al agente que resuma `target`, `file`, `rules` y `confirmation` y contraste el destino con tu petición. Una autorización para revisar nunca implica publicar. Solicita el envío de un plan concreto solo si quieres que lo ejecute.
+Instala `lunarc skills install --only lunarc-release --update` en el proyecto. Empieza con `--json` y sin clave. Pide al agente que resuma `target`, `file`, `rules`, `studioOnly` y `confirmation` y contraste el destino con tu petición. Una autorización para revisar nunca implica publicar. Solicita el envío de un plan concreto solo si quieres que lo ejecute.
 
 El código de salida es 0 para una lectura correcta, incluido `pending`, 1 para un resultado remoto fallido o incierto y 2 para errores de argumentos, credenciales o revisión local. Comprueba `state` además de `ok`. Conserva `operation` y `revisionId` como cadenas. Si faltó la respuesta después de enviar, repetir `--apply` puede crear otra versión. No automatices reintentos de escritura.

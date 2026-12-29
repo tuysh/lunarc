@@ -12,6 +12,7 @@ Actualiza con `git pull --ff-only` y `./lunarc setup`. Los proyectos existentes 
 
 - [`lunarc publish --env staging`](docs/open-cloud.md) revisa un lugar empaquetado y sus reglas sin usar una cuenta ni iniciar Studio. Elige uno o varios destinos en `[publish.ENTORNO]`. La revisión vincula la huella del plan con un único lugar, su contenido y el modo de guardado o publicación.
 - `--apply --confirm HUELLA` permite enviar esa copia con una clave de Open Cloud. `--operation ID` consulta el estado sin reenviarla. El modo `save` es el predeterminado.
+- El plan avisa si encuentra `SurfaceAppearance`, operaciones de sólidos u otras instancias que Roblox solo actualiza desde Studio y muestra el recuento por clase en `studioOnly`.
 - Autocompletado de entornos y mapas, informes `--json` y pasos para revisar un despliegue con la guía opcional `lunarc-release`. Las pruebas de integración usan respuestas simuladas y un servidor HTTPS local.
 
 ## [v0.21.0] - 2026-12-29

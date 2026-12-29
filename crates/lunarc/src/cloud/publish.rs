@@ -119,6 +119,7 @@ impl Destination<'_> {
 		let alias = &self.place.alias;
 		let (mut check, _rules) = config.contract.command(alias, &copy.path(), true)?;
 		let result = check
+			.arg("--cloud")
 			.env_remove(KEY)
 			.output()
 			.map_err(|_| "No se pudo iniciar Lune. Ejecuta lunarc setup.")?;
@@ -139,8 +140,18 @@ impl Destination<'_> {
 			.ok_or("Falta el resumen del contrato.")?;
 		report["file"] = json!(artifact);
 		report["rules"] = json!(rules);
+		let limited = &verified["summary"]["studioOnly"];
+		if !limited.is_object() && !limited.as_array().is_some_and(Vec::is_empty) {
+			return Err("Falta el análisis de compatibilidad con Open Cloud. Actualiza Lunarc y sus scripts.".into());
+		}
+		let classes = limited.as_object().cloned().unwrap_or_default();
+		if !classes.is_empty() {
+			report["warning"] =
+				json!("Open Cloud no actualiza estas instancias. Si cambiaron, publica el lugar desde Studio.");
+		}
+		report["studioOnly"] = json!(classes);
 		let plan = json!({"schema":1, "command":"publish", "target":self.target(),
-			"file":artifact, "contract":config.contract});
+			"file":artifact, "contract":config.contract, "studioOnly": classes});
 		report["confirmation"] = json!(sha256(&serde_json::to_vec(&plan)?)?);
 		Ok(copy)
 	}
@@ -295,6 +306,9 @@ fn display(report: &Value) -> io::Result<()> {
 		"GUARDAR SIN PUBLICAR"
 	};
 	writeln!(out, "{mode} · {environment} · {place} · Place ID {id}")?;
+	if let Some(warning) = report["warning"].as_str() {
+		writeln!(out, "Aviso · {warning} · {}", report["studioOnly"])?;
+	}
 	if let Some(file) = report.get("file") {
 		writeln!(
 			out,

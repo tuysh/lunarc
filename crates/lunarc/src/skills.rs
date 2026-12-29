@@ -410,6 +410,7 @@ fn inspect(root: &Path, relative: &Path, name: &str, text: &str) -> Result<State
 				// Original guides from v0.12.0 through v0.20.0.
 				("lunarc-debug", "SKILL.md", "08c4320e8f581cb82839da991d6604ddf8210b0108dfbe3e0b9e1421f1978ce7")
 				| ("lunarc-release", "SKILL.md", "cdde4d170f58b7a516435d46e2e2483ece48f29b966a1264b78c6ef11a1904c1")
+				| ("lunarc-release", "SKILL.md", "58af879df60e93df1b18838051114ae67bf44e16477555b5070ce0e43b3f1395")
 				| (
 					"lunarc-modeling",
 					"SKILL.md",

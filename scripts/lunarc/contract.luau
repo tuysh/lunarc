@@ -6,7 +6,7 @@ local serde = require("@lune/serde")
 local stdio = require("@lune/stdio")
 local containers = require("./containers")
 
-local file, rulesFile, alias, style = table.unpack(process.args)
+local file, rulesFile, alias, style, review = table.unpack(process.args)
 local rules = serde.decode("json", fs.readFile(rulesFile))
 local json = style == "--json"
 local ok, place = pcall(function()
@@ -132,7 +132,20 @@ for index, rule in rules.forbid do
 	end
 end
 
+-- The place publishing API does not update all instance types. Report
+-- presence, never infer which instances changed relative to a remote version.
+local limited = { EditableImage = true, EditableMesh = true, SurfaceAppearance = true }
+local classes, counts = {}, {}
 for _, instance in place:GetDescendants() do
+	if review == "--cloud" then
+		local class = instance.ClassName
+		if classes[class] == nil then
+			classes[class] = limited[class] == true or instance:IsA("PartOperation") or instance:IsA("BaseWrap")
+		end
+		if classes[class] then
+			counts[class] = (counts[class] or 0) + 1
+		end
+	end
 	if not isScript(instance) then continue end
 	local source, container = instance.Source, scope(instance)
 	summary.sourceBytes += #source
@@ -159,6 +172,9 @@ for index, rule in rules.budget do
 end
 
 place:Destroy()
+if review == "--cloud" then
+	summary.studioOnly = counts
+end
 local passed = summary.violations == 0
 if json then
 	print('{"ok":' .. tostring(passed) .. ',"place":' .. serde.encode("json", alias) .. ',"summary":'

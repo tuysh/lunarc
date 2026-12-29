@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { cloud, key } from "./lunarc.cloud.fixture.js";
 
@@ -189,5 +190,30 @@ test("a link, FIFO, oversized output or missing folder cannot become a publishab
 	assert.equal(check(stage, 2).state, "invalid");
 	fs.symlinkSync(file("Juego/respaldos"), file("Juego/dist"));
 	assert.equal(check(stage, 2).state, "invalid");
+	assert.deepEqual(requests(), []);
+});
+
+test("a publish plan calls out unsupported materials, wraps and solid geometry before any write", t => {
+	const { file, ok, check, requests, read, write } = prepare(t);
+	assert.deepEqual(check(prod).studioOnly, {});
+	const name = "Juego/dist/lobby.rbxlx";
+	const items = ["SurfaceAppearance", "SurfaceAppearance", "UnionOperation", "WrapLayer", "Part"].map((kind, i) =>
+		'<Item class="' + kind + '" referent="Test' + i + '"><Properties>' +
+		'<string name="Name">Private design name</string></Properties></Item>');
+	const text = read(name).replace("</roblox>", items.join("") + "</roblox>");
+	write(name, text);
+	const classes = { SurfaceAppearance: 2, UnionOperation: 1, WrapLayer: 1 };
+	const result = check(prod);
+	assert.equal(result.state, "planned");
+	assert.deepEqual(result.studioOnly, classes);
+	assert.match(result.warning, /Studio/);
+	assert.doesNotMatch(JSON.stringify(result), /Private design name/);
+	assert.match(ok(prod), /Aviso .*Studio.*SurfaceAppearance/);
+	write("convert.luau", 'local r = require("@lune/roblox")\nlocal fs = require("@lune/fs")\n' +
+		'fs.writeFile("Juego/dist/game.rbxl", r.serializePlace(r.deserializePlace(fs.readFile("' + name + '"))))\n');
+	const lune = fileURLToPath(new URL("../target/lunarc/bin/lune", import.meta.url));
+	const converted = spawnSync(lune, ["run", "convert.luau"], { encoding: "utf8", cwd: file(".") });
+	assert.equal(converted.status, 0, converted.stderr);
+	assert.deepEqual(check([...stage.slice(0, -1), "game"]).studioOnly, classes);
 	assert.deepEqual(requests(), []);
 });
