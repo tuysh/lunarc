@@ -9,7 +9,23 @@ use crate::Result;
 mod cloud;
 mod logs;
 mod map;
-pub(super) use map::focus;
+
+fn interface(data: &Value, focus: Option<&str>) -> Result<Digest> {
+	let (heading, rows) = crate::ui::describe(data, focus)?;
+	let mut digest = Digest::new("ui", flag(&data["ok"])?, heading);
+	for row in rows {
+		digest.push(row);
+	}
+	Ok(digest)
+}
+
+pub(super) fn focus(data: &Value, id: &str) -> Result<Digest> {
+	if data["kind"] == "ui" {
+		interface(data, Some(id))
+	} else {
+		map::focus(data, id)
+	}
+}
 
 const INVALID: &str = "Informe incompleto o contradictorio. Consulta el JSON original de Lunarc.";
 
@@ -46,7 +62,9 @@ pub(super) fn summarize(data: &Value) -> Result<Digest> {
 	let ok = data["ok"]
 		.as_bool()
 		.ok_or("Usa un informe JSON de Lunarc con estado ok.")?;
-	if data["kind"] == "smoke" {
+	if data["kind"] == "ui" {
+		interface(data, None)
+	} else if data["kind"] == "smoke" {
 		smoke(data, ok)
 	} else if data["kind"] == "logs" {
 		logs::summarize(data, ok)
@@ -78,7 +96,7 @@ pub(super) fn summarize(data: &Value) -> Result<Digest> {
 		upload(data, ok)
 	} else {
 		Err(
-			"Usa --json con doctor, test, smoke, verify, contract, inspect, model check, logs, assets, publish o mcp upload."
+			"Usa --json con doctor, test, smoke, ui check, verify, contract, inspect, model check, logs, assets, publish o mcp upload."
 				.into(),
 		)
 	}

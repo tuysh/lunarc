@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; script-src 'sha256-loFgwUkp5zEoe5aAR721EJB/V4E591AGqutxUgfpOQ4='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Lunarc · Comparar pantallas</title>
+<style>
+:root{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#17233b;background:#f3f5fa;--edge:#d9dfec;--muted:#586782;--violet:#5942c4;--amber:#954100;--good:#12654c}
+*{box-sizing:border-box}
+body,p,h1,h2,h3,figure,ul{margin:0}
+p,small{color:var(--muted)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:36px;padding:6px 11px;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--edge);border-radius:8px;background:white;font-weight:580}
+button:hover{background:#f0efff;border-color:#b2aaf6}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #9077fa;outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+svg.icon{stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;fill:none;width:18px;height:18px;flex:none}
+header,.row,.brand,.legend,.modes,.switch,.tools,.connection,footer{display:flex;align-items:center;gap:10px}
+header,.row,.tools,footer{justify-content:space-between}
+header{background:#161e37;color:white;padding:0 clamp(16px,3vw,48px);height:62px}
+.brand{font-size:21px;letter-spacing:-.6px;font-weight:720}
+.brand svg.icon{color:#a998ff;width:28px;height:28px;stroke-width:2.5}
+.brand span{border-left:1px solid #3d4761;padding-left:18px;margin-left:8px;letter-spacing:0;font-size:14px;font-weight:460;color:#dce3fb}
+.connection{font-size:12px;color:#e0e8ff;gap:7px}
+.connection::before{content:"";width:7px;height:7px;border-radius:50%;background:#62d6a5}
+main{max-width:1570px;margin:auto;padding:24px clamp(14px,3vw,48px)}
+h1{font-size:clamp(23px,2vw,30px);line-height:1.16;letter-spacing:-1px;margin-bottom:6px}
+h2{font-size:16px;letter-spacing:-.3px}
+h3{font-size:14px;overflow-wrap:anywhere}
+#save{background:var(--violet);border-color:var(--violet);color:white;padding:9px 15px}
+#save:hover{background:#4933ae}
+#coverage{background:#fff2d9;border:1px solid #f5cf85;color:#7d3b08;padding:10px 14px;margin-top:15px;border-radius:9px;font-weight:600}
+.tools{margin:22px 0 12px;flex-wrap:wrap;font-size:13px}
+.switch{cursor:pointer;gap:7px}
+.switch input{accent-color:var(--violet);width:16px;height:16px;margin:0}
+.legend{gap:18px;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:11px;border:2px solid #7760dd;border-radius:3px;background:#eeeaff}
+.legend .alert{border-color:#c36a1e;background:#fff2d9}
+.legend .guides{border:1px dashed #167354;background:#def4eb}
+.modes{gap:18px;flex-wrap:wrap}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(282px,24vw,372px);gap:18px;align-items:start}
+#panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
+#panels.single{grid-template-columns:minmax(0,1fr)}
+figure,aside{background:white;border:1px solid var(--edge);border-radius:14px;overflow:hidden;box-shadow:0 3px 9px #1c365205}
+figcaption{padding:12px 15px;border-bottom:1px solid var(--edge)}
+figcaption h3{display:flex;align-items:center;gap:8px}
+figcaption h3 svg{color:#576a88}
+figcaption small{font-size:12px;white-space:nowrap}
+.badge{color:var(--good);background:#dcf5eb;border-radius:15px;padding:4px 10px;font-size:12px;font-weight:650;white-space:nowrap}
+.badge.warn{background:#ffedd4;color:var(--amber)}
+.stage{display:grid;place-items:center;min-height:225px;height:clamp(220px,17.6vw,310px);padding:17px 20px;background:#e9edf5}
+.single .stage{height:clamp(280px,51vh,650px)}
+.canvas{width:100%;height:100%;min-height:0;min-width:0;display:block;overflow:visible}
+.viewport{fill:#1b2640;stroke:#0e1831;stroke-width:1.25}
+.grid{pointer-events:none}
+.boundary{stroke:#66dcbd;stroke-dasharray:5 4;fill:#6af4c509;stroke-width:1.4}
+.canvas rect{vector-effect:non-scaling-stroke}
+.control{fill:#92a9df38;stroke:#a1b6e2;stroke-width:1.5;cursor:pointer}
+.control.warn{fill:#f3a84a48;stroke:#ffc071}
+.control.active{stroke:#cbbdff;stroke-width:2.8;fill:#aa91ff55}
+.control.active.warn{stroke:#ffc071;fill:#ffad4366}
+.control:hover{fill:#f2ebff66;stroke:#fff}
+.tag{font-weight:720;text-anchor:middle;dominant-baseline:central;pointer-events:none;fill:white;paint-order:stroke;stroke:#1b2640;stroke-width:2.3;vector-effect:non-scaling-stroke}
+.bar{padding:9px 12px 9px 14px;gap:4px;flex-wrap:wrap;background:white}
+.bar button{font-size:12px;padding:5px 8px;min-height:31px;gap:6px}
+.bar button svg{width:15px;height:15px}
+.bar button.attach{border-color:transparent;color:var(--muted)}
+.bar .dimensions{font:12px/1.4 ui-monospace,monospace;color:#45536e;white-space:nowrap}
+aside{position:sticky;top:15px}
+.inside{padding:16px 17px}
+#controls{display:grid;gap:5px;padding-top:12px;max-height:329px;overflow:auto}
+.choice{padding:6px 9px;text-align:left;justify-content:flex-start;border:1px solid transparent;gap:10px;font-weight:540;min-height:38px}
+.choice span{flex:1;overflow-wrap:anywhere}
+.choice code{font-size:12px;font-weight:660;min-width:27px;text-align:center;background:#f1f3f8;color:#465875;border-radius:5px;padding:4px}
+.choice[aria-pressed=true]{border-color:#c9befd;background:#f2efff;color:#4534a9}
+.choice[aria-pressed=true] code{color:white;background:var(--violet)}
+.choice b{font-size:12px;background:#ffeed8;color:var(--amber);border-radius:12px;min-width:23px;padding:3px 7px;text-align:center}
+.choice .ok{color:var(--good);margin-right:3px}
+.details{border-top:1px solid var(--edge)}
+.path{overflow-wrap:anywhere;font:12px/1.55 ui-monospace,monospace;color:#4f5a79;margin:5px 0}
+.detail{padding:11px 0 10px;font-size:13px}
+.detail+.detail{border-top:1px solid #edf0f6}
+.detail b{font-size:13px;overflow-wrap:anywhere}
+.detail small{font-size:12px;font-variant-numeric:tabular-nums;flex:none}
+.detail p{font-size:12px;color:var(--good);margin-top:3px}
+.detail p.warn{text-wrap:pretty;color:var(--amber);padding-left:10px;border-left:2px solid #ffb760;margin-top:6px}
+.empty{padding:12px 0}
+.footer{font-size:12px;line-height:1.6;border-top:1px solid var(--edge);padding:14px 0;margin-top:20px;color:var(--muted);display:grid;gap:4px}
+#feedback:not(:empty){padding:7px 0;color:var(--amber)}
+[hidden]{display:none!important}
+@media(max-width:1020px){.layout{grid-template-columns:minmax(0,1fr)}aside{position:static;display:grid;grid-template-columns:1fr 1fr}.details{border-top:0;border-left:1px solid var(--edge)}.stage{height:260px}}
+@media(max-width:700px){header{height:54px}.brand span{display:none}.intro{align-items:flex-start;flex-direction:column}.tools{gap:12px}.legend{gap:12px}#panels,aside{grid-template-columns:minmax(0,1fr)}.details{border-top:1px solid var(--edge);border-left:0}.inside{padding:13px 15px}.stage{height:235px;padding:14px}.single .stage{height:320px}.bar{padding:8px 9px}.bar .dimensions{font-size:11px}.layout{gap:13px}main{padding-top:19px}.intro button{min-height:39px}.modes{gap:14px}}
+@media(prefers-reduced-motion:no-preference){button{transition:background-color .12s,color .12s}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 28 28" class="icon" aria-hidden="true"><path d="m14 2 11 6.4v11.4L14 26 3 19.8V8.4zM3 8.4 14 15l11-6.6M14 15v11M8.5 5.2l11 6.5"/></svg>Lunarc<span>Interfaz en Play</span></div>
+  <div class="connection">Sin conexión</div>
+</header>
+<main>
+  <div class="intro row">
+    <div><h1>Comparar pantallas</h1><p id="summary"></p></div>
+    <button id="save"><svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><path d="M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>Guardar informe</button>
+  </div>
+  <div id="coverage" hidden></div>
+  <div class="tools">
+    <div class="legend"><span><i></i>Selección</span><span><i class="alert"></i>Con aviso</span><span><i class="guides"></i>Zona segura</span></div>
+    <div class="modes"><label class="switch"><input type="checkbox" id="guides" checked>Ver zona segura</label><label class="switch"><input type="checkbox" id="only">Solo con avisos</label></div>
+  </div>
+  <p id="feedback" role="status"></p>
+  <div class="layout">
+    <section id="panels" aria-label="Pantallas medidas"></section>
+    <aside aria-label="Inspector">
+      <div class="inside">
+        <div class="row"><h2>Controles</h2><small id="total"></small></div>
+        <div id="controls"></div>
+      </div>
+      <div id="details" class="inside details" aria-live="polite"></div>
+    </aside>
+  </div>
+  <div class="footer">
+    <p>Las cajas muestran medidas locales. Comprueba el texto, el orden visual, el foco y el tacto en el cliente de Play.</p>
+    <p>Puedes superponer un PNG o JPEG de la pantalla completa. Las imágenes se descartan al cerrar y quedan fuera del informe descargado.</p>
+  </div>
+</main>
+<script id="measurements" type="application/json">__LUNARC_UI__</script>
+<script>
+"use strict";
+const el=id=>document.getElementById(id);
+const report=JSON.parse(el("measurements").textContent);
+const {views,issues,summary}=report;
+const names=views[0].controls.map(c=>c.path);
+const id=n=>"C"+(n+1);
+const count=(n,single,plural)=>n+" "+(n===1?single:plural);
+const alerts=(i,n)=>issues.filter(item=>(i===null||item.screen===i+1)&&
+  (n===null||item.control===id(n)||item.other===id(n)));
+const labels={hidden:"Oculto",missing:"Ausente",ambiguous:"Ambiguo",rotated:"Rotado",unsupported:"Sin medida"};
+const px=v=>String(Math.round(v*10)/10);
+const dimensions=control=>control.bounds?px(control.bounds[2])+" × "+px(control.bounds[3])+" px":labels[control.state];
+const full=view=>view.screen[0]+" × "+view.screen[1];
+const images=new Map(),tasks=new Map();
+let zoom=null;
+let selected=Math.max(0,names.findIndex((_,n)=>alerts(null,n).length>0));
+const paths={
+  add:"M2 4h16v12H2zM2 14l5-5 4 4 2-2 5 4M13 7.2a1.1 1.1 0 1 1-2.2 0 1.1 1.1 0 1 1 2.2 0",
+  clear:"M5 5l10 10M5 15 15 5",
+  expand:"M8 3H3v5m9-5h5v5M3 12v5h5m4 0h5v-5",
+  shrink:"M3 8h5V3m4 0v5h5M3 12h5v5m4 0v-5h5",
+  wide:"M2 3h16v11H2zM10 14v3m-4 0h8",
+  tall:"M5 2h10v16H5zM9 15h2",
+  tablet:"M3 3h14v14H3zM9 14.5h2",
+  ok:"M3 10l4 4 10-10"
+};
+function element(parent,name,cls="",text){
+  const node=document.createElement(name);
+  if(cls) node.className=cls;
+  if(text!==undefined) node.textContent=text;
+  parent.append(node);
+  return node;
+}
+function svg(parent,name,attrs){
+  const node=document.createElementNS("http://www.w3.org/2000/svg",name);
+  for(const [attr,value] of Object.entries(attrs)) node.setAttribute(attr,String(value));
+  parent.append(node);
+  return node;
+}
+function icon(parent,name){
+  const g=svg(parent,"svg",{class:"icon",viewBox:"0 0 20 20","aria-hidden":"true"});
+  svg(g,"path",{d:paths[name]});
+}
+function button(parent,name,caption,click,cls=""){
+  const b=element(parent,"button",cls);
+  if(name) icon(b,name);
+  b.append(caption);
+  b.addEventListener("click",click);
+  return b;
+}
+function viewBox(parent,view,i){
+  const [width,height]=view.screen;
+  const scene=svg(parent,"svg",{class:"canvas",viewBox:"0 0 "+width+" "+height,role:"img",
+    "aria-label":view.label+" · "+full(view)+" · "+id(selected)+" · "+dimensions(view.controls[selected])});
+  const defs=svg(scene,"defs",{});
+  const pitch=Math.max(width,height)/25;
+  const pattern=svg(defs,"pattern",{id:"dot"+i,patternUnits:"userSpaceOnUse",width:pitch,height:pitch});
+  svg(pattern,"circle",{cx:pitch/2,cy:pitch/2,r:pitch*.064,fill:"#51607d"});
+  const viewport={width,height,rx:Math.min(width,height)*.026};
+  svg(svg(defs,"clipPath",{id:"edge"+i}),"rect",viewport);
+  svg(scene,"rect",{class:"viewport",...viewport});
+  const stage=svg(scene,"g",{"clip-path":"url(#edge"+i+")"});
+  if(images.has(i)) svg(stage,"image",{href:images.get(i),width,height,preserveAspectRatio:"none"});
+  else svg(stage,"rect",{class:"grid",width,height,fill:"url(#dot"+i+")"});
+  if(el("guides").checked){
+    const [x,y,w,h]=view.safe;
+    svg(stage,"rect",{class:"boundary",x,y,width:w,height:h});
+  }
+  // Paint the selected control last. The keyboard-accessible inspector can
+  // still select a completely obscured, zero-area or missing control.
+  const controls=view.controls.map((_,n)=>n).filter(n=>n!==selected).concat(selected);
+  for(const n of controls){
+    const control=view.controls[n];
+    if(!control.bounds) continue;
+    const [x,y,w,h]=control.bounds;
+    const active=n===selected;
+    const warn=alerts(i,n).length>0;
+    const cls="control"+(warn?" warn":"")+(active?" active":"");
+    const r=svg(stage,"rect",{class:cls,x,y,width:w,height:h,rx:Math.min(h/8,w/8,pitch*.3)});
+    svg(r,"title",{}).textContent=id(n)+" · "+names[n]+" · "+dimensions(control);
+    r.addEventListener("click",()=>{
+      if(!alerts(null,n).length) el("only").checked=false;
+      choose(n,false);
+    });
+    if(active){
+      const scale=Math.max(width/420,height/245);
+      const size=scale*12.5;
+      const tx=Math.max(size*1.35,Math.min(width-size*1.35,x+w*.5));
+      const ty=Math.max(size,Math.min(height-size,h>=size*1.6?y+h*.5:y+h+size));
+      svg(stage,"text",{class:"tag",x:tx,y:ty,"font-size":size}).textContent=id(n);
+    }
+  }
+}
+function drawScreens(){
+  const panels=el("panels");
+  panels.replaceChildren();
+  panels.classList.toggle("single",zoom!==null||views.length===1);
+  views.forEach((view,i)=>{
+    if(zoom!==null&&zoom!==i) return;
+    const card=element(panels,"figure");
+    const title=element(card,"figcaption","row");
+    const name=element(title,"h3");
+    const ratio=view.screen[0]/view.screen[1];
+    icon(name,ratio>1.45?"wide":ratio<.78?"tall":"tablet");
+    name.append(view.label);
+    const total=alerts(i,null).length;
+    element(title,"span","badge"+(total?" warn":""),total?count(total,"aviso","avisos"):"Sin avisos");
+    viewBox(element(card,"div","stage"),view,i);
+    const bar=element(card,"div","bar row");
+    element(bar,"span","dimensions",full(view));
+    const file=element(bar,"input");
+    file.type="file";file.accept="image/png,image/jpeg";file.hidden=true;
+    file.addEventListener("change",()=>attach(i,file.files[0]));
+    const attached=images.has(i);
+    const add=button(bar,attached?"clear":"add",attached?"Quitar":"Superponer",()=>{
+      if(!attached){file.value="";file.click();return;}
+      tasks.delete(i);
+      URL.revokeObjectURL(images.get(i)); images.delete(i);
+      el("feedback").textContent="";
+      drawScreens();
+    },"attach");
+    add.setAttribute("aria-label",(attached?"Quitar captura de ":"Superponer captura de ")+view.label);
+    add.title="PNG o JPEG a pantalla completa";
+    if(views.length>1){
+      const expand=button(bar,zoom===i?"shrink":"expand",zoom===i?"Comparar":"Ampliar",()=>{
+        zoom=zoom===i?null:i;
+        drawScreens();
+        el("panels").querySelector('[data-zoom="'+i+'"]').focus();
+      });
+      expand.dataset.zoom=i;
+      expand.setAttribute("aria-label",(zoom===i?"Volver a comparar desde ":"Ampliar ")+view.label);
+    }
+  });
+}
+async function attach(i,file){
+  if(!file) return;
+  const note=el("feedback"),token={};
+  tasks.set(i,token);
+  let url;
+  try{
+    if(file.size>12*1024*1024 || !["image/png","image/jpeg"].includes(file.type)) throw Error("Usa un PNG o JPEG de hasta 12 MiB.");
+    const sig=new Uint8Array(await file.slice(0,8).arrayBuffer());
+    const prefix=file.type==="image/png"?[137,80,78,71,13,10,26,10]:[255,216,255];
+    if(!prefix.every((v,n)=>sig[n]===v)) throw Error("El contenido no coincide con el formato elegido.");
+    url=URL.createObjectURL(file);
+    const img=new Image();
+    img.src=url;
+    await img.decode();
+    if(tasks.get(i)!==token) return;
+    const [w,h]=views[i].screen;
+    if(img.naturalWidth*img.naturalHeight>32000000) throw Error("Usa una imagen de hasta 32 megapíxeles.");
+    if(Math.abs(img.naturalWidth*h/(img.naturalHeight*w)-1)>.005)
+      throw Error("Usa la misma proporción que la pantalla completa de "+full(views[i])+".");
+    if(images.has(i)) URL.revokeObjectURL(images.get(i));
+    images.set(i,url);url=null;
+    note.textContent="";
+    drawScreens();
+  }catch(err){
+    if(tasks.get(i)===token) note.textContent=views[i].label+" · "+(err.name==="Error"?err.message:"No se pudo leer la captura.");
+  }finally{if(url) URL.revokeObjectURL(url);}
+}
+function drawInspector(){
+  const list=el("controls");
+  list.replaceChildren();
+  names.forEach((name,n)=>{
+    const total=alerts(null,n).length;
+    if(el("only").checked&&!total) return;
+    const b=button(list,null,"",()=>choose(n,true),"choice");
+    b.dataset.control=n;
+    b.setAttribute("aria-pressed",String(selected===n));
+    b.title=name;
+    element(b,"code","",id(n));
+    element(b,"span","",name.split("/").at(-1));
+    if(total){
+      element(b,"b","",String(total)).setAttribute("aria-label",count(total,"aviso","avisos"));
+    }else{
+      icon(element(b,"div","ok"),"ok");
+    }
+  });
+  el("total").textContent=list.children.length+" de "+names.length;
+  if(!list.children.length) element(list,"p","empty","Sin avisos por control.");
+  const details=el("details");
+  details.replaceChildren();
+  element(details,"h2","",id(selected)+" · "+names[selected].split("/").at(-1));
+  element(details,"p","path",names[selected]);
+  views.forEach((view,i)=>{
+    const item=element(details,"div","detail");
+    const top=element(item,"div","row");
+    element(top,"b","",view.label);
+    element(top,"small","",dimensions(view.controls[selected]));
+    const matching=alerts(i,selected);
+    if(!matching.length) element(item,"p","","Sin avisos de medida");
+    for(const issue of matching){
+      const message=issue.other===id(selected)?issue.message.replace(issue.other,issue.control):issue.message;
+      element(item,"p","warn",message.replace(/(\d) px/g,"$1\u00a0px"));
+    }
+  });
+}
+function choose(n,focus){
+  selected=n;
+  drawScreens();
+  drawInspector();
+  if(focus) el("controls").querySelector('[data-control="'+n+'"]').focus();
+}
+el("only").addEventListener("change",()=>{
+  if(el("only").checked&&!alerts(null,selected).length) selected=Math.max(0,names.findIndex((_,n)=>alerts(null,n).length));
+  choose(selected,false);
+});
+el("guides").addEventListener("change",drawScreens);
+el("save").addEventListener("click",()=>{
+  const lines=["Lunarc · Interfaz en Play",el("summary").textContent,""];
+  names.forEach((name,n)=>lines.push(id(n)+" · "+name));
+  for(const item of issues) if(!item.screen) lines.push(item.message);
+  views.forEach((view,i)=>{
+    lines.push("",view.label+" · "+full(view));
+    view.controls.forEach((c,n)=>lines.push(id(n)+" · "+dimensions(c)));
+    for(const item of alerts(i,null)) lines.push(item.control+" · "+item.message);
+  });
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([lines.join("\n")+"\n"],{type:"text/plain;charset=utf-8"}));
+  link.download="Lunarc-Pantallas.txt";
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&zoom!==null){zoom=null;drawScreens();}});
+el("summary").textContent=(report.example?"Ejemplo simulado  ·  ":"")+[
+  count(summary.sizes,"tamaño distinto","tamaños distintos"),
+  count(summary.controls,"control","controles"),count(summary.issues,"aviso","avisos")
+].join("  ·  ");
+el("only").disabled=!issues.some(issue=>issue.control);
+const gap=issues.find(item=>item.code==="coverage");
+if(gap){el("coverage").textContent=gap.message; el("coverage").hidden=false;}
+choose(selected,false);
+</script>
+</body>
+</html>

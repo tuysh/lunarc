@@ -28,6 +28,7 @@ mod sourcemap;
 mod studio;
 mod syncback;
 mod trace;
+mod ui;
 mod verify;
 mod why;
 
@@ -101,6 +102,7 @@ fn execute() -> Result<u8> {
 				| "rehearse"
 				| "test"
 				| "smoke"
+				| "ui"
 				| "verify"
 				| "contract"
 				| "sourcemap"

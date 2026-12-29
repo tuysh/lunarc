@@ -119,12 +119,34 @@ impl Server {
 		digest["installation"] = crate::doctor::installation();
 		digest["logBound"] = json!(self.log.is_some());
 		digest["mapBound"] = json!(self.map.is_some());
+		digest["uiBound"] = json!(self.ui.is_some());
 		digest["smokeBound"] = json!(self.smoke.is_some());
 		if let Some(binding) = &self.smoke {
 			digest["smokePlace"] = json!(binding.place);
 		}
 		digest["scope"] = json!("Manifiesto local. No se han ejecutado pruebas ni consultado Roblox.");
 		Ok(digest)
+	}
+
+	pub(super) fn interface(&self, file: &Path, focus: Option<&str>) -> Answer {
+		let hint = "Revisa ui.json y el identificador C1, C2… con lunarc ui check.";
+		if !regular(file) {
+			return Err(hint);
+		}
+		let input = crate::trace::logs::open_file(file).map_err(|_| hint)?;
+		if input.metadata().map_err(|_| hint)?.len() > 1024 * 1024 {
+			return Err(hint);
+		}
+		let data = read(input).map_err(|_| hint)?;
+		if data["kind"] != "ui" {
+			return Err(hint);
+		}
+		let mut result = context::agent_report(&data, focus, self.budget).map_err(|_| hint)?;
+		result["counts"] = data["summary"].clone();
+		result["example"] = data["example"].clone();
+		result["scope"] =
+			json!("Medidas locales. El estado se refiere al conjunto completo. Comprueba el tacto y el foco en Play.");
+		Ok(result)
 	}
 
 	pub(super) fn assets(&self) -> Answer {

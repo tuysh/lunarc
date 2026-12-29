@@ -34,6 +34,9 @@ pub struct Agent {
 	/// Habilita la revisión de esta prueba de Play y del registro autorizado con --log.
 	#[usage(long, requires = "--log", value_name = "CARPETA", value_hint = usage_rs::ValueHint::DirPath)]
 	smoke: Option<PathBuf>,
+	/// Autoriza el resumen de una comparación de interfaz (carpeta o ui.json).
+	#[usage(long, value_name = "PANTALLAS", value_hint = usage_rs::ValueHint::FilePath)]
+	ui: Option<PathBuf>,
 	/// Presupuesto por diagnóstico compacto en bytes (512 a 16384).
 	#[usage(long, default = "1600")]
 	max_bytes: usize,
@@ -44,6 +47,7 @@ struct Server {
 	map: Option<PathBuf>,
 	log: Option<PathBuf>,
 	smoke: Option<crate::smoke::Binding>,
+	ui: Option<PathBuf>,
 	budget: usize,
 }
 
@@ -53,13 +57,15 @@ fn regular(path: &Path) -> bool {
 	!path.ancestors().any(Path::is_symlink) && path.is_file()
 }
 
-fn bound(path: &Path, map: bool) -> Result<PathBuf> {
+fn bound(path: &Path, report: Option<&str>) -> Result<PathBuf> {
 	let mut file = std::path::absolute(path)?;
-	if map && file.is_dir() {
-		file.push("map.json");
+	if let Some(name) = report
+		&& file.is_dir()
+	{
+		file.push(name);
 	}
-	if !regular(&file) || map && file.file_name().is_none_or(|n| n != "map.json") {
-		return Err("Elige un registro normal o el map.json de una entrega, sin enlaces simbólicos.".into());
+	if !regular(&file) || report.is_some_and(|name| file.file_name().is_none_or(|n| n != name)) {
+		return Err("Elige un registro normal, map.json o ui.json, sin enlaces simbólicos.".into());
 	}
 	Ok(file.canonicalize()?)
 }
@@ -77,8 +83,9 @@ impl Agent {
 		}
 		let mut server = Server {
 			launcher: studio::client::launcher()?.canonicalize()?,
-			map: self.map.as_deref().map(|p| bound(p, true)).transpose()?,
-			log: self.log.as_deref().map(|p| bound(p, false)).transpose()?,
+			map: self.map.as_deref().map(|p| bound(p, Some("map.json"))).transpose()?,
+			ui: self.ui.as_deref().map(|p| bound(p, Some("ui.json"))).transpose()?,
+			log: self.log.as_deref().map(|p| bound(p, None)).transpose()?,
 			smoke: None,
 			budget: self.max_bytes,
 		};
@@ -98,6 +105,7 @@ impl Agent {
 				("--map", server.map.as_ref()),
 				("--log", server.log.as_ref()),
 				("--smoke", server.smoke.as_ref().map(|s| &s.folder)),
+				("--ui", server.ui.as_ref()),
 			] {
 				if let Some(path) = selected {
 					args.push(flag.to_owned());

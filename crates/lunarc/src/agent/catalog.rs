@@ -90,6 +90,10 @@ impl Server {
 			all.push(tool("lunarc_smoke","Revisa el registro de Play de la copia autorizada. Comprueba place, passed, phase y las rutas exigidas. Para esperar otra sesión pasa el último nextCursor.",
 				json!({"cursor":field(24,"nextCursor de la prueba anterior en el mismo registro.")}), &[]));
 		}
+		if self.ui.is_some() {
+			all.push(tool("lunarc_ui","Medidas de las pantallas autorizadas. Compara los avisos o pide un control C1, C2… No incluye texto del juego ni capturas de imagen.",
+				json!({"focus":field(3,"ID del control en orden de la consulta, por ejemplo C1.")}), &[]));
+		}
 		Value::Array(all)
 	}
 
@@ -110,6 +114,7 @@ impl Server {
 			"lunarc_skill" => skills::guide(args["name"].as_str()?, args["reference"].as_str())
 				.ok_or("Guía o referencia desconocida. Usa lunarc_skill_search."),
 			"lunarc_map" => self.delivery(self.map.as_deref()?, args["focus"].as_str()),
+			"lunarc_ui" => self.interface(self.ui.as_deref()?, args["focus"].as_str()),
 			"lunarc_smoke" => {
 				let binding = self.smoke.as_ref()?;
 				let log = self.log.as_deref()?;

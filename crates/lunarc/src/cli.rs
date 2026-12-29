@@ -58,6 +58,8 @@ enum Action {
 	Test(crate::runner::Tests),
 	/// Prepara o revisa una prueba de arranque de cliente y servidor en Play de Studio.
 	Smoke(crate::smoke::Smoke),
+	/// Compara medidas de una interfaz en distintos tamaños de pantalla de Studio.
+	Ui(crate::ui::Ui),
 	/// Verifica tipos, pruebas, lugares temporales y contratos. Usa solo proyectos de confianza.
 	Verify(crate::verify::Verify),
 	/// Comprueba las reglas de [contract] sobre un lugar guardado sin ejecutar sus scripts.
@@ -112,6 +114,7 @@ pub fn execute() -> Result<u8> {
 		Action::Rehearse(rehearsal) => rehearsal.run(),
 		Action::Test(tests) => tests.run(),
 		Action::Smoke(smoke) => smoke.run(),
+		Action::Ui(ui) => ui.run(),
 		Action::Verify(verify) => verify.run(),
 		Action::Contract(check) => check.run(),
 		Action::Sourcemap(map) => map.run(),
