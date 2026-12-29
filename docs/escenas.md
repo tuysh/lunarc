@@ -4,7 +4,16 @@ Pide «duplica el banco a la derecha del camino, deja un stud de margen y haz qu
 
 ## Probar la plaza
 
-Con [Lunarc y Lune instalados](portatil.md), empieza en una carpeta nueva. No necesitas Blender, Studio ni una cuenta de Roblox. El ejemplo crea un lugar XML sin scripts.
+Para ver el resultado, descarga el taller de escenas de la [versión v0.33.0](https://github.com/tuysh/lunarc/releases/tag/v0.33.0). Descomprime el ZIP y abre `EMPIEZA.md`. Puedes comparar los planos en tu navegador. Con [Lunarc y Lune instalados](portatil.md) también puedes crear el taller desde cero.
+
+```bash
+lunarc scene kit -o Taller
+(cd Taller && sha256sum --check SHA256SUMS)
+```
+
+La carpeta nueva contiene la plaza antes y después de colocar el banco, cuatro peticiones JSON con sus planos SVG y el [complemento opcional para Studio](#revisar-una-propuesta-dentro-de-studio). Ninguno de los dos lugares incluye scripts. Para practicar, pide a la IA «explica por qué falla Choque.json y propón una posición que conserve mi distancia al camino».
+
+Para reproducir la colocación paso a paso desde el terminal, empieza en otra carpeta vacía. No necesitas Blender, Studio ni una cuenta de Roblox.
 
 ```bash
 lunarc scene demo -o Plaza.rbxlx

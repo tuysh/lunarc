@@ -26,6 +26,7 @@ mod shell;
 mod skills;
 mod smoke;
 mod sourcemap;
+mod stage;
 mod studio;
 mod syncback;
 mod trace;

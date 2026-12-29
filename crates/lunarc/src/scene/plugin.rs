@@ -45,23 +45,27 @@ impl Intent {
 
 impl Plugin {
 	pub(super) fn run(&self) -> Result<u8> {
-		let apply = format!("if expected then\n{}\nend", include_str!("commit.luau"));
-		let engine = include_str!("studio.luau")
-			.replace("-- LUNARC_SCENE", KERNEL)
-			.replace("-- LUNARC_COMMIT", &apply)
-			.replace("__EXPECTED__", "guard")
-			.replace("__REQUEST__", "params")
-			.replace("__REPLY__", "report");
-		let source = include_str!("plugin.luau")
-			.replace("__VERSION__", env!("CARGO_PKG_VERSION"))
-			.replace("-- LUNARC_ENGINE", &engine)
-			.replace("-- LUNARC_INPUT", include_str!("intent.luau"))
-			.replace("-- LUNARC_VIEW", include_str!("viewport.luau"));
-		save(&self.output, source.as_bytes(), "lua")?;
+		write_plugin(&self.output)?;
 		writeln!(
 			io::stdout(),
 			"Complemento local generado. Revisa el archivo .lua antes de copiarlo a Plugins en Studio."
 		)?;
 		Ok(0)
 	}
+}
+
+pub(super) fn write_plugin(path: &std::path::Path) -> Result<()> {
+	let apply = format!("if expected then\n{}\nend", include_str!("commit.luau"));
+	let engine = include_str!("studio.luau")
+		.replace("-- LUNARC_SCENE", KERNEL)
+		.replace("-- LUNARC_COMMIT", &apply)
+		.replace("__EXPECTED__", "guard")
+		.replace("__REQUEST__", "params")
+		.replace("__REPLY__", "report");
+	let source = include_str!("plugin.luau")
+		.replace("__VERSION__", env!("CARGO_PKG_VERSION"))
+		.replace("-- LUNARC_ENGINE", &engine)
+		.replace("-- LUNARC_INPUT", include_str!("intent.luau"))
+		.replace("-- LUNARC_VIEW", include_str!("viewport.luau"));
+	save(path, source.as_bytes(), "lua")
 }

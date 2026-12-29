@@ -61,3 +61,35 @@ test("the generated plugin checks in Luau LSP and exercises review, selection, c
 		(fs.existsSync(file("plugin-error")) ? read("plugin-error") : ""));
 	assert.match(result.stdout, /plugin review, preview, validation and commit passed/);
 });
+
+test("the workshop is reproducible and its script-free places, exercises, plugin and checksums agree", t => {
+	const { file, cli, ok, read } = sandbox(t);
+	const kit = folder => ["scene", "kit", "-o", folder];
+	const folder = "Mi taller";
+	ok(kit(folder), { timeout: 30000 });
+	ok(kit("Again"), { timeout: 30000 });
+	assert.equal(read(folder, "SHA256SUMS"), read("Again", "SHA256SUMS"));
+	const hashes = spawnSync("sha256sum", ["--check", "SHA256SUMS"], { cwd: file(folder), encoding: "utf8" });
+	assert.equal(hashes.status, 0, hashes.stdout + hashes.stderr);
+	assert.equal(hashes.stdout.trim().split("\n").length, 13);
+	assert(!read(folder, "EMPIEZA.md").includes("__VERSION__"));
+	for (const match of read(folder, "EMPIEZA.md").matchAll(/\]\(([^)]+)\)/g)) {
+		if (!match[1].startsWith("https://")) assert(fs.statSync(file(folder, match[1])).isFile(), match[1]);
+	}
+	for (const name of ["Plaza.rbxlx", "ConBanco.rbxlx"]) {
+		assert.doesNotMatch(read(folder, name), /class="(?:Script|ModuleScript|LocalScript)"/);
+		const list = JSON.parse(ok(["scene", "list", "--input", file(folder, name), "--find", "Banco", "--json"]));
+		assert.equal(list.count, name === "Plaza.rbxlx" ? 1 : 2);
+	}
+	assert.deepEqual(JSON.parse(read(folder, "Banco.json")), { ...JSON.parse(read(folder, "Choque.json")), findFree: true });
+	assert.match(read(folder, "Choque.svg"), /Farola/);
+	assert.match(read(folder, "Banco.svg"), /Banco Este/);
+	ok(plugin);
+	assert.equal(read(folder, "LunarcScene.lua"), read("LunarcScene.lua"));
+	assert.equal(cli(kit(folder)).status, 2);
+	assert.equal(cli(kit("missing/Workshop")).status, 2);
+	fs.symlinkSync(file("Again"), file("Alias"));
+	assert.equal(cli(kit("Alias/New")).status, 2);
+	assert(!fs.existsSync(file("Again", "New")));
+	assert.equal(read(folder, "SHA256SUMS"), read("Again", "SHA256SUMS"));
+});

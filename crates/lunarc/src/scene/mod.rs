@@ -1,5 +1,6 @@
 //! Resolve declarative placement intents without asking a client for a
 //! `CFrame`, Luau code or an arbitrary edit to the `DataModel`.
+mod kit;
 mod local;
 mod mcp;
 mod plugin;
@@ -34,6 +35,8 @@ pub struct Scene {
 enum Action {
 	/// Crea una plaza editable sin scripts para probar la colocación.
 	Demo(Demo),
+	/// Crea un taller con la plaza, el complemento, ejercicios y una copia resuelta.
+	Kit(kit::Kit),
 	/// Genera un complemento local de Studio con vista 3D y confirmación manual.
 	Plugin(plugin::Plugin),
 	/// Imprime o guarda una petición JSON para revisar en el complemento, sin abrir el lugar.
@@ -456,6 +459,7 @@ fn show(mut report: Value, json: bool) -> Result<u8> {
 impl Scene {
 	pub fn run(self) -> Result<u8> {
 		match self.command {
+			Action::Kit(course) => course.run(),
 			Action::Mcp(server) => server.run(),
 			Action::Plugin(generator) => generator.run(),
 			Action::Intent(intent) => intent.run(),

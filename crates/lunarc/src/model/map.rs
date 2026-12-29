@@ -384,22 +384,6 @@ pub(super) fn publish(source: &Path, output: &Path, report: &mut Value) -> Resul
 		.prefix(".lunarc-map-")
 		.tempdir_in(output.parent().ok_or(INVALID)?)?;
 	let bytes = artifacts(source, stage.path(), report)?;
-	if INTERRUPTED.load(Ordering::Relaxed) {
-		return Err("Operación cancelada.".into());
-	}
-	// Publish the entire directory in a single no-replace operation on Linux.
-	#[cfg(target_os = "linux")]
-	{
-		use rustix::fs::{CWD, RenameFlags, renameat_with};
-		renameat_with(CWD, stage.path(), CWD, output, RenameFlags::NOREPLACE)?;
-	}
-	#[cfg(not(target_os = "linux"))]
-	{
-		if output.is_symlink() || output.try_exists()? {
-			return Err(INVALID.into());
-		}
-		fs::rename(stage.path(), output)?;
-	}
-	let _ = stage.keep();
+	crate::stage::finish(stage, output)?;
 	Ok(bytes)
 }
