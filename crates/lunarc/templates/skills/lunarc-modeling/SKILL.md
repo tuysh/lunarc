@@ -14,6 +14,7 @@ description: Preparar modelos originales de Blender para Roblox Studio. Usar al 
 ## Comandos locales
 
 - Comprueba `lunarc model doctor`. Si el usuario quiere un punto de partida, `lunarc model new Faro.blend --template lighthouse` genera un modelo editable. También puedes elegir `bridge` o `crate`.
+- Para distinguir un problema del modelo de uno del importador, prueba `lunarc model new Patron.blend --template calibration` y `lunarc model map Patron.blend -o Control --compare`. En Studio revisa el cubo de un stud, las tres ranuras y la primera cúpula frente al relieve simulado de la segunda.
 - Revisa `lunarc model check MODELO --json`. Identifica por nombre las mallas con problemas. Usa `--collection NOMBRE` si hay varias colecciones. Para un presupuesto menor usa `--max-triangles N` tanto en la revisión como en la exportación.
 - Crea una imagen con `lunarc model preview MODELO -o Vista.png --view iso` y comprueba la orientación con `front`, `side` o `top`. La imagen es una vista local del fotograma actual.
 - Para mallas estáticas usa `lunarc model export MODELO -o Modelo.glb --strict --json`. Lee `issues` y `reimport`. Si se detecta un esqueleto, animación o formas clave, conserva el original y usa el exportador adecuado de Blender.

@@ -7,6 +7,16 @@
 - En Blender, vacíos Cube llamados `COL_Suelo` y `SPAWN_Inicio` definen cajas sólidas y apariciones. En Studio coloca el modelo `Colisiones` una vez con las coordenadas originales. Añade `--scope all` a la comprobación del lugar. `--scope markers` sirve para probar `Colisiones.rbxmx` por separado.
 - Evita superficies de colisión dobles. Verifica puertas, escalones y uniones con el avatar más alto y el más pequeño. Haz la ruta de ida y vuelta y reaparece. Si hay streaming, vuelve desde lejos con dos clientes.
 
+## Patrón de calibración
+
+Si el GLB parece correcto y Studio lo muestra distinto, aísla el importador. Con Lunarc v0.20.0 o posterior prueba `lunarc model new Patron.blend --template calibration` y `lunarc model map Patron.blend -o Control --compare --strict`. Importa `Control/Mapa.glb` en una copia sin subirlo. En **Planta** coloca la regla abajo.
+
+- El conjunto mide 8 × 2 × 4 studs (X, Y, Z). El cubo mide 1 por lado y los centros de los postes distan 6. Una escala común incorrecta apunta a unidades.
+- La punta roja va hacia los postes y la flecha X hacia la rejilla. Si solo gira el dibujo, revisa las UV. Las tres ranuras dejan ver la placa dorada. Si se tapan, revisa el alfa y `Transparency`.
+- Con luz lateral, la primera cúpula es geometría. La segunda simula el mismo relieve. Si parece hundida, comprueba el canal verde de las normales. La tercera es mate y la cuarta metálica.
+
+Si falla el patrón, revisa esa propiedad del importador o de la superficie antes de editar el mapa. Si pasa, aísla la primera pieza que falla con `--compare-mesh`.
+
 ## Contrastar con Studio
 
 Abre `Comparar.html` de una entrega de confianza. Elige un ángulo. Con **Encuadrar en Studio** puedes consultar un comando opcional para la [cámara ortográfica](https://create.roblox.com/docs/workspace/camera). Úsalo solo si la beta está disponible y autorizada en una copia en modo edición. Lee el código y guarda la primera orden de restauración de **Output** antes de cambiar de vista. Si usas perspectiva, aproxima el ángulo a mano.

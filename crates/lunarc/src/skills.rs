@@ -407,12 +407,13 @@ fn inspect(root: &Path, relative: &Path, name: &str, text: &str) -> Result<State
 			let file = relative.file_name().and_then(|n| n.to_str()).unwrap_or_default();
 			let fingerprint = crate::sha256(&contents)?;
 			return Ok(match (name, file, fingerprint.as_str()) {
-				// Original guides from v0.12.0 and v0.15.0 through v0.18.0.
+				// Original guides from v0.12.0 and v0.15.0 through v0.19.0.
 				(
 					"lunarc-modeling",
 					"SKILL.md",
 					"d6c7640b47b3416b828756706d83db86919b732b963a0c05b4861ec0a0c7c33a"
-					| "2d630ea917e8cc111e64fa9b16e07b313e4e402d5a069077886fe5ad29e754b9",
+					| "2d630ea917e8cc111e64fa9b16e07b313e4e402d5a069077886fe5ad29e754b9"
+					| "72d7657959bb733b057b041072bc6e4ab6225ae7cbe7fa93efbf1e239d5223ff",
 				)
 				| (
 					"lunarc-blender-map",
@@ -420,7 +421,8 @@ fn inspect(root: &Path, relative: &Path, name: &str, text: &str) -> Result<State
 					"b4c1b8a51e90fd438ea1601a8d6d0d2e16c4455d41a788180f1f67224a70bac4"
 					| "b1dafea6b486e7120718f9fa52bdf9eb2abd92f79bc644e80b6b32abd2178668"
 					| "a93f5525f40bedcbd17f6e3c1217d36441cf6fd8a283bc2785afffda0628ed88"
-					| "c48a15bc4ead5416140341edb0fe6846e2d299baa430b40e37a7ea1381b2b57c",
+					| "c48a15bc4ead5416140341edb0fe6846e2d299baa430b40e37a7ea1381b2b57c"
+					| "26d53e2fc207d50240e863a899168162d02996924a991cd0a958d45f3ac919b3",
 				)
 				| (
 					"lunarc-blender-map",
@@ -439,7 +441,8 @@ fn inspect(root: &Path, relative: &Path, name: &str, text: &str) -> Result<State
 					"lunarc-blender-map",
 					"studio.md",
 					"76d08ac2edc8113dee3fa5c98570353e303ce39e3d8dfa29f9c5dab56c741f63"
-					| "7f0606c5c7614fcdfeca9ff3656be4768b70ed3b122742d12b399aed00b18b84",
+					| "7f0606c5c7614fcdfeca9ff3656be4768b70ed3b122742d12b399aed00b18b84"
+					| "dedafe320d66fa2a4ba674c666784969afba430f0880c30884a3f88891ffbc6f",
 				) => State::Outdated,
 				_ => State::Custom,
 			});
