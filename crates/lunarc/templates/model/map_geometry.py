@@ -22,10 +22,13 @@ def columns(items, key, length, dtype=np.float32):
 
 
 def corner_normals(mesh):
-    if hasattr(mesh, "corner_normals"):
-        return columns(mesh.corner_normals, "vector", 3)
-    mesh.calc_normals_split()
-    return columns(mesh.loops, "normal", 3)
+    # 4.0 exposes corner_normals before populating it. From 4.1 on
+    # calculation is automatic and calc_normals_split no longer exists.
+    if hasattr(mesh, "calc_normals_split"):
+        mesh.calc_normals_split()
+    if len(mesh.corner_normals) != len(mesh.loops):
+        raise Difference("MAP_NORMALS", "Faltan normales en las esquinas de la malla.")
+    return columns(mesh.corner_normals, "vector", 3)
 
 
 def capture_mesh(mesh, matrix, meters=1.0, *, uv=True):
