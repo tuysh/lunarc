@@ -88,8 +88,16 @@ local globals = {
 	end,
 	tostring = tostring, string = strings, table = table, utf8 = utf8, math = math,
 }
+local verifyPanel
+if env.STUDIO_PLUGIN == "test" then
+	verifyPanel = require("./lunarc.scene-panel")(globals, services, trace)
+end
 local execute = luau.load(source, {environment = globals, injectGlobals = false, debugName = "LunarcScene"})
 local answer = execute()
+if verifyPanel then
+	verifyPanel()
+	return
+end
 if trace[#trace] == "Commit" and mode ~= "failed-commit" then
 	fs.writeFile(env.STUDIO_PLACE, r.serializePlace(scene, true))
 end

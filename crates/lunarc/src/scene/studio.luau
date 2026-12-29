@@ -2,13 +2,13 @@
 local run = game:GetService("RunService")
 local http = game:GetService("HttpService")
 local world = game:GetService("Workspace")
-local request = http:JSONDecode(__REQUEST__)
+local request = __REQUEST__
 local expected = __EXPECTED__
 local V3, CF, live = Vector3, CFrame, true
 
 local function reply(report)
 	report.protocol = "LunarcScene1"
-	return http:JSONEncode(report)
+	return __REPLY__
 end
 
 local function failed(reason)

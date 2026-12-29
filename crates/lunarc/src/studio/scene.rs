@@ -190,7 +190,8 @@ fn script(request: &Value, guard: Option<&str>) -> Result<String> {
 			"__EXPECTED__",
 			&guard.map_or_else(|| "nil".into(), |value| format!("\"{value}\"")),
 		)
-		.replace("__REQUEST__", &format!("\"{encoded}\"")))
+		.replace("__REPLY__", "http:JSONEncode(report)")
+		.replace("__REQUEST__", &format!("http:JSONDecode(\"{encoded}\")")))
 }
 
 fn query(session: &mut Session, field: &str, id: &str, request: &Value, guard: Option<&str>) -> Result<Value> {

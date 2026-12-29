@@ -2,6 +2,7 @@
 //! `CFrame`, Luau code or an arbitrary edit to the `DataModel`.
 mod local;
 mod mcp;
+mod plugin;
 mod preview;
 mod xml;
 
@@ -33,6 +34,10 @@ pub struct Scene {
 enum Action {
 	/// Crea una plaza editable sin scripts para probar la colocación.
 	Demo(Demo),
+	/// Genera un complemento local de Studio con vista 3D y confirmación manual.
+	Plugin(plugin::Plugin),
+	/// Imprime o guarda una petición JSON para revisar en el complemento, sin abrir el lugar.
+	Intent(Box<plugin::Intent>),
 	/// Explora modelos, piezas, carpetas y puntos de encaje de Workspace.
 	List(List),
 	/// Sirve herramientas MCP limitadas a este lugar. Por defecto de solo lectura.
@@ -452,6 +457,8 @@ impl Scene {
 	pub fn run(self) -> Result<u8> {
 		match self.command {
 			Action::Mcp(server) => server.run(),
+			Action::Plugin(generator) => generator.run(),
+			Action::Intent(intent) => intent.run(),
 			Action::Demo(d) => {
 				local::demo(&d.output)?;
 				Ok(0)
