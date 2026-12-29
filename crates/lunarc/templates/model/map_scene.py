@@ -237,9 +237,13 @@ def generate(job, report, grouped, meters, export, load):
     batches = []
     materials = {mesh["name"]: mesh["appearance"] for mesh in report["meshes"]}
     geometry = {}
+    encoded = {}
     for zone, (_, objects, _) in zip(report["zones"], grouped):
         if objects:
             copies = bake(objects, zone["meshes"], meters, materials, report["appearance"], geometry)
+            for original, copy in zip(objects, copies):
+                if channels := materials[original.name].get("toSRGB"):
+                    map_channels.encode_colors(copy, channels, encoded)
             batches.append((zone, copies))
             all_objects.extend(copies)
     scene = bpy.context.scene

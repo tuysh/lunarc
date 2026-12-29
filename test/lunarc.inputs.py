@@ -35,6 +35,10 @@ tree.links.new(tint.outputs["Color"], bsdf.inputs["Base Color"])
 expect("Falta la imagen")
 image.image = bpy.data.images.new("Patrón", 16, 16)
 expect()
+tree.links.new(image.outputs["Alpha"], bsdf.inputs["Base Color"])
+bpy.context.view_layer.update()
+assert "un solo componente en color" in map_material.inspect(obj, bpy.context.evaluated_depsgraph_get())[0]["reasons"]
+tree.links.new(tint.outputs["Color"], bsdf.inputs["Base Color"])
 uv = tree.nodes.new("ShaderNodeUVMap")
 uv.uv_map = "Borrada"
 tree.links.new(uv.outputs["UV"], image.inputs["Vector"])

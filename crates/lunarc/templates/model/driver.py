@@ -134,6 +134,10 @@ def run(job):
         graph = bpy.context.evaluated_depsgraph_get()
         for obj in objects:
             material, errors, warnings = map_material.inspect(obj, graph)
+            if material.get("toSRGB"):
+                report["issues"].append(audit.issue(
+                    "MATERIAL_PORTABILITY", "El GLB directo puede oscurecer el color o la emisión lineal. "
+                    "Usa model map para convertir las imágenes a sRGB sin cambiar las UV.", obj.name))
             if material["reasons"] or errors:
                 details = ", ".join(material["reasons"] + errors)
                 report["issues"].append(audit.issue(

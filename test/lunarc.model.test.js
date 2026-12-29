@@ -513,6 +513,19 @@ test("map catches procedural channels, extra UVs and several materials before wr
 		}
 	}
 	ok(args("tint", "--bake", "128", "--strict", "-o", "tint"), options);
+	for (const model of ["linear", "shared-linear"]) {
+		const original = fs.readFileSync(file(model + ".blend"));
+		const data = JSON.parse(ok(args(model, "--strict", "-o", model), options));
+		assert.deepEqual(fs.readFileSync(file(model + ".blend")), original);
+		assert.equal(data.appearance.requiresBake, 0);
+		assert.equal(data.appearance.srgbMeshes, 1);
+		assert.equal(data.appearance.textureChannels, model === "linear" ? 1 : 5);
+		assert.deepEqual(data.meshes[0].appearance.toSRGB, model === "linear" ? ["color"] : ["color", "emissive"]);
+		assert.equal(data.reimport.geometry.uvCorners, 36);
+		assert.ok(data.reimport.geometry.maxUVError < 0.000001);
+	}
+	const direct = JSON.parse(ok(["model", "check", "linear.blend", "--json"], options));
+	assert.ok(direct.issues.some(i => i.code === "MATERIAL_PORTABILITY" && i.message.includes("sRGB")));
 	const unstable = cli(args("random", "--dry-run"), options);
 	assert.equal(unstable.status, 1);
 	const issues = JSON.parse(unstable.stdout).issues;

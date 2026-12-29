@@ -1,4 +1,5 @@
 """Channel-level negative controls for generated Blender fixtures."""
+import hashlib
 import json
 from io import BytesIO
 from pathlib import Path
@@ -91,6 +92,47 @@ def tangent_controls():
 
 
 tangent_controls()
+
+
+def color_controls(name, shared):
+    # Known sRGB bytes of the two swatches, independent of the converter.
+    # Check the full alpha plane and both packed signals against the source.
+    driver.load(folder / (name + ".blend"))
+    material = audit.select(None)[0][0].active_material
+    factors, maps = map_channels.describe(material, {})
+    shader = map_material.shader(material)[1]
+    image = map_material.direct(shader.inputs["Base Color"], "color")[0].image
+    values = np.empty(len(image.pixels), dtype=np.float32)
+    image.pixels.foreach_get(values)
+    rgb = values.reshape(-1, 4)[:, :3]
+    expected = np.where((rgb[:, 0] > 0.5)[:, None], [231, 112, 56], [38, 196, 170]).astype(np.uint8)
+    assert len(expected) == 128 * 128
+    digest = dict(width=128, height=128, sha256=hashlib.sha256(expected.tobytes()).hexdigest())
+    maps["color"] = digest
+    if shared:
+        maps["emissive"] = digest
+    with (folder / name / "Mapa.glb").open("rb") as stream:
+        length = int.from_bytes(stream.read(20)[12:16], "little")
+        doc = json.loads(stream.read(length))
+        map_channels.verify_binding(stream, stream.tell() + 8, doc, doc["materials"][0], (factors, maps), {}, folder)
+
+
+color_controls("linear", False)
+color_controls("shared-linear", True)
+
+# Exercise both segments of the transfer function and all 256 alpha levels.
+source = bpy.data.images.new("Lineal", 256, 1, alpha=True)
+source.colorspace_settings.name = "Non-Color"
+values = np.repeat(np.arange(256, dtype=np.float32) / 255, 4)
+source.pixels.foreach_set(values)
+encoded = map_channels.encode_srgb(source)
+converted = np.array(encoded.pixels[:]).reshape(-1, 4)
+assert np.array_equal(np.rint(converted[:, 3] * 255), np.arange(256))
+rgb = converted[:, :3]
+assert np.array_equal(np.rint(rgb[:3, 0] * 255), [0, 13, 22])
+decoded = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+assert np.max(np.abs(decoded - values.reshape(-1, 4)[:, :3])) < 0.0045
+
 driver.load(folder / "tint" / "Mapa.glb")
 _, shader = map_material.shader(audit.select(None)[0][0].active_material)
 image = map_material.direct(shader.inputs["Base Color"], "color")[0].image

@@ -72,10 +72,64 @@ def verify_tangents(stream, start, doc, primitive):
         raise ValueError("Tangentes no válidas para el relieve. Revisa las caras y las islas UV sin área.")
 
 
-def pixels(image, component):
+def dimensions(image):
     width, height = image.size
     if not 0 < max(width, height) <= 4096 or min(width, height) <= 0:
         raise ValueError("Comprueba la resolución de la textura. Se admiten de 1 a 4096 píxeles por eje.")
+    return width, height
+
+
+def encode_srgb(source):
+    """Encode linear RGB bytes without resampling, changing alpha or moving UVs."""
+    width, height = dimensions(source)
+    values = np.empty(width * height * 4, dtype=np.float32)
+    source.pixels.foreach_get(values)
+    # IEC 61966-2-1, with bounded temporary storage for large textures.
+    linear = np.arange(256, dtype=np.float64) / 255
+    table = np.where(linear <= 0.0031308, linear * 12.92, 1.055 * linear ** (1 / 2.4) - 0.055)
+    rgb = values.reshape(-1, 4)[:, :3]
+    for start in range(0, len(rgb), 262144):
+        block = rgb[start:start + 262144]
+        block[:] = table[np.rint(block * 255).astype(np.uint8)]
+    result = bpy.data.images.new("sRGB " + source.name, width, height, alpha=True)
+    result.colorspace_settings.name = "sRGB"
+    result.pixels.foreach_set(values)
+    result.update()
+    result.pack()
+    return result
+
+
+def encode_colors(obj, channels, cache):
+    """Work only on the export copy. A node may also feed a data channel."""
+    original = obj.data.materials[0]
+    if original not in cache:
+        material = original.copy()
+        tree = material.node_tree
+        _, node = map_material.shader(material)
+        for key, channel in map_material.CHANNELS.items():
+            if channel not in channels:
+                continue
+            socket = node.inputs[key]
+            texture, _ = map_material.direct(socket, channel)
+            source = texture.image
+            if source not in cache:
+                cache[source] = encode_srgb(source)
+            encoded = tree.nodes.new("ShaderNodeTexImage")
+            encoded.image = cache[source]
+            encoded.extension = texture.extension
+            encoded.interpolation = texture.interpolation
+            vector = texture.inputs["Vector"]
+            if vector.is_linked:
+                tree.links.new(vector.links[0].from_socket, encoded.inputs["Vector"])
+            tree.links.new(encoded.outputs["Color"], socket)
+            if channel == "color" and map_material.connection(node.inputs["Alpha"]) == texture.outputs["Alpha"]:
+                tree.links.new(encoded.outputs["Alpha"], node.inputs["Alpha"])
+        cache[original] = material
+    obj.data.materials[0] = cache[original]
+
+
+def pixels(image, component):
+    width, height = dimensions(image)
     values = np.empty(width * height * 4, dtype=np.float32)
     image.pixels.foreach_get(values)
     matrix = values.reshape((-1, 4))

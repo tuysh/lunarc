@@ -138,7 +138,7 @@ def check_inputs(shader_node, mesh, errors):
                 errors.add(f"Falta la UV {name!r} que usa el material. Recupera la capa o corrige el nodo en la copia.")
 
 
-def assess(material, mesh, channels, reasons, errors, warnings):
+def assess(material, mesh, channels, reasons, errors, warnings, encode):
     if not material or not material.use_nodes:
         return
     output, node = shader(material)
@@ -172,6 +172,19 @@ def assess(material, mesh, channels, reasons, errors, warnings):
             reasons.add("máscara de transparencia separada")
         if channel == "normal" and component is not None:
             reasons.add("componentes de las normales")
+        if channel in {"color", "emissive"}:
+            # glTF always decodes base color and emission as sRGB. Comparing
+            # the bytes alone misses a linear image exported unchanged.
+            space = image.colorspace_settings.name
+            working = getattr(getattr(bpy.data, "colorspace", None), "working_space", "Linear Rec.709")
+            if component is not None:
+                reasons.add(f"un solo componente en {NAMES[channel]}")
+            elif space != "sRGB":
+                if (space in {"Non-Color", "Raw", "Linear Rec.709"} and working == "Linear Rec.709"
+                        and not image.is_float and image.alpha_mode in {"STRAIGHT", "NONE"}):
+                    encode.add(channel)
+                else:
+                    reasons.add(f"conversión de {space} a sRGB en {NAMES[channel]}")
         if channel in {"normal", "roughness", "metalness"} and image.colorspace_settings.name not in {"Non-Color", "Raw"}:
             warnings.add(f"Revisa {NAMES[channel]}. Para datos utiliza Non-Color en lugar de sRGB.")
             reasons.add(f"conversión de espacio de color en {NAMES[channel]}")
@@ -186,9 +199,9 @@ def inspect(obj, graph):
     mesh = evaluated.to_mesh(preserve_all_data_layers=True, depsgraph=graph)
     try:
         materials = used_materials(evaluated, mesh)
-        reasons, channels, errors, warnings = set(), set(), set(), set()
+        reasons, channels, errors, warnings, encode = set(), set(), set(), set(), set()
         for mat in materials:
-            assess(mat, mesh, channels, reasons, errors, warnings)
+            assess(mat, mesh, channels, reasons, errors, warnings, encode)
         if len(materials) > 1:
             reasons.add("varios materiales en una malla")
         if len(mesh.uv_layers) > 1:
@@ -203,7 +216,10 @@ def inspect(obj, graph):
                 reasons.add("UV fuera de 0–1")
         if mesh.color_attributes:
             warnings.add("Hay colores de vértice. Revisa el tinte y la opción Ignore Vertex Colors al importar.")
-        return {"channels": sorted(channels), "reasons": sorted(reasons)}, sorted(errors), sorted(warnings)
+        appearance = {"channels": sorted(channels), "reasons": sorted(reasons)}
+        if encode and not reasons and not errors:
+            appearance["toSRGB"] = sorted(encode)
+        return appearance, sorted(errors), sorted(warnings)
     finally:
         evaluated.to_mesh_clear()
 
@@ -230,3 +246,6 @@ def plan(objects, report, resolution):
         report["issues"] = [i for i in report["issues"]
                             if i["object"] not in needs or i["code"] not in {"NO_UV", "MATERIALS"}]
     report["appearance"] = {"requiresBake": len(needs), "baked": 0, "resolution": resolution}
+    converted = sum("toSRGB" in record["appearance"] for record in report["meshes"])
+    if converted:
+        report["appearance"]["srgbMeshes"] = converted

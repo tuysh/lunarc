@@ -91,6 +91,22 @@ if hasattr(m, "surface_render_method"):
 else:
     m.blend_method = "BLEND"
 save("alpha")
+t.image.colorspace_settings.name = "Non-Color"
+# One node feeds five channels. Only color and emission should be encoded.
+tree = m.node_tree
+tree.links.new(t.outputs["Color"], b.inputs["Emission Color"])
+b.inputs["Emission Strength"].default_value = 0.75
+split = tree.nodes.new("ShaderNodeSeparateColor")
+tree.links.new(t.outputs["Color"], split.inputs["Color"])
+tree.links.new(split.outputs[1], b.inputs["Roughness"])
+tree.links.new(split.outputs[2], b.inputs["Metallic"])
+save("shared-linear")
+o = start()
+m, b = surface(o)
+t = pattern(m, "color")
+t.image.colorspace_settings.name = "Linear Rec.709"
+m.node_tree.links.new(t.outputs["Color"], b.inputs["Base Color"])
+save("linear")
 o = start()
 m, b = surface(o)
 t = pattern(m, "color")

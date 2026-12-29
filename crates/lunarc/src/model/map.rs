@@ -157,6 +157,13 @@ pub(super) fn summary(report: &Value, out: &mut impl Write) -> Result<()> {
 			crate::cli::count(needs, "malla", "mallas")
 		)?;
 	}
+	if let Some(n) = report["appearance"]["srgbMeshes"].as_u64() {
+		writeln!(
+			out,
+			"Conversión a sRGB sin cambiar las UV · {}",
+			crate::cli::count(n, "malla", "mallas")
+		)?;
+	}
 	if let Some(n) = report["convertedCurves"].as_u64().filter(|n| *n > 0) {
 		writeln!(out, "Curvas, textos y superficies evaluados como mallas · {n}")?;
 	}
