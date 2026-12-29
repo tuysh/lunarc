@@ -8,14 +8,12 @@ use std::fs;
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use notify::{RecommendedWatcher, RecursiveMode, Watcher as _};
 use tempfile::{Builder, NamedTempFile, TempDir};
 
+use crate::edits::{Links, Listener};
 use crate::inputs::{RojoTask, project_at, rojo_command};
 use crate::manifest::{self, Config, Language, Layout, Place};
 use crate::{INTERRUPTED, Result, contract, luau, runner};
@@ -39,9 +37,7 @@ pub struct Guard<'a> {
 	tests: Option<PathBuf>,
 	trial: Option<trial::Pending>,
 	sourcemap: bool,
-	rewatch: Arc<AtomicBool>,
-	watcher: RecommendedWatcher,
-	edits: Receiver<notify::Result<notify::Event>>,
+	edits: Listener,
 	changed: Option<Instant>,
 	revision: u64,
 	// Retain the preceding revision while Rojo consumes a project-file change.
@@ -92,49 +88,9 @@ fn copy_tree(source: &Path, target: &Path, mounted: bool) -> Result<()> {
 	Ok(())
 }
 
-fn watch(
-	source: &Path,
-	tests: Option<&Path>,
-	rewatch: Arc<AtomicBool>,
-) -> Result<(RecommendedWatcher, Receiver<notify::Result<notify::Event>>)> {
-	// One pending notification is sufficient. Every retry copies the entire source.
-	let (tx, edits) = mpsc::sync_channel(1);
-	let bases: Vec<_> = std::iter::once(source).chain(tests).map(Path::to_owned).collect();
-	let mut watcher = RecommendedWatcher::new(
-		move |event: notify::Result<notify::Event>| {
-			if let Ok(e) = &event
-				&& (e.kind.is_access()
-					|| (!e.need_rescan()
-						&& !e.paths.is_empty()
-						&& !e.paths.iter().any(|p| bases.iter().any(|base| p.starts_with(base)))))
-			{
-				return;
-			}
-			if let Ok(e) = &event
-				&& (e.need_rescan() || e.paths.iter().any(|p| bases.contains(p)))
-			{
-				// A root rename must survive coalescing with another edit.
-				rewatch.store(true, Ordering::Relaxed);
-			}
-			let _ = tx.try_send(event);
-		},
-		notify::Config::default().with_follow_symlinks(false),
-	)?;
-	watcher.watch(
-		source.parent().ok_or("Falta la ruta de fuentes.")?,
-		RecursiveMode::NonRecursive,
-	)?;
-	watcher.watch(source, RecursiveMode::Recursive)?;
-	if let Some(tests) = tests {
-		if tests.parent() != source.parent() {
-			watcher.watch(
-				tests.parent().ok_or("Falta la carpeta del juego.")?,
-				RecursiveMode::NonRecursive,
-			)?;
-		}
-		watcher.watch(tests, RecursiveMode::Recursive)?;
-	}
-	Ok((watcher, edits))
+fn watch(source: &Path, tests: Option<&Path>) -> Result<Listener> {
+	let roots: Vec<_> = std::iter::once(source).chain(tests).map(Path::to_owned).collect();
+	Listener::open(&roots, Vec::new(), Links::Skip)
 }
 
 fn checked(command: Command, place: &Place) -> Result<u8> {
@@ -185,17 +141,14 @@ impl<'a> Guard<'a> {
 				return Err("Usa TMPDIR fuera de tests/ para --with-tests.".into());
 			}
 		}
-		let rewatch = Arc::new(AtomicBool::new(false));
-		let (watcher, edits) = watch(&source, tests.as_deref(), Arc::clone(&rewatch))?;
+		let edits = watch(&source, tests.as_deref())?;
 		Ok(Self {
 			sourcemap,
 			tests,
 			trial: None,
-			rewatch,
 			config,
 			places,
 			source,
-			watcher,
 			edits,
 			changed: None,
 			revision: 0,
@@ -311,22 +264,14 @@ impl<'a> Guard<'a> {
 	}
 
 	fn pending(&mut self) -> Result<bool> {
-		match self.edits.try_recv() {
-			Ok(event) => {
-				event?;
-				if self.rewatch.swap(false, Ordering::Relaxed) {
-					for dir in std::iter::once(&self.source).chain(&self.tests) {
-						if dir.is_dir() && !dir.is_symlink() {
-							self.watcher.watch(dir, RecursiveMode::Recursive)?;
-						}
-					}
-				}
-				self.changed = Some(Instant::now());
-				Ok(true)
-			}
-			Err(TryRecvError::Empty) => Ok(false),
-			Err(TryRecvError::Disconnected) => Err("Se interrumpió la vigilancia de las fuentes.".into()),
+		if !self.edits.pending()? {
+			return Ok(false);
 		}
+		if self.edits.reload() {
+			self.edits = watch(&self.source, self.tests.as_deref())?;
+		}
+		self.changed = Some(Instant::now());
+		Ok(true)
 	}
 
 	// A newer save must supersede pending validation even at startup. Wait for

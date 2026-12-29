@@ -561,6 +561,16 @@ assert(require("../code/mis módulos/shared/config").projectName == "lab")
 		for (const state of trees) assert.doesNotMatch(await state(), /TWO_PLACES/);
 		write("lab/tests/data/state", "valid");
 		for (const state of trees) await dev.wait(async () => (await state()).includes("TWO_PLACES"));
+		fs.renameSync(file("lab/code"), file("saved"));
+		await dev.wait(log => log.includes("Rojo conserva la revisión 2"));
+		fs.symlinkSync(file("saved"), file("lab/code"));
+		await dev.wait(log => log.match(/Rojo conserva la revisión 2/g)?.length >= 2);
+		for (const state of trees) assert.match(await state(), /TWO_PLACES/);
+		fs.unlinkSync(file("lab/code"));
+		fs.renameSync(file("saved"), file("lab/code"));
+		await dev.wait(log => log.includes("revisión 3 validada"));
+		write("lab/code/mis módulos/shared/new.luau", 'return "REATTACHED"');
+		for (const state of trees) await dev.wait(async () => (await state()).includes("REATTACHED"));
 	} finally {
 		await dev.stop();
 	}

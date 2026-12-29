@@ -5,6 +5,7 @@ mod cli;
 mod contract;
 mod doctor;
 mod editor;
+mod edits;
 mod import;
 mod inputs;
 mod live;
