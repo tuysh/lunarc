@@ -165,7 +165,9 @@ lunarc context --from General/map.json --focus Z003_0007
 lunarc model map Costa.blend --bake 512 --compare-mesh "07 Puerta" -o Detalle --timeout 900
 ```
 
-Elige el nombre exacto de la malla o su identificador en esa selección, por ejemplo `--compare-mesh Z003_0007`. Esta opción activa la comparación. Las tres cámaras muestran la pieza aislada y `visualFocus` identifica el objeto en `map.json`. El inventario y los GLB mantienen todo el mapa seleccionado. No confundas la medida de una pieza con la de la escena completa.
+Elige el nombre exacto de la malla o su identificador en esa selección, por ejemplo `--compare-mesh Z003_0007`. Esta opción activa la comparación. Las tres cámaras muestran la pieza aislada y `visualFocus` identifica el objeto en `map.json`. El inventario y los GLB mantienen todo el mapa seleccionado. La medida solo describe la pieza aislada.
+
+Usa `--compare-mesh` una sola vez. Si la opción aparece dos veces, incluso con `--dry-run`, Lunarc devuelve el código 2 antes de abrir Blender. Para revisar dos detalles por separado, genera una entrega por pieza y comprueba `visualFocus.id` en cada `map.json`. Para comparar todo el mapa usa `--compare` sin `--compare-mesh`.
 
 Una comprobación de geometría correcta y un porcentaje bajo tampoco garantizan la misma iluminación, compresión, transparencia o simplificación en Roblox. Solo una prueba en Studio, con el nivel de calidad y el dispositivo de destino, permite juzgar ese resultado.
 

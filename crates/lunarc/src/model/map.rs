@@ -84,9 +84,9 @@ struct Conversion {
 	/// Compara tres vistas de Cycles y permite añadir capturas de Studio al visor local.
 	#[usage(long)]
 	compare: bool,
-	/// Compara una sola malla aislada por nombre exacto o ID. Se exporta todo el mapa.
-	#[usage(long, value_name = "PIEZA")]
-	compare_mesh: Option<String>,
+	/// Compara una sola malla aislada por nombre exacto o ID. Usa la opción una vez por entrega.
+	#[usage(long, var, value_name = "PIEZA")]
+	compare_mesh: Vec<String>,
 }
 
 impl Map {
@@ -106,7 +106,7 @@ impl Map {
 			|| c.convert_curves
 			|| c.realize_instances
 			|| c.compare
-			|| c.compare_mesh.is_some()
+			|| !c.compare_mesh.is_empty()
 		{
 			return Err("Combina --list-scenes solo con el archivo, --json o --timeout.".into());
 		}
@@ -115,6 +115,18 @@ impl Map {
 	}
 
 	pub(super) fn run(&self) -> Result<u8> {
+		// A scalar flag would discard earlier selections before we can warn.
+		let focus = match self.conversion.compare_mesh.as_slice() {
+			[] => None,
+			[name] if name.trim().is_empty() => return Err("Indica una malla con --compare-mesh NOMBRE o ID.".into()),
+			[name] => Some(name),
+			_ => {
+				return Err(
+					"--compare-mesh se repitió. Usa una sola pieza por entrega o --compare para el mapa completo."
+						.into(),
+				);
+			}
+		};
 		blender::extension(&self.source, &["blend"])?;
 		if self.selection.list_scenes {
 			return self.list();
@@ -151,8 +163,8 @@ impl Map {
 			"scene": self.selection.scene, "frame": self.selection.frame, "staticSnapshot": self.selection.static_snapshot,
 			"strict": self.limits.strict, "maxTriangles": self.limits.max_triangles,
 			"zonesOnly": self.zones_only, "dryRun": self.dry_run,
-			"bake": self.conversion.bake, "compare": self.conversion.compare || self.conversion.compare_mesh.is_some(),
-			"compareMesh": self.conversion.compare_mesh,
+			"bake": self.conversion.bake, "compare": self.conversion.compare || focus.is_some(),
+			"compareMesh": focus,
 			"convertCurves": self.conversion.convert_curves,
 			"realizeInstances": self.conversion.realize_instances,
 		});

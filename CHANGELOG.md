@@ -16,6 +16,7 @@ Actualiza el [paquete para Linux](docs/portatil.md) o ejecuta `git pull --ff-onl
 
 ### Corregido
 
+- `model map` detecta `--compare-mesh` repetido antes de abrir Blender, también con `--dry-run`. Antes se descartaban todas las selecciones salvo la última y el informe podía ocultar la omisión. Incidencia [#2](https://github.com/tuysh/lunarc/issues/2).
 - El GLB se limita a la escena elegida aunque otras conserven objetos seleccionados. Los materiales animados se evalúan en el instante solicitado antes del horneado y de las tres vistas de comparación.
 
 ## [v0.38.0] - 2026-12-29
