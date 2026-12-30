@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.41.0] - 2026-12-30
+
+Actualiza el [paquete para Linux](docs/portatil.md) o ejecuta `git pull --ff-only` y `./lunarc setup`. Si usas la guía de mapas, actualízala con `lunarc skills install --only lunarc-blender-map --update`.
+
 ### Añadido
 
 - [Varias piezas en una entrega](docs/fidelidad.md#comparar-varias-piezas) con `model map --compare-each A B`. Acepta de 2 a 8 nombres o ID, comprueba la selección en `--dry-run` y genera tres vistas por pieza sin repetir el horneado. Propuesta [#2](https://github.com/tuysh/lunarc/issues/2).
@@ -536,7 +540,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.40.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.41.0...dev
+[v0.41.0]: https://github.com/tuysh/lunarc/compare/v0.40.0...v0.41.0
 [v0.40.0]: https://github.com/tuysh/lunarc/compare/v0.39.0...v0.40.0
 [v0.39.0]: https://github.com/tuysh/lunarc/compare/v0.38.0...v0.39.0
 [v0.38.0]: https://github.com/tuysh/lunarc/compare/v0.37.0...v0.38.0

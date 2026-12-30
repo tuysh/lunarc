@@ -12,10 +12,10 @@ La edición portátil incluye el gestor estático, el lanzador de Bash, las 22 s
 
 1. Ejecuta `uname -m`. Los paquetes son para `x86_64` y `aarch64` (ARM64).
 2. En [GitHub Releases](https://github.com/tuysh/lunarc/releases) descarga el `.tar.gz` de tu arquitectura y el archivo con el mismo nombre terminado en `.sha256`. Los archivos automáticos *Source code* contienen las fuentes.
-3. Entra en la carpeta de descargas. Estos comandos usan la versión `v0.40.0`. Ajusta la versión si elegiste otra. Extrae en una carpeta nueva.
+3. Entra en la carpeta de descargas. Estos comandos usan la versión `v0.41.0`. Ajusta la versión si elegiste otra. Extrae en una carpeta nueva.
 
 ```bash
-version=v0.40.0
+version=v0.41.0
 paquete="lunarc-$version-linux-$(uname -m)"
 sha256sum --check "$paquete.tar.gz.sha256" &&
   mkdir -p "$HOME/.local/opt" &&
