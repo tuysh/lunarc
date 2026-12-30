@@ -4,6 +4,33 @@
   "platform": "linux",
   "releases": [
     {
+      "version": "v0.37.0",
+      "sourceCommit": "0d5f25bc0b42aa308cfcff78803cbc0856ac9b9b",
+      "packages": [
+        {
+          "arch": "x86_64",
+          "path": "v0.37.0/lunarc-v0.37.0-linux-x86_64.tar.gz",
+          "bytes": 3124581,
+          "sha256": "d9af09d54031130b6c6e8fe550bb79bda77af65eda4f3d9ec8797a1c5b6d83a8",
+          "managerSha256": "d4897461aa96b876d966291647e90aead88e02811537b4dd66af1d67b6d83c5e"
+        },
+        {
+          "arch": "aarch64",
+          "path": "v0.37.0/lunarc-v0.37.0-linux-aarch64.tar.gz",
+          "bytes": 2926783,
+          "sha256": "2cff7dfc6f245f146342bb9b7bb748681e27e7ca5ef7c30b5e7ca21ecaa791e5",
+          "managerSha256": "ef63972c4a9c345d9a8794af5e88d7b3cb2734415d92423044ed8b445dfcb956"
+        }
+      ],
+      "examples": [
+        {
+          "path": "v0.37.0/Lunarc-Luz-v0.37.0.zip",
+          "sha256": "0b0b64e407b4e5f6d851dc3540f99c3f34b1770328c100057545d7c3903e8f68",
+          "bytes": 3280593
+        }
+      ]
+    },
+    {
       "version": "v0.36.0",
       "sourceCommit": "4000c1ccb7b0d503e5c66b1386026fcf8b19e6d9",
       "packages": [
