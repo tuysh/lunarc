@@ -1,5 +1,7 @@
 //! Target a single zone or piece without copying the rest of a Blender inventory.
 
+use std::collections::BTreeSet;
+
 use serde_json::Value;
 
 use super::{Digest, INVALID, flag, key, number, target};
@@ -87,6 +89,51 @@ pub(super) fn verification(data: &Value, digest: &mut Digest, shown: u64) -> Res
 }
 
 fn visual_summary(visual: &Value, digest: &mut Digest) -> Result<u64> {
+	if visual["meshes"].is_null() {
+		return measured(visual, digest);
+	}
+	let meshes = batch(&visual["meshes"])?;
+	if !visual["results"].is_null() || !visual["mesh"].is_null() {
+		return Err(INVALID.into());
+	}
+	let mut seen = BTreeSet::new();
+	let mut failed = vec![];
+	for item in meshes {
+		let id = key(&item["mesh"])?;
+		if !seen.insert(id) {
+			return Err(INVALID.into());
+		}
+		if number(&item["failures"])? > 0 {
+			failed.push(id);
+		}
+	}
+	digest.push(format!(
+		"comparadas={} · con diferencias={}",
+		meshes.len(),
+		failed.len()
+	));
+	if !failed.is_empty() {
+		digest.push(format!("revisar={}", failed.join(", ")));
+	}
+	let mut total = 0;
+	for item in meshes {
+		total += measured(item, digest)?;
+	}
+	if total != number(&visual["failures"])? {
+		return Err(INVALID.into());
+	}
+	Ok(total)
+}
+
+fn batch(value: &Value) -> Result<&[Value]> {
+	let rows = value
+		.as_array()
+		.filter(|rows| (2..=8).contains(&rows.len()))
+		.ok_or(INVALID)?;
+	Ok(rows)
+}
+
+fn measured(visual: &Value, digest: &mut Digest) -> Result<u64> {
 	let failures = number(&visual["failures"])?;
 	let results = visual["results"].as_array().filter(|r| r.len() <= 3).ok_or(INVALID)?;
 	if failures > 6 || (results.is_empty() && failures == 0) {
@@ -173,7 +220,66 @@ pub(super) fn selection(data: &Value, digest: &mut Digest) -> Result<()> {
 	Ok(())
 }
 
+fn comparisons(data: &Value, digest: &mut Digest, focus: Option<&str>) -> Result<()> {
+	if data["visualComparisons"].is_null() {
+		return Ok(());
+	}
+	let rows = batch(&data["visualComparisons"])?;
+	if !data["visualFocus"].is_null() || !data["visual"].is_null() {
+		return Err(INVALID.into());
+	}
+	let mut seen = BTreeSet::new();
+	let mut names = vec![];
+	for row in rows {
+		let id = key(&row["id"])?;
+		let matches = data["zones"]
+			.as_array()
+			.ok_or(INVALID)?
+			.iter()
+			.filter_map(|z| z["meshes"].as_array())
+			.flatten()
+			.filter(|m| m["id"] == id);
+		if !seen.insert(id) || !row["name"].is_string() || matches.filter(|m| m["name"] == row["name"]).count() != 1 {
+			return Err(INVALID.into());
+		}
+		let views = &row["views"];
+		if views.is_null() {
+			if data["ok"] == true && data["dryRun"] != true {
+				return Err(INVALID.into());
+			}
+		} else {
+			let angles = views.as_array().filter(|v| v.len() == 3).ok_or(INVALID)?;
+			if data["dryRun"] == true
+				|| angles
+					.iter()
+					.zip(["iso", "reverse", "top"])
+					.any(|(v, angle)| v["view"] != angle)
+			{
+				return Err(INVALID.into());
+			}
+		}
+		if let Some(selected) = focus {
+			if selected == id {
+				digest.push(format!("comparación={id}"));
+				frame_summary(views, digest)?;
+			}
+		} else {
+			names.push(id);
+		}
+	}
+	if focus.is_none() {
+		let state = if data["dryRun"] == true || data["ok"] != true {
+			"selección"
+		} else {
+			"3 vistas por pieza"
+		};
+		digest.push(format!("{state}={} · --focus ID", names.join(", ")));
+	}
+	Ok(())
+}
+
 pub(super) fn appearance(data: &Value, digest: &mut Digest) -> Result<()> {
+	comparisons(data, digest, None)?;
 	if !data["visualFocus"].is_null() {
 		digest.push(format!(
 			"comparación={} · {}",
@@ -195,7 +301,11 @@ pub(super) fn appearance(data: &Value, digest: &mut Digest) -> Result<()> {
 			digest.push(format!("canales de textura={channels}"));
 		}
 	}
-	if let Some(frames) = data["visual"].as_array() {
+	frame_summary(&data["visual"], digest)
+}
+
+fn frame_summary(views: &Value, digest: &mut Digest) -> Result<()> {
+	if let Some(frames) = views.as_array() {
 		for frame in frames {
 			let view = key(&frame["view"])?;
 			if number(&frame["pixels"])? == 0 {
@@ -330,6 +440,10 @@ pub(in crate::context) fn focus(data: &Value, id: &str) -> Result<Digest> {
 		selection(data, &mut digest)?;
 		if let Some(piece) = entry {
 			piece_summary(piece, &mut digest)?;
+			comparisons(data, &mut digest, Some(id))?;
+			if data["visualFocus"]["id"] == id {
+				frame_summary(&data["visual"], &mut digest)?;
+			}
 		} else {
 			zone_summary(zone, &mut digest)?;
 		}

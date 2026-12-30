@@ -27,6 +27,7 @@ function fixture() {
 			return image;
 		},
 	};
+	env.shotSets = [env.shots];
 	new Script(handler).runInNewContext(env);
 	async function choose(buffer, size = buffer.length) {
 		env.input.files = [{name: "private.png", size, arrayBuffer: async () => Uint8Array.from(buffer).buffer}];
@@ -90,5 +91,22 @@ test("a pending screenshot cannot switch views or replace a newer selection", as
 	assert.ok(closed);
 	assert.equal(env.shots[0].image.type, "image/jpeg");
 	assert.equal(env.shots[1], null);
+	assert.equal(error.hidden, true);
+});
+
+test("all pieces share a capture budget without overwriting the active angle", async () => {
+	const { env, choose, error, decoded } = fixture();
+	await choose(jpg);
+	const valid = env.shots[0];
+	env.shotSets.push(Array.from({ length: 3 }, () => ({ image: { width: 4096, height: 4096 } })));
+	await choose(png);
+	assert.equal(decoded.length, 1);
+	assert.equal(env.shots[0], valid);
+	assert.equal(valid.image.closed, false);
+	assert.match(error.textContent, /48 megapíxeles/);
+	env.shotSets[1].pop();
+	await choose(png);
+	assert.equal(decoded.length, 2);
+	assert.equal(valid.image.closed, true);
 	assert.equal(error.hidden, true);
 });

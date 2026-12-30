@@ -211,3 +211,70 @@ test("visual limits check each camera and the worst local detail without launchi
 	assert.equal(corrupt.visualCheck, undefined);
 	assert.equal(corrupt.issues[0].code, "MAP_BYTES");
 });
+
+test("each compared mesh has three views, its own thresholds and an unambiguous identity", (t) => {
+	const { data, args, bad, save, ok, env, write, cli } = delivery(t);
+	write("Costa/Comparar.html", "compare");
+	data.artifacts.push({ path: "Comparar.html", bytes: 7, sha256: sha("compare") });
+	data.issues = [];
+	data.visualComparisons = data.zones.map(({ meshes }, n) => {
+		const mesh = meshes[0];
+		mesh.name = "PRIVATE_" + n;
+		const views = ["iso", "reverse", "top"].map((view, i) => ({
+			view, pixels: 241, color: n && i === 1 ? 0.03 : 0.01, opacity: n && i === 2 ? 0.04 : 0,
+			detail: { x: 8, y: 39, size: 48, error: i === 0 ? 0.08 : 0.01 },
+		}));
+		return { id: mesh.id, name: mesh.name, views };
+	});
+	save(data);
+	const flags = ["--max-color-error", "3", "--max-opacity-error", "4", "--max-detail-error", "8"];
+	const verify = (...limits) => JSON.parse(ok([...args, ...limits, "--json"], { env }));
+	assert.equal(verify().visualCheck, undefined);
+	const pass = verify(...flags);
+	assert.deepEqual(pass.visualCheck.meshes.map((m) => [m.mesh, m.failures, m.results.length]), [
+		["Z001_0001", 0, 3],
+		["Z002_0001", 0, 3],
+	]);
+	assert.equal(pass.visualCheck.failures, 0);
+	assert.match(ok([...args, ...flags]), /Z001_0001[\s\S]*Z002_0001/);
+	const fail = bad("--max-color-error", "2", "--max-opacity-error", "2");
+	assert.equal(fail.visualCheck.failures, 2);
+	assert.equal(fail.visualCheck.meshes[0].failures, 0);
+	assert.equal(fail.visualCheck.meshes[1].failures, 2);
+	assert.deepEqual(fail.issues.map(({ mesh, view, code }) => [mesh, view, code]), [
+		["Z002_0001", "reverse", "MAP_COLOR_ERROR"],
+		["Z002_0001", "top", "MAP_OPACITY_ERROR"],
+	]);
+	const check = cli(["context", "--from", "-"], { input: JSON.stringify(fail) });
+	assert.equal(check.status, 1);
+	assert.match(check.stdout, /revisar=Z002_0001/);
+	assert.match(check.stdout, /MAP_COLOR_ERROR · Z002_0001 · reverse/);
+	assert.doesNotMatch(check.stdout, /PRIVATE/);
+	const read = ["context", "--from", "Costa/map.json"];
+	assert.match(ok(read), /3 vistas por pieza=Z001_0001, Z002_0001/);
+	const one = ok([...read, "--focus", "Z002_0001"]);
+	assert.match(one, /reverse · diferencia color=3.00%/);
+	assert.doesNotMatch(one, /PRIVATE_0|Z001_0001/);
+	for (const change of [
+		(d) => d.visualComparisons.pop(),
+		(d) => d.visualComparisons[1] = d.visualComparisons[0],
+		(d) => d.visualComparisons[1].name = "A",
+		(d) => d.visualComparisons[1].id = "Z003_0001",
+		(d) => d.visualComparisons[1].views.pop(),
+		(d) => d.visualComparisons[1].views.reverse(),
+		(d) => d.visualComparisons[1].views[2].opacity = 1.1,
+		(d) => d.visual = d.visualComparisons[0].views,
+		(d) => d.visualFocus = d.visualComparisons[0],
+	]) {
+		const broken = structuredClone(data);
+		change(broken);
+		save(broken);
+		assert.match(bad().error, /map\.json/, String(change));
+	}
+	data.visualComparisons[0].views[1] = { view: "reverse", pixels: 0 };
+	save(data);
+	const missing = bad("--max-color-error", "100");
+	assert.equal(missing.issues[0].mesh, "Z001_0001");
+	assert.equal(missing.issues[0].code, "MAP_EMPTY_VIEW");
+	assert.equal(missing.visualCheck.failures, 1);
+});

@@ -19,6 +19,13 @@ pub(super) struct Focus {
 }
 
 #[derive(Deserialize)]
+pub(super) struct Comparison {
+	pub(super) id: String,
+	pub(super) name: String,
+	pub(super) views: [Frame; 3],
+}
+
+#[derive(Deserialize)]
 struct Detail {
 	x: u32,
 	y: u32,
@@ -93,9 +100,10 @@ pub(super) struct Limits {
 	detail: Option<f64>,
 }
 
+type Measurement = (Option<f64>, &'static str, &'static str, fn(&Frame) -> Option<f64>);
+
 impl Limits {
 	pub(super) fn check(&self, bundle: &Bundle, report: &mut Value) -> Result<()> {
-		type Measurement = (Option<f64>, &'static str, &'static str, fn(&Frame) -> Option<f64>);
 		let limits: [Measurement; 3] = [
 			(self.color, "color", "MAP_COLOR_ERROR", |f| f.color),
 			(self.opacity, "opacidad", "MAP_OPACITY_ERROR", |f| f.opacity),
@@ -112,46 +120,24 @@ impl Limits {
 		{
 			return Err("Indica un porcentaje entre 0 y 100 para cada límite visual. Usa 2 para un 2 %.".into());
 		}
-		let frames = bundle
-			.visual
-			.as_ref()
-			.ok_or("Falta la comparación visual. Genera la entrega con --compare o --compare-mesh.")?;
-		let mut results = vec![];
 		let mut issues = vec![];
-		for frame in frames.iter().filter(|f| f.pixels == 0) {
-			issues.push(json!({
-				"severity":"error","code":"MAP_EMPTY_VIEW","object":frame.view,
-				"message":"Vista sin píxeles visibles. Comprueba el encuadre y la opacidad antes de validar los límites."
-			}));
-		}
-		for (limit, name, code, measure) in limits {
-			let Some(limit) = limit else { continue };
-			let mut peak: Option<(&str, f64)> = None;
-			for frame in frames.iter().filter(|f| f.pixels > 0) {
-				let value = measure(frame)
-					.ok_or("Falta la medida de detalle. Repite --compare con una versión actual de Lunarc.")?;
-				if peak.is_none_or(|(_, v)| v < value) {
-					peak = Some((&frame.view, value));
-				}
+		report["visualCheck"] = if let Some(pieces) = &bundle.visual_comparisons {
+			let mut meshes = Vec::with_capacity(pieces.len());
+			for piece in pieces {
+				meshes.push(measure(&piece.views, limits, Some(&piece.id), &mut issues)?);
 			}
-			if let Some((view, value)) = peak {
-				let percent = value * 100.0;
-				results.push(json!({"metric":name, "view":view, "percent":percent, "limitPercent":limit}));
-				if value > limit / 100.0 {
-					issues.push(json!({
-						"severity":"error","code":code,"object":view,
-						"message":format!("Se superó el límite de {name}. Abre Comparar.html y revisa esta vista.")
-					}));
-				}
-			}
-		}
+			json!({"failures":issues.len(), "meshes":meshes})
+		} else {
+			let frames = bundle.visual.as_ref().ok_or(
+				"Falta la comparación visual. Genera la entrega con --compare, --compare-mesh o --compare-each.",
+			)?;
+			let mut result = measure(frames, limits, None, &mut issues)?;
+			result["mesh"] = json!(bundle.visual_focus.as_ref().map(|f| &f.id));
+			result
+		};
 		if !issues.is_empty() {
 			report["ok"] = json!(false);
 		}
-		report["visualCheck"] = json!({
-			"failures":issues.len(), "results":results,
-			"mesh":bundle.visual_focus.as_ref().map(|f| f.id.as_str()),
-		});
 		report["issues"]
 			.as_array_mut()
 			.ok_or("Informe de mapa inválido.")?
@@ -160,7 +146,66 @@ impl Limits {
 	}
 }
 
+// Retain the worst angle of each requested metric separately for each mesh.
+// The original whole-map and one-mesh reports keep their schema 1 shape.
+fn measure(
+	frames: &[Frame; 3],
+	limits: [Measurement; 3],
+	mesh: Option<&str>,
+	issues: &mut Vec<Value>,
+) -> Result<Value> {
+	let mut results = vec![];
+	let before = issues.len();
+	for frame in frames.iter().filter(|f| f.pixels == 0) {
+		issues.push(json!({
+			"severity":"error","code":"MAP_EMPTY_VIEW","object":frame.view,
+			"message":"Vista sin píxeles visibles. Comprueba el encuadre y la opacidad antes de validar los límites."
+		}));
+	}
+	for (limit, name, code, measure) in limits {
+		let Some(limit) = limit else { continue };
+		let mut peak: Option<(&str, f64)> = None;
+		for frame in frames.iter().filter(|f| f.pixels > 0) {
+			let value = measure(frame)
+				.ok_or("Falta la medida de detalle. Repite --compare con una versión actual de Lunarc.")?;
+			if peak.is_none_or(|(_, v)| v < value) {
+				peak = Some((&frame.view, value));
+			}
+		}
+		if let Some((view, value)) = peak {
+			let percent = value * 100.0;
+			results.push(json!({"metric":name, "view":view, "percent":percent, "limitPercent":limit}));
+			if value > limit / 100.0 {
+				issues.push(json!({
+					"severity":"error","code":code,"object":view,
+					"message":format!("Se superó el límite de {name}. Abre Comparar.html y revisa esta vista.")
+				}));
+			}
+		}
+	}
+	if let Some(id) = mesh {
+		for issue in &mut issues[before..] {
+			let view = issue["object"].as_str().ok_or(super::INVALID)?.to_owned();
+			issue["object"] = json!(format!("{id} · {view}"));
+			issue["view"] = json!(view);
+			issue["mesh"] = json!(id);
+		}
+	}
+	Ok(json!({"mesh":mesh,"failures":issues.len()-before,"results":results}))
+}
+
 pub(super) fn summary(visual: &Value, out: &mut impl Write) -> Result<()> {
+	if let Some(meshes) = visual["meshes"].as_array() {
+		for piece in meshes {
+			summary_one(piece, out)?;
+		}
+		Ok(())
+	} else {
+		summary_one(visual, out)
+	}
+}
+
+fn summary_one(visual: &Value, out: &mut impl Write) -> Result<()> {
 	let Some(items) = visual["results"].as_array() else {
 		return Ok(());
 	};

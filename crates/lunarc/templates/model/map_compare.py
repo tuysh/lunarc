@@ -45,6 +45,42 @@ def camera_command(camera):
     return command
 
 
+def select(job, zones, report):
+    batch = job.get("compareEach")
+    flag = "--compare-each" if batch else "--compare-mesh"
+    choices = []
+    seen = set()
+    for key in batch or [job["compareMesh"]]:
+        matches = [p for z in zones for p in z["meshes"] if key in (p["id"], p["name"])]
+        if len(matches) != 1:
+            raise ValueError(f"Elige una única malla visible para {key!r} en {flag}. "
+                             "Usa un nombre exacto o el ID de esta entrega.")
+        item = matches[0]
+        if item["id"] in seen:
+            raise ValueError(f"La pieza {item['id']} está repetida en {flag}. Revisa el nombre y su ID.")
+        seen.add(item["id"])
+        choices.append({k: item[k] for k in ("id", "name")})
+    if batch:
+        report["visualComparisons"] = choices
+    else:
+        report["visualFocus"] = choices[0]
+
+
+def references(root, originals, meters, report):
+    # Render the original selection before baking, without copying the
+    # Blender model or re-running its modifiers for every output file.
+    choices = report.get("visualComparisons") or [report.get("visualFocus")]
+    references = []
+    for index, focus in enumerate(choices):
+        objects = [obj for obj in originals if obj.name == focus["name"]] if focus else originals
+        if focus and len(objects) != 1:
+            raise ValueError(f"No se pudo aislar {focus['id']} en el original.")
+        folder = root / f"compare-{index}"
+        folder.mkdir()
+        references.append((focus, folder, reference(folder, objects, meters)))
+    return references
+
+
 def reference(directory, objects, meters):
     frames = {}
     for view in VIEWS:
@@ -99,7 +135,7 @@ def encoded(path):
     return base64.b64encode(path.read_bytes()).decode("ascii")
 
 
-def compare(directory, frames, separate, focus=None):
+def compare(directory, references, separate, report):
     if separate:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         for path in sorted((directory / "zonas").glob("*.glb")):
@@ -107,19 +143,36 @@ def compare(directory, frames, separate, focus=None):
                 raise ValueError(f"No se pudo abrir {path.name} para la comparación visual.")
     # In a combined delivery the final reimport is already Mapa.glb.
     objects, _ = audit.select(None)
+    pieces = []
+    for focus, folder, frames in references:
+        rows, views = measure_piece(objects, focus, folder, frames)
+        if "visualComparisons" in report:
+            pieces.append({"id": focus["id"], "name": focus["name"], "views": rows})
+            focus["views"] = views
+        else:
+            report["visual"] = views
+    payload = {"pieces": pieces} if pieces else rows
+    write_viewer(directory, payload, report.get("visualFocus"))
+
+
+def measure_piece(objects, focus, folder, frames):
     if focus:
         objects = [obj for obj in objects if obj.name.partition(" ")[0] == focus["id"]]
         if len(objects) != 1:
-            raise ValueError("No se identificó una única pieza en el GLB reimportado para --compare-mesh.")
+            raise ValueError(f"No se identificó una única pieza {focus['id']} en el GLB reimportado.")
     data, report = [], []
     for view in VIEWS:
-        original = directory.parent / f"source-{view}.png"
-        returned = directory.parent / f"returned-{view}.png"
+        original = folder / f"source-{view}.png"
+        returned = folder / f"returned-{view}.png"
         studio_light.render(objects, returned, view, SIZE, True, SAMPLES, frame=frames[view])
         camera = studio_camera(frames[view])
         numbers = {"view": view, "studioCamera": camera, **metrics(original, returned)}
         data.append(dict(numbers, command=camera_command(camera), original=encoded(original), returned=encoded(returned)))
         report.append(numbers)
+    return data, report
+
+
+def write_viewer(directory, data, focus):
     template = Path(__file__).with_name("compare.html").read_text(encoding="utf-8")
     payload = json.dumps(data, separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
     text = template.replace("<!-- LUNARC_FRAMES -->", payload)
@@ -127,4 +180,3 @@ def compare(directory, frames, separate, focus=None):
         label = html.escape(f'{focus["id"]} · {focus["name"]}')
         text = text.replace("<!-- LUNARC_FOCUS -->", f"<strong>{label}</strong><br>")
     (directory / "Comparar.html").write_text(text, encoding="utf-8")
-    return report

@@ -102,6 +102,8 @@ struct Artifact {
 #[derive(Deserialize, Serialize)]
 pub(super) struct Mesh {
 	id: String,
+	#[serde(skip_serializing)]
+	name: Option<String>,
 	center: [f64; 3],
 	size: [f64; 3],
 	triangles: u32,
@@ -161,6 +163,7 @@ pub(super) struct Bundle {
 	viewer: bool,
 	pub(super) visual: Option<[super::visual::Frame; 3]>,
 	pub(super) visual_focus: Option<super::visual::Focus>,
+	pub(super) visual_comparisons: Option<Vec<super::visual::Comparison>>,
 	artifacts: Vec<Artifact>,
 }
 
@@ -170,6 +173,25 @@ fn valid_center(center: [f64; 3]) -> bool {
 
 impl Bundle {
 	fn has_visual(&self) -> Result<bool> {
+		if let Some(pieces) = &self.visual_comparisons {
+			if self.visual.is_some() || self.visual_focus.is_some() || !(2..=8).contains(&pieces.len()) {
+				return Err(BAD_MAP.into());
+			}
+			let mut seen = BTreeSet::new();
+			for piece in pieces {
+				if !seen.insert(&piece.id)
+					|| !super::visual::valid(&piece.views)
+					|| !self
+						.zones
+						.iter()
+						.flat_map(|z| &z.meshes)
+						.any(|m| m.id == piece.id && m.name.as_deref() == Some(piece.name.as_str()))
+				{
+					return Err(BAD_MAP.into());
+				}
+			}
+			return Ok(true);
+		}
 		if self.visual.as_ref().is_some_and(|frames| !super::visual::valid(frames)) {
 			return Err(BAD_MAP.into());
 		}

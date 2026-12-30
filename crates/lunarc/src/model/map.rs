@@ -87,6 +87,9 @@ struct Conversion {
 	/// Compara una sola malla aislada por nombre exacto o ID. Usa la opción una vez por entrega.
 	#[usage(long, var, value_name = "PIEZA")]
 	compare_mesh: Vec<String>,
+	/// Compara de 2 a 8 mallas aisladas, por nombre exacto o ID, en la misma entrega.
+	#[usage(long, var, variadic, value_name = "PIEZA")]
+	compare_each: Vec<String>,
 }
 
 impl Map {
@@ -107,6 +110,7 @@ impl Map {
 			|| c.realize_instances
 			|| c.compare
 			|| !c.compare_mesh.is_empty()
+			|| !c.compare_each.is_empty()
 		{
 			return Err("Combina --list-scenes solo con el archivo, --json o --timeout.".into());
 		}
@@ -122,11 +126,23 @@ impl Map {
 			[name] => Some(name),
 			_ => {
 				return Err(
-					"--compare-mesh se repitió. Usa una sola pieza por entrega o --compare para el mapa completo."
+					"--compare-mesh se repitió. Usa --compare-each A B para varias piezas o --compare para el mapa completo."
 						.into(),
 				);
 			}
 		};
+		let batch = &self.conversion.compare_each;
+		if !batch.is_empty() {
+			if focus.is_some() {
+				return Err("Elige --compare-mesh para una pieza o --compare-each para varias.".into());
+			}
+			if !(2..=8).contains(&batch.len()) || batch.iter().any(|name| name.trim().is_empty()) {
+				return Err("Indica entre 2 y 8 piezas con --compare-each A B. Para una usa --compare-mesh A.".into());
+			}
+			if batch.iter().enumerate().any(|(i, name)| batch[..i].contains(name)) {
+				return Err("Hay una pieza repetida en --compare-each.".into());
+			}
+		}
 		blender::extension(&self.source, &["blend"])?;
 		if self.selection.list_scenes {
 			return self.list();
@@ -163,8 +179,8 @@ impl Map {
 			"scene": self.selection.scene, "frame": self.selection.frame, "staticSnapshot": self.selection.static_snapshot,
 			"strict": self.limits.strict, "maxTriangles": self.limits.max_triangles,
 			"zonesOnly": self.zones_only, "dryRun": self.dry_run,
-			"bake": self.conversion.bake, "compare": self.conversion.compare || focus.is_some(),
-			"compareMesh": focus,
+			"bake": self.conversion.bake, "compare": self.conversion.compare || focus.is_some() || !batch.is_empty(),
+			"compareMesh": focus, "compareEach": batch,
 			"convertCurves": self.conversion.convert_curves,
 			"realizeInstances": self.conversion.realize_instances,
 		});
@@ -278,6 +294,14 @@ pub(super) fn summary(report: &Value, out: &mut impl Write) -> Result<()> {
 	if let Some(key) = report["visualFocus"]["id"].as_str() {
 		writeln!(out, "Comparación visual de una pieza · {key}")?;
 	}
+	let comparisons = report["visualComparisons"].as_array();
+	if let Some(items) = comparisons {
+		let ids = items
+			.iter()
+			.map(|p| p["id"].as_str().ok_or(INVALID))
+			.collect::<std::result::Result<Vec<_>, _>>()?;
+		writeln!(out, "Comparación por pieza · {}", ids.join(", "))?;
+	}
 	if report["dryRun"] == true {
 		writeln!(
 			out,
@@ -302,9 +326,16 @@ pub(super) fn summary(report: &Value, out: &mut impl Write) -> Result<()> {
 				"No se pudo incluir el visor portátil. Revisa cada zona por separado con model view."
 			)?;
 		}
-		if report["visual"].is_array() {
+		if report["visual"].is_array() || comparisons.is_some() {
 			writeln!(out, "Diferencias entre el original y el GLB reimportado en Blender")?;
-			visual::measurements(&report["visual"], out)?;
+			if let Some(items) = comparisons {
+				for item in items {
+					writeln!(out, "Pieza · {}", item["id"].as_str().ok_or(INVALID)?)?;
+					visual::measurements(&item["views"], out)?;
+				}
+			} else {
+				visual::measurements(&report["visual"], out)?;
+			}
 			writeln!(
 				out,
 				"Abre Comparar.html y usa «Ampliar el detalle» para revisar la zona con mayor diferencia. Puedes añadir una captura de Studio."
@@ -341,7 +372,10 @@ fn guide(report: &Value) -> Result<String> {
 			"\nAbre `Vista.html` en un navegador con WebGL 2 para revisar la escala y las texturas locales. En **Materiales** puedes recuperar los mapas de cada pieza.\n",
 		);
 	}
-	if report["visual"].is_array() {
+	if report["visual"].is_array() || report["visualComparisons"].is_array() {
+		if report["visualComparisons"].is_array() {
+			files.push_str("\nElige una malla en **Pieza** para recorrer sus tres vistas. El visor conserva las capturas por pieza y ángulo mientras está abierto.\n");
+		}
 		files.push_str("\nEn `Comparar.html` pulsa **Ampliar el detalle** para localizar la región de mayor cambio en las tres vistas de Cycles. Compara las costuras, la silueta y los recortes transparentes. En una copia de Studio, captura la misma vista y usa **Añadir captura de Studio**. El ajuste de cámara es opcional. Revisa el comando y conserva la orden de restauración de Output. Las métricas corresponden a Blender.\n");
 	}
 	let markers = if report["collisions"] != 0 {
@@ -441,7 +475,7 @@ fn artifacts(source: &Path, stage: &Path, report: &mut Value) -> Result<u64> {
 	if report["collisions"] != 0 || report["spawns"] != 0 {
 		bytes += include(source, stage, "Colisiones.rbxmx", &mut files)?;
 	}
-	if report["visual"].is_array() {
+	if report["visual"].is_array() || report["visualComparisons"].is_array() {
 		bytes += include(source, stage, "Comparar.html", &mut files)?;
 	}
 	let mut models = Vec::new();

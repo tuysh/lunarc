@@ -79,6 +79,7 @@ Uso desde Linux
     --scene NOMBRE --frame 34 --static-snapshot  Congela una pose en una copia del mapa
     --bake 1024 --compare                 Hornea materiales y compara tres vistas con capturas opcionales
     --compare-mesh PIEZA                  Compara una malla en primer plano por nombre o ID
+    --compare-each A B [...]             Compara entre 2 y 8 mallas en una misma entrega
   lunarc model verify CARPETA             Revisa la entrega y, con --input, la copia de Studio
     --input COPIA.rbxlx --check-textures  Detecta canales de textura sin asignar
     --max-color-error 2                   Limita la diferencia media de color en cada vista al 2 %

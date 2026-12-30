@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-MzOLr9ja6jVG9p2bjSmDMlM6eRXNnH3vcdrDCezjLmU='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-3/N5IVLA2w+zxnQvzCnT/+V1CiLwBBvf8F1152ephM0='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Lunarc · Comparar Blender y GLB</title>
 <style>
 :root{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#162239;background:#f2f4fa;--muted:#5f6d85;--edge:#d8dfeb;--accent:#5341c5;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;font-variant-numeric:tabular-nums}
@@ -24,6 +24,13 @@ header{background:#161e37;color:#f6f8ff;padding:0 26px;height:64px}
 .local{font-size:12px;color:#d9e4ff;display:flex;align-items:center;gap:8px}
 .local:before{content:"";width:7px;height:7px;background:#65d5ac;border-radius:50%}
 main{max-width:1550px;margin:auto;padding:24px clamp(14px,3vw,48px)}
+#pieces:not([hidden]){display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 16px}
+#pieces label{font-weight:650;color:#4e5571;margin-right:4px;white-space:nowrap}
+#piece{min-width:0;flex:1 1 130px;max-width:420px;padding:8px;background:white;font:inherit;font-weight:600;color:#202847;border:1px solid #bdc8df;border-radius:8px}
+#pieces button{background:white;border-color:#d9dff0;padding:6px}
+#pieces button:hover:not(:disabled){color:var(--accent);border-color:#9482ff}
+#piece:focus-visible{outline:3px solid #9482ff;outline-offset:2px}
+@media(max-width:440px){#pieces label{width:100%}}
 h1{font-size:clamp(21px,2vw,29px);line-height:1.16;letter-spacing:-.85px}
 p{color:var(--muted)}
 .intro p{margin-top:6px}
@@ -137,6 +144,12 @@ details p{margin-top:8px;font-size:12px}
   <div class="local">Sin conexión</div>
 </header>
 <main>
+  <div id="pieces" hidden>
+    <label for="piece" id="position" aria-live="polite">Pieza</label>
+    <select id="piece"></select>
+    <button id="prevPiece" aria-label="Pieza anterior"><svg viewBox="0 0 20 20"><path d="m12 4-6 6 6 6"/></svg></button>
+    <button id="nextPiece" aria-label="Pieza siguiente"><svg viewBox="0 0 20 20"><path d="m8 4 6 6-6 6"/></svg></button>
+  </div>
   <div class="row">
     <div class="intro" style="overflow-wrap:anywhere"><h1 id="headline">Blender y GLB reimportado</h1><p><!-- LUNARC_FOCUS --><span id="intro">Compara la forma, el sombreado y las texturas con la misma luz y cámara.</span></p></div>
     <div class="group" aria-label="Ángulo de cámara" role="group">
@@ -244,13 +257,16 @@ details p{margin-top:8px;font-size:12px}
 <script>
 "use strict";
 const el = id => document.getElementById(id);
-const source = JSON.parse(el("frames").textContent);
+const bundle = JSON.parse(el("frames").textContent);
+const scopes = bundle.pieces ?? [{views:bundle}];
+let source = scopes[0].views;
 const stage = el("stage"), slider = el("split"), canvas = document.querySelector("canvas");
 const ctx = canvas.getContext("2d");
 let current = 0, mode = "split", ratio = 50, zoom = 1, pan = [0,0], drag, images, request = 0;
 let focused = false;
 const find = el("focusChange");
-const shots = [null,null,null], input = el("shotFile");
+const shotSets = scopes.map(()=>[null,null,null]), input = el("shotFile");
+let shots = shotSets[0];
 let shot = null, upload = 0;
 const camera=el("camera");
 for(const button of document.querySelectorAll(".framing"))button.onclick=()=>{
@@ -339,6 +355,12 @@ input.onchange=async()=>{
     if(ticket!==upload) return;
     const [type,w,h]=dimensions(bytes);
     if(!w||!h||Math.max(w,h)>8192||w*h>16777216)throw new Error();
+    const used=shotSets.flat().reduce((n,s)=>n+(s && s!==shots[current]?s.image.width*s.image.height:0),0);
+    if(used+w*h>3*16777216){
+      el("fileError").textContent="Límite de 48 megapíxeles en total. Quita una captura antes de añadir otra.";
+      el("fileError").hidden=false;
+      return;
+    }
     const image=await createImageBitmap(new Blob([bytes],{type}));
     if(image.width*image.height!==w*h){image.close();throw new Error()}
     if(ticket!==upload){image.close();return}
@@ -457,9 +479,19 @@ function paint(){
     ctx.restore();
   }
 }
-async function load(index){
+function pick(index){
+  const select=el("piece");
+  select.selectedIndex=index;
+  el("position").textContent="Pieza "+(index+1)+" de "+scopes.length;
+  el("prevPiece").disabled=index===0;
+  el("nextPiece").disabled=index===scopes.length-1;
+  source=scopes[index].views;
+  shots=shotSets[index];
+  load(current,true);
+}
+async function load(index,changingPiece=false){
   ++upload;
-  const change=shots[current]||shots[index];
+  const change=changingPiece||shots[current]||shots[index];
   if(focused)zoom=1;
   focused=false;
   current=index;
@@ -533,7 +565,15 @@ function move(e){
 stage.onpointermove=move;
 stage.onpointerup=stage.onpointercancel=stage.onlostpointercapture=()=>{drag=null};
 new ResizeObserver(paint).observe(stage);
-load(current);
+if(scopes.length>1){
+  const select=el("piece");
+  for(const p of scopes)select.add(new Option(p.id+" · "+p.name,p.id));
+  select.onchange=()=>pick(select.selectedIndex);
+  el("prevPiece").onclick=()=>pick(select.selectedIndex-1);
+  el("nextPiece").onclick=()=>pick(select.selectedIndex+1);
+  el("pieces").hidden=false;
+  pick(0);
+}else load(current);
 </script>
 </body>
 </html>
