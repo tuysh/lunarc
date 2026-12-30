@@ -123,6 +123,25 @@ def compare(before, after):
             "maxNormalAngle": max_angle, "maxUVError": uv_error}
 
 
+def keep_normal_seams(mesh, triangles, normals):
+    """Keep small but intentional splits that Blender can otherwise average.
+
+    A loop runs from its vertex to the next corner of the face. Compare the
+    normals at both ends of an edge, ordered by vertex index, even when more
+    than two faces share that edge. A triangulated smooth surface stays smooth.
+    """
+    edges = columns(mesh.loops, "edge_index", 1, np.int32)[:, 0]
+    flip = (triangles > np.roll(triangles, -1, axis=1)).reshape(-1)
+    ends = np.stack((normals, np.roll(normals, -1, axis=1)), axis=2).reshape((-1, 2, 3))
+    ends[flip] = ends[flip, ::-1]
+    reference = np.empty(len(mesh.edges), dtype=np.int32)
+    reference[edges] = np.arange(len(edges))
+    split = np.max(np.abs(ends - ends[reference[edges]]), axis=(1, 2)) > 1e-5
+    sharp = np.zeros(len(mesh.edges), dtype=np.bool_)
+    sharp[edges[split]] = True
+    mesh.edges.foreach_set("use_edge_sharp", sharp)
+
+
 def transform(mesh, matrix, meters, name):
     """Freeze the evaluated triangulation before applying non-uniform scale.
 
@@ -162,6 +181,8 @@ def transform(mesh, matrix, meters, name):
     result.polygons.foreach_set("use_smooth", np.ones(len(result.polygons), dtype=np.bool_))
     if hasattr(result, "use_auto_smooth"):
         result.use_auto_smooth = True
-    result.normals_split_custom_set(normals[loops].reshape((-1, 3)).tolist())
+    corners = normals[loops]
+    keep_normal_seams(result, indices[loops], corners)
+    result.normals_split_custom_set(corners.reshape((-1, 3)).tolist())
     result.update()
     return result
