@@ -90,6 +90,8 @@ lunarc model verify Prueba
 lunarc context --from Prueba/map.json --focus Z001
 ```
 
+Para [comparar varias piezas](fidelidad.md#comparar-varias-piezas) sin repetir la exportación sustituye `--compare` por `--compare-each A B` con sus nombres o ID. El plan con `--dry-run` permite confirmar la selección antes de renderizar.
+
 ### Escala, ejes y pivotes
 
 Con unidades métricas o imperiales Lunarc toma la escala de la escena en metros por unidad. En una escena sin unidades se utiliza un metro por unidad. La conversión sigue la [referencia física de Roblox](https://create.roblox.com/docs/physics/units) de 28 cm por stud. Si acostumbráis a modelar con una unidad de Blender por stud, indica ese criterio explícitamente.
@@ -131,7 +133,7 @@ La corrección solo se aplica al crear una isla nueva. Para conservar un mapa an
 | --- | --- |
 | `IMPORTAR.md` | Instrucciones adaptadas a esa entrega, con las dimensiones esperadas. |
 | `Vista.html` | Visor con texturas y un panel para recuperar mapas PBR, disponible si la entrega cabe en los [límites del visor](modelado.md#visor-3d-portátil). El HTML contiene la geometría y las imágenes. |
-| `Comparar.html` | Con `--compare`, tres pares de renders del original y del GLB reimportado, con mediciones, zoom y vista de diferencias. **Ampliar el detalle** enfoca la región con mayor cambio. Con `--compare-mesh` las vistas aíslan una sola pieza. Repetir la opción da un error antes de abrir Blender, también con `--dry-run`. Para comparar otra pieza por separado elige una carpeta de salida distinta. |
+| `Comparar.html` | Tres pares de renders del original y del GLB reimportado por selección, con mediciones, zoom y vista de diferencias. **Ampliar el detalle** enfoca la región con mayor cambio. Con `--compare-mesh` las vistas aíslan una sola pieza. Repetir la opción da un error antes de abrir Blender, también con `--dry-run`. Para comparar otra pieza por separado elige una carpeta de salida distinta. |
 | `Maqueta.rbxlx` | Lugar independiente con bloques aproximados para probar escala, aparición y colisiones sin recursos publicados. |
 | `Colisiones.rbxmx` | Modelo con los marcadores definidos en Blender. Solo aparece si hay marcadores. |
 | `Mapa.glb` | Todas las mallas en un único archivo, salvo si usaste `--zones-only`. |

@@ -124,7 +124,7 @@ Si no hay `Vista.html` por el tamaño del mapa, puedes generar un visor por zona
 - **Curvas y letras.** Prueba `--convert-curves` en curvas, superficies y texto estáticos. Revisa la resolución, la fuente, las tapas, el bisel y la silueta. Mantén aparte las animaciones, los rigs y las formas clave.
 - **Subdivisión.** Con `MAP_VIEWPORT` iguala los niveles y la visibilidad de los modificadores en la copia. La exportación y el comparador usan la geometría evaluada de la vista activa. El render de producción de tu archivo puede usar otra configuración.
 - **Inclinación heredada.** Al girar una pieza dentro de un grupo con escalas distintas por eje puede aparecer una cizalla. Al separarla del padre, una combinación de rotación y escala puede perder esa inclinación. Conserva la jerarquía. Desde v0.18.0, tanto las referencias de Cycles como el horneado conservan la matriz mundial completa.
-- **Caras y normales.** Con `MAP_WINDING` o `MAP_NORMALS` revisa la orientación, las normales personalizadas y las escalas negativas. Con `MAP_SHAPE` o `MAP_TRIANGLES` revisa la triangulación de los polígonos no planos. Usa `MAP_UV` para localizar una pérdida de coordenadas de textura.
+- **Caras y normales.** Desde v0.41.0 la copia triangulada distingue los bordes donde cambia la normal de las diagonales internas y las superficies suaves. Si fallaba un bisel muy pequeño, vuelve a generar la entrega. Con `MAP_WINDING` o `MAP_NORMALS` revisa la orientación, las normales personalizadas y las escalas negativas. Con `MAP_SHAPE` o `MAP_TRIANGLES` revisa la triangulación de los polígonos no planos. Usa `MAP_UV` para localizar una pérdida de coordenadas de textura.
 - **Solo cambia en Studio.** Prueba las distancias de cámara, las opciones de detalle y la iluminación. Revisa el tamaño con el avatar y examina las colisiones aparte. Una caja de `Maqueta.rbxlx` solo aproxima la forma. La geometría detallada está en los GLB.
 
 Después de reimportar cada GLB, Lunarc empareja los triángulos orientados aunque cambie el orden de los vértices. Compara las posiciones de las esquinas en metros, las normales y las UV disponibles. La tolerancia de posición por coordenada es el mayor valor entre 0,000005 m y la mayor coordenada absoluta de la pieza multiplicada por 0,0000005. La desviación máxima admitida es 0,5° en normales y 0,00002 en coordenadas UV. Con horneado se verifica la forma antes y después de crear el atlas y luego la nueva UV frente a la reimportada.
@@ -152,7 +152,7 @@ lunarc model verify Prueba --max-detail-error 5 --json | lunarc context --from -
 
 Se informa de la peor vista de cada medición solicitada. Si una vista supera el límite o no contiene píxeles visibles, la comprobación devuelve código 1 y conserva la entrega. La igualdad se acepta. En `map.json`, `visual` almacena fracciones. En el informe de verificación, `visualCheck.results` expresa los resultados en porcentajes. El detalle requiere una comparación generada con Lunarc v0.18.0 o posterior.
 
-Los límites solo cubren las tres vistas de Blender generadas con `--compare` o `--compare-mesh`. Si añades `--input` para examinar una copia de Studio, los resultados de ese montaje se muestran por separado. Puedes [fijar la huella del manifiesto](mapas.md#comprobar-una-copia-guardada) al automatizar la comprobación de una entrega conocida.
+Los límites cubren las tres vistas de Blender de cada selección generada con `--compare`, `--compare-mesh` o `--compare-each`. Si añades `--input` para examinar una copia de Studio, los resultados de ese montaje se muestran por separado. Puedes [fijar la huella del manifiesto](mapas.md#comprobar-una-copia-guardada) al automatizar la comprobación de una entrega conocida.
 
 ### Ampliar una pieza
 
@@ -167,21 +167,37 @@ lunarc model map Costa.blend --bake 512 --compare-mesh "07 Puerta" -o Detalle --
 
 Elige el nombre exacto de la malla o su identificador en esa selección, por ejemplo `--compare-mesh Z003_0007`. Esta opción activa la comparación. Las tres cámaras muestran la pieza aislada y `visualFocus` identifica el objeto en `map.json`. El inventario y los GLB mantienen todo el mapa seleccionado. La medida solo describe la pieza aislada.
 
-Usa `--compare-mesh` una sola vez. Si la opción aparece dos veces, incluso con `--dry-run`, Lunarc devuelve el código 2 antes de abrir Blender. Para revisar dos detalles por separado, genera una entrega por pieza y comprueba `visualFocus.id` en cada `map.json`. Para comparar todo el mapa usa `--compare` sin `--compare-mesh`.
+Usa `--compare-mesh` una sola vez. Si la opción aparece dos veces, incluso con `--dry-run`, Lunarc devuelve el código 2 antes de abrir Blender. Para comparar el mapa completo usa `--compare` sin filtros de pieza.
+
+### Comparar varias piezas
+
+Para comprobar la puerta del faro y su banderín en la misma entrega, indica sus nombres exactos o sus ID. Usa la misma escena, instante y colección en el plan y la entrega. Los ID pueden cambiar cuando cambie la selección.
+
+```bash
+lunarc model map Costa.blend --bake 512 --compare-each "07 Puerta" "12 Banderín" --dry-run --json > Plan.json
+lunarc context --from Plan.json
+lunarc model map Costa.blend --bake 512 --compare-each "07 Puerta" "12 Banderín" --timeout 1200 -o Piezas
+lunarc model verify Piezas --max-color-error 2 --max-detail-error 5
+lunarc context --from Piezas/map.json --focus Z003_0007
+```
+
+`--compare-each` admite entre 2 y 8 piezas distintas. El plan identifica cada pieza en el orden solicitado, sin renderizar. Un nombre ambiguo o repetido, incluso si se eligió también por ID, detiene la entrega. Evita mezclar esta opción con `--compare-mesh`. Lunarc exporta el mapa y hornea los materiales una vez. Para cada pieza añade seis renders. Si se agota el tiempo, amplía `--timeout` o elige menos piezas.
+
+En `Comparar.html` usa **Pieza** y las flechas para cambiar de objeto sin perder el ángulo. En `map.json`, `visualComparisons` guarda `id`, `name` y las tres medidas en `views` de cada pieza. Con límites activos, `model verify` informa del peor ángulo de cada métrica **por pieza** en `visualCheck.meshes`. El total `visualCheck.failures` incluye todas las piezas y cada incidencia identifica `mesh` y `view`. Un fallo de una sola pieza basta para devolver código 1. Para comprobar estas entregas usa Lunarc v0.41.0 o posterior.
 
 Una comprobación de geometría correcta y un porcentaje bajo tampoco garantizan la misma iluminación, compresión, transparencia o simplificación en Roblox. Solo una prueba en Studio, con el nivel de calidad y el dispositivo de destino, permite juzgar ese resultado.
 
 ## Comparar una captura de Studio
 
-Usa `Comparar.html` de una entrega de confianza generada con `--compare` o `--compare-mesh` en Lunarc v0.19.0 o posterior. Puedes abrirla en Linux o en el equipo de Studio. El visor funciona sin red. No requiere MCP.
+Usa `Comparar.html` de una entrega de confianza generada con `--compare` o `--compare-mesh` desde v0.19.0, o con `--compare-each` desde v0.41.0. Puedes abrirla en Linux o en el equipo de Studio. El visor funciona sin red. No requiere MCP.
 
 1. Elige **Oblicua**, **Reverso** o **Planta**. En una copia de Studio, encuadra los mismos dos hitos. Para una pieza aislada, aparta de la vista los elementos que la tapan. Puedes hacerlo a mano o usar el [encuadre opcional](#repetir-el-encuadre-en-studio).
 2. Captura solo el área 3D sin paneles, menús ni contornos de selección. En el visor, pulsa **Añadir captura de Studio** y elige un PNG o JPEG de hasta 16 MiB, 16 777 216 píxeles y 8192 píxeles por lado.
 3. En **Superponer**, arrastra la captura o usa las flechas sobre la imagen. Mantén Mayús para moverla de diez en diez. Ajusta su tamaño hasta que coincidan dos referencias separadas. **Centrar** restaura el tamaño y la posición iniciales. Cambiar el zoom amplía las dos imágenes juntas.
 4. Alterna **Blender** y **GLB** como referencia. Usa **Deslizar** para detectar dobles bordes y **En paralelo** para comparar los materiales. Si Blender y el GLB coinciden y solo cambia Studio, revisa primero el importador, `SurfaceAppearance`, los permisos y la calidad gráfica.
-5. **Volver a las mediciones** conserva la captura en esa pestaña. Un punto verde indica qué vistas tienen imagen. Usa **Quitar** para descartarla. Recargar o cerrar la página descarta las tres capturas. El archivo HTML y `map.json` permanecen intactos.
+5. **Volver a las mediciones** conserva la captura en esa pestaña. Un punto verde indica qué vistas tienen imagen. Usa **Quitar** para descartarla. Recargar o cerrar la página descarta las capturas. El archivo HTML y `map.json` permanecen intactos.
 
-El visor permite una captura por ángulo. La comparación con Studio es visual. Las cifras y los límites de `model verify` siguen correspondiendo a los renders de Blender. No mezcles esas mediciones con las diferencias debidas a la proyección, iluminación o compresión del juego.
+El visor permite una captura por pieza y ángulo, con un límite total de 50 331 648 píxeles. Al cambiar de pieza conserva la vista elegida y recupera el ajuste de su captura. La comparación con Studio es visual. Las cifras y los límites de `model verify` siguen correspondiendo a los renders de Blender. No mezcles esas mediciones con las diferencias debidas a la proyección, iluminación o compresión del juego.
 
 ### Repetir el encuadre en Studio
 

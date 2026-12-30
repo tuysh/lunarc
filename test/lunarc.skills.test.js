@@ -216,6 +216,8 @@ test("the Blender map skill installs optional local references and protects cust
 	assert.match(guide, /--compare/);
 	assert.match(guide, /--check-textures/);
 	assert.match(ok([...show, "--reference", "formas"]), /--compare-mesh/);
+	assert.match(ok([...show, "--reference", "formas"]), /--compare-each/);
+	assert.match(guide, /--compare-each/);
 	const materials = ok([...show, "--reference", "materiales"]);
 	assert.match(materials, /Vista.html/);
 	assert.match(materials, /Object Info → Random/);

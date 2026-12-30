@@ -87,6 +87,7 @@ const HISTORY: &[(&str, &str, &[&str])] = &[
 		"lunarc-blender-map",
 		"SKILL.md",
 		&[
+			"e0e5913c7096b6ed22403a24f71109554fe5f99ddbbbb08d00cecace9fb48dfb",
 			"e2a4b10ec10635d1883a165ce740f0d868290bf39d40dff501b434114fe3a04f",
 			"b4c1b8a51e90fd438ea1601a8d6d0d2e16c4455d41a788180f1f67224a70bac4",
 			"b1dafea6b486e7120718f9fa52bdf9eb2abd92f79bc644e80b6b32abd2178668",
@@ -109,6 +110,7 @@ const HISTORY: &[(&str, &str, &[&str])] = &[
 		"lunarc-blender-map",
 		"formas.md",
 		&[
+			"b16f58b2e91d7165204f0b1e5c5d597c4eaca6074914944c4268214f42019d9b",
 			"855d92b0096d666efd2e3370a71ca626c88c275f9990a1988f897fd1939edc68",
 			"61539b6609a3120292283c9184298640d7db7c66a1858cfdcef8da56e01ca5da",
 			"802ed5d9407102e042e0ab1a0fbe5d3d8d3da30cb2454f5044fc35bb49a97971",

@@ -4,6 +4,16 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- [Varias piezas en una entrega](docs/fidelidad.md#comparar-varias-piezas) con `model map --compare-each A B`. Acepta de 2 a 8 nombres o ID, comprueba la selección en `--dry-run` y genera tres vistas por pieza sin repetir el horneado. Propuesta [#2](https://github.com/tuysh/lunarc/issues/2).
+- `Comparar.html` cambia de pieza manteniendo el ángulo y conserva cada captura de Studio por separado mientras está abierto. Las capturas comparten un límite de memoria.
+- `model verify` aplica los límites a cada pieza. `context --focus` y `lunarc_map` consultan tanto las tres vistas de una malla en `map.json` como sus máximos en el informe guardado de verificación.
+
+### Corregido
+
+- `model map` conserva los cambios sutiles de normales entre caras. Blender podía promediar las esquinas de un bisel durante la triangulación y provocar `MAP_NORMALS`. Se mantiene el límite de 0,5° y la continuidad de las superficies suaves.
+
 ## [v0.40.0] - 2026-12-30
 
 Actualiza el [paquete para Linux](docs/portatil.md) o ejecuta `git pull --ff-only` y `./lunarc setup`. Puedes instalar la guía nueva con `lunarc skills install --only lunarc-animation`.
