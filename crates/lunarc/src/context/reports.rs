@@ -9,6 +9,7 @@ use crate::Result;
 mod cloud;
 mod logs;
 mod map;
+mod motion;
 
 fn interface(data: &Value, focus: Option<&str>) -> Result<Digest> {
 	let (heading, rows) = crate::ui::describe(data, focus)?;
@@ -20,7 +21,9 @@ fn interface(data: &Value, focus: Option<&str>) -> Result<Digest> {
 }
 
 pub(super) fn focus(data: &Value, id: &str) -> Result<Digest> {
-	if data["kind"] == "lighting" {
+	if data["action"] == "motion" {
+		motion::summarize(data, Some(id))
+	} else if data["kind"] == "lighting" {
 		let (heading, rows) = crate::lighting::describe_focus(data, Some(id))?;
 		let mut digest = Digest::new("lighting", true, heading);
 		for row in rows {
@@ -69,7 +72,9 @@ pub(super) fn summarize(data: &Value) -> Result<Digest> {
 	let ok = data["ok"]
 		.as_bool()
 		.ok_or("Usa un informe JSON de Lunarc con estado ok.")?;
-	if data["kind"] == "ui" {
+	if data["action"] == "motion" {
+		motion::summarize(data, None)
+	} else if data["kind"] == "ui" {
 		interface(data, None)
 	} else if data["kind"] == "profile" || data["kind"] == "lighting" {
 		let (kind, (heading, rows)) = if data["kind"] == "profile" {

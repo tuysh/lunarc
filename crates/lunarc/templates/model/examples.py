@@ -203,6 +203,9 @@ def crate(shop):
 
 
 def create(template, palette):
+    if template == "bird":
+        import bird
+        return bird.create(palette)
     if template == "calibration":
         import calibration
         return calibration.create(palette)

@@ -95,6 +95,9 @@ impl Server {
 			all.push(tool("lunarc_ui","Medidas de las pantallas autorizadas. Compara los avisos o pide un control C1, C2… No incluye texto del juego ni capturas de imagen.",
 				json!({"focus":field(3,"ID del control en orden de la consulta, por ejemplo C1.")}), &[]));
 		}
+		if self.motion.is_some() {
+			all.push(tool("lunarc_motion","Lee las acciones disponibles o las mediciones de una animación de Blender. Usa focus para revisar un hueso del clip. Verifica el resultado en Studio.",json!({"focus":field(5,"Índice del hueso J1, J2… según el informe.")}),&[]));
+		}
 		if self.pbr.is_some() {
 			all.push(tool("lunarc_pbr","Mide color base, rugosidad y metalicidad en el GLB autorizado. Usa focus para ver los canales de una pieza. Confirma el resultado en Studio.",json!({"focus":field(16,"Índice local P1 o código Z001_0004.")}),&[]));
 		}
@@ -127,6 +130,7 @@ impl Server {
 				.ok_or("Guía o referencia desconocida. Usa lunarc_skill_search."),
 			"lunarc_map" => self.delivery(self.map.as_deref()?, args["focus"].as_str()),
 			"lunarc_profile" => self.performance(self.profile.as_deref()?),
+			"lunarc_motion" => self.motion_report(self.motion.as_deref()?, args["focus"].as_str()),
 			"lunarc_pbr" => crate::lighting::materials(self.pbr.as_deref()?, args["focus"].as_str(), self.budget)
 				.map_err(|_| "Revisa el modelo o informe de --pbr y el índice local de la pieza."),
 			"lunarc_lighting" => crate::lighting::for_agent(self.lighting.as_deref()?, self.budget)

@@ -17,6 +17,16 @@ const SCRIPTS: &[(&str, &str)] = &[
 	("driver.py", include_str!("../../templates/model/driver.py")),
 	("audit.py", include_str!("../../templates/model/audit.py")),
 	("examples.py", include_str!("../../templates/model/examples.py")),
+	("bird.py", include_str!("../../templates/model/bird.py")),
+	("motion.py", include_str!("../../templates/model/motion.py")),
+	("motion_clip.py", include_str!("../../templates/model/motion_clip.py")),
+	("motion_fbx.py", include_str!("../../templates/model/motion_fbx.py")),
+	("motion_io.py", include_str!("../../templates/model/motion_io.py")),
+	(
+		"motion_measure.py",
+		include_str!("../../templates/model/motion_measure.py"),
+	),
+	("motion_rig.py", include_str!("../../templates/model/motion_rig.py")),
 	("calibration.py", include_str!("../../templates/model/calibration.py")),
 	("finishes.py", include_str!("../../templates/model/finishes.py")),
 	("parts.py", include_str!("../../templates/model/parts.py")),
@@ -74,7 +84,7 @@ fn source_file(path: &Path) -> Result<PathBuf> {
 pub(super) fn destination(action: &str, file: &Path) -> Result<(PathBuf, String)> {
 	let formats: &[&str] = match action {
 		"new" => &["blend"],
-		"export" => &["glb", "fbx"],
+		"export" | "motion" => &["glb", "fbx"],
 		"preview" => &["png"],
 		"view" => &["html"],
 		"map" => return Ok((new_path(file)?, "map".into())),

@@ -85,6 +85,8 @@ Uso desde Linux
     --max-opacity-error 1 --max-detail-error 5   Comprueba opacidad y cambios locales en porcentaje
   lunarc model check MODELO               Revisa mallas de Blender, FBX o GLB
   lunarc model export MODELO -o SALIDA    Exporta mallas a GLB o FBX y verifica el archivo
+  lunarc model motion AVE.blend --list    Enumera esqueletos y acciones de Blender
+    --action Aleteo --loop -o Vuelo.glb   Verifica la animación y su cierre antes de Studio
   lunarc model preview MODELO -o FOTO.png Renderiza una vista previa en la CPU
   lunarc model view GLB ... -o VISOR.html Inspecciona las mallas y recupera sus mapas PBR
     --aligned                              Mantén origen y encuadre al cambiar entre dos o más GLB

@@ -25,7 +25,7 @@ pub struct Context {
 	/// Lee un informe JSON de Lunarc en lugar de un proyecto. Usa - para la entrada estándar.
 	#[usage(long, value_name = "INFORME", conflicts = "--place", value_hint = usage_rs::ValueHint::FilePath)]
 	from: Option<PathBuf>,
-	/// Pieza de lighting pbr (P1), control de ui.json (C1), zona (Z002), malla (`Z002_0001`) o marcador (`COL_Suelo`) de map.json.
+	/// Hueso de motion (J1), pieza PBR (P1), control (C1), zona (Z002), malla (`Z002_0001`) o marcador (`COL_Suelo`).
 	#[usage(long, value_name = "ID")]
 	focus: Option<String>,
 	/// Presupuesto de salida en bytes UTF-8, entre 256 y 65536, incluido el salto final.
@@ -63,7 +63,7 @@ impl Context {
 			(digest, source.len())
 		} else {
 			if self.focus.is_some() {
-				return Err("Usa --focus con --from y un informe de mapas, interfaz o lighting pbr.".into());
+				return Err("Usa --focus con --from y un informe de mapas, interfaz, motion o lighting pbr.".into());
 			}
 			env::set_current_dir(self.project.root()?)?;
 			let source = read_file(Path::new(FILE))?;

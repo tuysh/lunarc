@@ -147,6 +147,7 @@ impl Server {
 		digest["logBound"] = json!(self.log.is_some());
 		digest["mapBound"] = json!(self.map.is_some());
 		digest["profileBound"] = json!(self.profile.is_some());
+		digest["motionBound"] = json!(self.motion.is_some());
 		digest["pbrBound"] = json!(self.pbr.is_some());
 		digest["lightingBound"] = json!(self.lighting.is_some());
 		digest["uiBound"] = json!(self.ui.is_some());
@@ -156,6 +157,22 @@ impl Server {
 		}
 		digest["scope"] = json!("Manifiesto local. No se han ejecutado pruebas ni consultado Roblox.");
 		Ok(digest)
+	}
+
+	pub(super) fn motion_report(&self, file: &Path, focus: Option<&str>) -> Answer {
+		let hint = "Revisa el informe de model motion --json y el identificador del hueso.";
+		if !regular(file) {
+			return Err(hint);
+		}
+		let input = crate::trace::logs::open_file(file).map_err(|_| hint)?;
+		if input.metadata().map_err(|_| hint)?.len() > 4 * 1024 * 1024 {
+			return Err(hint);
+		}
+		let data = read(input).map_err(|_| hint)?;
+		if data["action"] != "motion" {
+			return Err(hint);
+		}
+		context::agent_report(&data, focus, self.budget).map_err(|_| hint)
 	}
 
 	pub(super) fn performance(&self, file: &Path) -> Answer {

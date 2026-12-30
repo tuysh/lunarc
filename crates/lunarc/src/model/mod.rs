@@ -2,6 +2,7 @@
 
 mod blender;
 mod map;
+mod motion;
 mod view;
 pub use view::{pbr, validate_asset};
 
@@ -29,6 +30,8 @@ enum Action {
 	Check(Check),
 	/// Exporta mallas estáticas a GLB o FBX y vuelve a abrir el resultado.
 	Export(Export),
+	/// Aísla una animación esquelética de Blender, la exporta y mide el resultado.
+	Motion(motion::Motion),
 	/// Prepara un mapa de Blender por zonas, con maqueta, colisiones y guía de Studio.
 	Map(map::Map),
 	/// Comprueba la integridad de una entrega de mapa, sin abrir Blender ni Studio.
@@ -54,10 +57,10 @@ struct New {
 	/// Archivo .blend nuevo en una carpeta existente.
 	#[usage(arg, value_name = "ARCHIVO", value_hint = usage_rs::ValueHint::FilePath)]
 	output: PathBuf,
-	/// Faro, puente, caja, islas o patrón de calibración de escala y materiales.
+	/// Faro, puente, caja, islas, patrón de calibración o ave animada.
 	#[usage(
 		long,
-		choices("lighthouse", "bridge", "crate", "island", "calibration"),
+		choices("lighthouse", "bridge", "crate", "island", "calibration", "bird"),
 		default = "lighthouse"
 	)]
 	template: String,
@@ -136,6 +139,9 @@ impl Model {
 		ctrlc::set_handler(|| INTERRUPTED.store(true, Ordering::Relaxed))?;
 		match &self.command {
 			Action::Doctor(settings) => settings.run(json!({"action":"doctor"}), None, None),
+			Action::New(new) if new.template == "bird" && new.textured => {
+				Err("La plantilla bird ya incluye su textura. Omite --textured.".into())
+			}
 			Action::New(new) => new.settings.run(
 				json!({"action":"new","template":new.template,"palette":new.palette,"textured":new.textured}),
 				None,
@@ -143,6 +149,7 @@ impl Model {
 			),
 			Action::Check(check) => check.run(None),
 			Action::Export(export) => export.check.run(Some(&export.output)),
+			Action::Motion(motion) => motion.run(),
 			Action::Map(map) => map.run(),
 			Action::Verify(verify) => verify.run(),
 			Action::Preview(preview) => preview.run(),
@@ -227,6 +234,9 @@ fn summary(report: &Value) -> Result<()> {
 	)?;
 	if report["action"] == "doctor" {
 		return Ok(());
+	}
+	if report["action"] == "motion" {
+		return motion::summary(report, &mut out);
 	}
 	if report["action"] == "map-scenes" {
 		return map::list_scenes(report, &mut out);

@@ -140,7 +140,8 @@ def inspect(objects, visible, limit, exporting=False, *, snapshot=False):
             issues.append(issue("RIGGED", "Solo se conserva la pose evaluada del fotograma. "
                                 "El esqueleto, los pesos y las formas clave no se transfieren al mapa."))
     elif rigs or any(animated(obj) for obj in objects):
-        issues.append(issue("RIGGED", "Se detectó un rig, animación o formas clave. Para conservarlos, exporta en Blender.",
+        issues.append(issue("RIGGED", "Se detectó un rig, animación o formas clave. Para un rig de Blender "
+                            "prueba model motion --list. Para formas clave revisa la exportación en Blender.",
                             error=exporting))
     if any(o.type in {"CURVE", "CURVES", "FONT", "SURFACE", "META", "VOLUME"} or o.is_instancer for o in visible):
         issues.append(issue("NON_MESH", "Hay curvas, instancias u otros objetos sin convertir. Solo se procesan mallas.",

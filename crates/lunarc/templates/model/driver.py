@@ -111,6 +111,9 @@ def run(job):
             decorated = finishes.apply()
     else:
         load(source)
+    if action == "motion":
+        import motion
+        return {**motion.run(job, tools), "blender": tools}
     if action == "map-scenes":
         import map_selection
         return {**map_selection.catalog(), "blender": tools}

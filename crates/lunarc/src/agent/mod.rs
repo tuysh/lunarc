@@ -41,6 +41,9 @@ pub struct Agent {
 	/// Autoriza el resumen de una comparación de interfaz (carpeta o ui.json).
 	#[usage(long, value_name = "PANTALLAS", value_hint = usage_rs::ValueHint::FilePath)]
 	ui: Option<PathBuf>,
+	/// Autoriza solo un informe JSON de model motion, sin acceso a Blender ni a la animación.
+	#[usage(long, value_name = "INFORME", value_hint = usage_rs::ValueHint::FilePath)]
+	motion: Option<PathBuf>,
 	/// Autoriza el resumen de una comparación de rendimiento (carpeta o profile.json).
 	#[usage(long, value_name="RENDIMIENTO",value_hint=usage_rs::ValueHint::FilePath)]
 	profile: Option<PathBuf>,
@@ -63,6 +66,7 @@ struct Server {
 	ui: Option<PathBuf>,
 	profile: Option<PathBuf>,
 	lighting: Option<PathBuf>,
+	motion: Option<PathBuf>,
 	pbr: Option<PathBuf>,
 	budget: usize,
 }
@@ -84,6 +88,13 @@ fn bound(path: &Path, report: Option<&str>) -> Result<PathBuf> {
 		return Err("Elige un registro, informe o lugar normal, sin enlaces simbólicos.".into());
 	}
 	Ok(file.canonicalize()?)
+}
+
+fn bound_motion(path: &Path) -> Result<PathBuf> {
+	if path.extension().is_none_or(|ext| ext != "json") {
+		return Err("Usa --motion con un informe .json de model motion.".into());
+	}
+	bound(path, None)
 }
 
 fn bound_map(path: &Path) -> Result<PathBuf> {
@@ -108,6 +119,7 @@ impl Agent {
 		}
 		let mut server = Server {
 			launcher: studio::client::launcher()?.canonicalize()?,
+			motion: self.motion.as_deref().map(bound_motion).transpose()?,
 			pbr: self.pbr.as_deref().map(|p| bound(p, None)).transpose()?,
 			lighting: self.lighting.as_deref().map(|p| bound(p, None)).transpose()?,
 			map: self.map.as_deref().map(bound_map).transpose()?,
@@ -139,6 +151,7 @@ impl Agent {
 				("--smoke", server.smoke.as_ref().map(|s| &s.folder)),
 				("--ui", server.ui.as_ref()),
 				("--profile", server.profile.as_ref()),
+				("--motion", server.motion.as_ref()),
 				("--lighting", server.lighting.as_ref()),
 				("--pbr", server.pbr.as_ref()),
 			] {
