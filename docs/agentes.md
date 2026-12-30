@@ -68,12 +68,13 @@ Para que el usuario decida en Studio, entrégale los argumentos JSON de `lunarc_
 | `lunarc_ui` | `{}` o `{"focus":"C1"}` | Solo con `--ui Pantallas`. Avisos por pantalla y control. Con foco incluye la ruta del control y sus dimensiones si caben. |
 | `lunarc_lighting` | `{}` | Solo con `--lighting ARCHIVO`. [Iluminación, materiales o comparación de capturas](iluminacion.md) sin imágenes ni identificadores de recursos. |
 | `lunarc_pbr` | `{}` o `{"focus":"P6"}` | Solo con `--pbr ARCHIVO`. [Albedo, rugosidad y metalicidad](iluminacion.md#revisar-el-glb-antes-de-entrar-a-studio) por superficie. También acepta un código de entrega único. |
+| `lunarc_motion` | `{}` o `{"focus":"J3"}` | Solo con `--motion INFORME.json`. Acciones de Blender disponibles o diferencias medidas por hueso al reimportar un clip. |
 | `lunarc_profile` | `{}` | Solo con `--profile Datos`. Medianas por vuelta, variación de tiempos, memoria y presupuestos de una [comparación de rendimiento](rendimiento.md). |
 | `lunarc_map` | `{"focus":"Z001_0006"}` | Solo con `--map`. Examina una zona, pieza o marcador. Con `{}` devuelve un resumen de la entrega. |
 
 Desde v0.25.0, `lunarc_project` incluye [las capacidades de la edición instalada](portatil.md#comprobar-la-edición-desde-un-agente) en `installation`.
 
-`place` es opcional. Usa un alias exacto del proyecto. El agente puede consultar las 21 guías sin instalarlas. `lunarc_skill` lee la versión de Lunarc, incluso si modificaste una copia del proyecto.
+`place` es opcional. Usa un alias exacto del proyecto. El agente puede consultar las 22 guías sin instalarlas. `lunarc_skill` lee la versión de Lunarc, incluso si modificaste una copia del proyecto.
 
 ## Compartir solo una entrega y un registro
 
@@ -139,6 +140,18 @@ lunarc agent --config zed --lighting Luz.json --pbr Materiales.json
 Con `--pbr` también puedes dar acceso directo a un GLB estático. Para consultas repetidas conviene medirlo una vez y compartir el JSON. Si solo quieres exponer una pieza, genera ese informe con `--focus P6`. `lunarc_project.pbrBound` y `lightingBound` son independientes. La respuesta contiene cifras e identificadores de pieza, sin imágenes, rutas ni nombres del artista.
 
 Pide «Consulta `lunarc_pbr` con `{"focus":"P6"}` y `lunarc_lighting` con `{}`. Dime qué aporta el material al brillo y qué falta comprobar en Studio. Si hay metal junto a pintura mate, conserva la diferencia». Sustituye P6 por el código de **Materiales** para ese GLB. Vuelve a generar el informe si la malla cambia.
+
+## Revisar una animación
+
+```bash
+lunarc model motion Ave.blend --list --json > Acciones.json
+lunarc model motion Ave.blend --action Aleteo --loop --in-place --json > Vuelo.json
+lunarc agent --config zed --motion Vuelo.json
+```
+
+Con `--motion Acciones.json` el cliente conoce las acciones y los esqueletos. Con `--motion Vuelo.json` puede leer los resultados de la comprobación. Pídele «Usa lunarc_motion para buscar la diferencia más grande entre claves y revisa el hueso correspondiente». `{"focus":"J3"}` incluye el nombre del tercer hueso, su padre y sus máximos. Los identificadores empiezan en 1 y pertenecen al informe actual.
+
+El permiso solo cubre un JSON local de hasta 4 MiB. Los mensajes libres, las rutas de entrada y los nombres de archivos de salida quedan fuera del resumen. Los nombres del rig, las acciones y los huesos sí se comparten. El cliente no recibe las imágenes, no abre Blender y no crea archivos. [Guía y límites de la medición](animaciones.md).
 
 ## Revisar el rendimiento
 

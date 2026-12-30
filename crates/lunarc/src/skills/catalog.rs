@@ -113,6 +113,12 @@ pub(super) const CATALOG: &[Skill] = &[
 	),
 	skill!(
 		Design,
+		"animation",
+		"Animaciones de Blender a Studio, esqueletos, acciones y bucles",
+		"animacion animaciones rig rigs esqueleto r15 custom skinning articulacion huesos hueso bones pesos root motion in-place quieto retarget bucle loop fbx glb nla action clip clips keyframes poses exportar martin aleteo"
+	),
+	skill!(
+		Design,
 		"feel",
 		"Respuesta de los controles, cámara, animación y efectos",
 		"movimiento pulido sonido impacto vfx salto combate feedback game feel"

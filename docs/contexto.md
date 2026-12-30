@@ -60,6 +60,16 @@ lunarc model verify Entrega --max-detail-error 5 --json | lunarc context --from 
 
 Con `--check-textures`, los informes de `model verify` desde v0.19.0 indican el canal que falta. Por ejemplo, `error MAP_TEXTURE · Z003_0007 · NormalMap` permite buscar la pieza en **Materiales** y revisar solo el relieve. Con `MAP_ALPHA` revisa tanto la imagen de color como `AlphaMode.Transparency`. El resumen obtiene la pista de una lista de canales conocidos y omite los mensajes libres y los identificadores de recursos. Los informes antiguos conservan el código y la pieza.
 
+### Localizar una diferencia en una animación
+
+```bash
+lunarc model motion Ave.blend --action Aleteo --loop --json > Vuelo.json
+lunarc context --from Vuelo.json
+lunarc context --from Vuelo.json --focus J3
+```
+
+Anota los índices `J1`, `J2` y siguientes que acompañan a los errores máximos. `--focus` identifica el hueso por posición en `rig.joints`, su padre y los fotogramas donde más se desvió. El resumen acepta también la [lista de acciones](animaciones.md) sin `--focus`.
+
 ### Conservar el original para investigar
 
 Un ejemplo para Bash en un proyecto de confianza. `mktemp` elige un archivo privado nuevo. Conserva el informe mientras lo necesites. Puede incluir mensajes, código o rutas privadas.

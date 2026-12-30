@@ -4,6 +4,13 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- [Animaciones de Blender a Studio](docs/animaciones.md) con `model motion`. Enumera esqueletos y acciones, aísla un clip u hornea la línea de tiempo y comprueba el resultado tras reimportar GLB o FBX. Puede entregar solo el esqueleto animado en FBX.
+- `--loop` y `--in-place` miden el cierre y el desplazamiento. Se revisan pesos, nombres y padres, superficies deformadas, escalas, duración e interpolación. `--target r15` comprueba la jerarquía de creación de avatares.
+- Un martín pescador editable con dos acciones en `model new --template bird`. La skill opcional `lunarc-animation` guía la comprobación en Studio.
+- `context --focus J3` y el MCP de lectura `lunarc_motion` revisan un hueso del informe JSON autorizado con `agent --motion`.
+
 ## [v0.39.0] - 2026-12-30
 
 Actualiza el [paquete para Linux](docs/portatil.md) o ejecuta `git pull --ff-only` y `./lunarc setup`. Si instalaste la guía de mapas, actualízala en tu proyecto con `lunarc skills install --only lunarc-blender-map --update`.

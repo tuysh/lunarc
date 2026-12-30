@@ -1,6 +1,6 @@
 # Instalar Lunarc para Luau en Linux
 
-La edición portátil incluye el gestor estático, el lanzador de Bash, las 21 skills, los scripts de revisión, la integración con Blender y el [MCP local de Lunarc](agentes.md). Puedes crear proyectos y consultar las guías al extraer el paquete. El instalador añade Rojo, su plugin, Lune, Luau LSP y los tipos de Roblox.
+La edición portátil incluye el gestor estático, el lanzador de Bash, las 22 skills, los scripts de revisión, la integración con Blender y el [MCP local de Lunarc](agentes.md). Puedes crear proyectos y consultar las guías al extraer el paquete. El instalador añade Rojo, su plugin, Lune, Luau LSP y los tipos de Roblox.
 
 | Si quieres… | Usa… |
 | --- | --- |

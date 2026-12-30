@@ -77,6 +77,7 @@ const HISTORY: &[(&str, &str, &[&str])] = &[
 		"lunarc-modeling",
 		"SKILL.md",
 		&[
+			"995033d4ebb78861d1f7bce51014945fed5243f6d3a9670ad84b4f53057f0521",
 			"d6c7640b47b3416b828756706d83db86919b732b963a0c05b4861ec0a0c7c33a",
 			"2d630ea917e8cc111e64fa9b16e07b313e4e402d5a069077886fe5ad29e754b9",
 			"72d7657959bb733b057b041072bc6e4ab6225ae7cbe7fa93efbf1e239d5223ff",

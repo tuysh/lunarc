@@ -50,6 +50,10 @@ lunarc model map arte/fuentes/Cedro.blend -o arte/salidas/Cedro --bake 512 --com
 
 Prueba un cambio en el nodo **Tonos**. Exporta a una carpeta nueva y compara los resultados en `Comparar.html`. Para preparar la geometría detallada de un objeto suelto también se puede usar `model map`. Cambia el nombre de la carpeta de entrega en cada prueba.
 
+## Conservar la animación de un rig
+
+Crea un ave editable con `lunarc model new Ave.blend --template bird` o elige un `.blend` de confianza. Consulta [`model motion`](animaciones.md) para revisar una acción, comprobar el desplazamiento y exportar el modelo animado o el esqueleto para un rig existente.
+
 ## Revisar y exportar
 
 ```bash
@@ -64,7 +68,7 @@ lunarc model export arte/fuentes/Faro.blend -o arte/salidas/Faro.fbx
 - El límite para una malla general es de [20 000 triángulos por malla](https://create.roblox.com/docs/art/modeling/specifications). El total del modelo puede ser superior. Define un presupuesto menor con `--max-triangles 5000` en `check` o `export`. Los accesorios y cuerpos de avatar tienen otros requisitos.
 - Los errores incluyen mallas sin caras, texturas de archivo ausentes, escala cero y exceso de triángulos. Entre los avisos están las caras sin área, los bordes abiertos, la falta de UV, escalas negativas y varios materiales por malla. `--strict` convierte cualquier aviso en un fallo de revisión.
 - En un `.blend`, el aviso `MATERIAL_PORTABILITY` identifica materiales que el exportador directo puede simplificar. Usa `--strict` para detenerte o [prepara una copia con horneado](fidelidad.md#qué-hace-el-horneado). Las instancias pendientes de Geometry Nodes bloquean la exportación directa.
-- La exportación está pensada para mallas estáticas. Puedes revisar y renderizar un modelo con esqueleto, animaciones o formas clave, pero para conservarlas utiliza el exportador apropiado de Blender. Las curvas y las instancias requieren conversión previa en una copia.
+- `model export` trabaja con mallas estáticas. Para conservar una animación esquelética utiliza [model motion](animaciones.md). Revisa las formas clave en su flujo específico de Blender. Las curvas y las instancias requieren conversión previa en una copia.
 - Antes de guardar un GLB o FBX, Lunarc vuelve a abrir la exportación temporal. Compara el número de mallas, el total de triángulos y los límites espaciales. Si cambian los triángulos o los límites, o desaparecen todas las texturas, detiene la entrega. Es una revisión de geometría. Comprueba el aspecto final, los materiales, el pivote y las colisiones en el [importador de Studio](https://create.roblox.com/docs/art/modeling/3d-importer).
 
 Con `--json` consulta `ok`, `meshes`, `meshCount`, `triangles`, `maxTriangles`, `armatures`, `bounds` e `issues`. Cada incidencia indica `severity`, `code`, `object` y `message`. Los límites y pivotes están en coordenadas de Blender, con Z vertical. En la exportación también encontrarás `reimport`, `output` y `bytes` cuando se haya generado el archivo. Los comandos de Blender admiten `--timeout` en segundos, con un valor inicial de 300 y `0` para desactivarlo.
