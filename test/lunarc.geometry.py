@@ -1,5 +1,6 @@
 """Deliberately change one corner without changing totals or the bounding box."""
 import sys
+import tempfile
 from pathlib import Path
 
 import bpy
@@ -11,6 +12,21 @@ sys.path.insert(0, str(Path(sys.argv[-1]).resolve()))
 import map_geometry as geom
 import map_compare
 import studio_light
+import driver
+
+# Check the serialized bytes, including the tail Blender leaves in fixed
+# buffers when a shorter directory replaces a longer one.
+folders = [sp.params for screen in bpy.data.screens for area in screen.areas for sp in area.spaces
+           if sp.type == "FILE_BROWSER" and sp.params is not None]
+if folders:
+    for p in folders:
+        p.directory = b"/home/BROWSER_PRIVATE_123/Folder and spaces/"
+    driver.prepare_template()
+    assert all(p.directory == b"//" for p in folders)
+    with tempfile.TemporaryDirectory() as folder:
+        saved = Path(folder) / "template.blend"
+        bpy.ops.wm.save_as_mainfile(filepath=str(saved), copy=True, compress=False)
+        assert b"BROWSER_PRIVATE_123" not in saved.read_bytes()
 
 # Blender local +Y is camera up. Global +Y becomes -Z in Studio. The optical
 # target keeps the camera's lateral offset, even for an asymmetric bounding box.

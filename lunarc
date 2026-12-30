@@ -72,7 +72,7 @@ Uso desde Linux
   lunarc publish --env ENTORNO            Revisa un destino y la copia empaquetada sin enviarla
     --operation ID                         Consulta una operación sin repetir la subida
   lunarc model doctor                     Comprueba Blender, Cycles y los exportadores
-  lunarc model new MODELO.blend           Crea un faro, puente, caja o mapa de islas
+  lunarc model new MODELO.blend           Crea un modelo, mapa, patrón o ave con animaciones
     --textured                            Añade materiales procedurales editables
   lunarc model map MAPA.blend -o CARPETA  Prepara zonas GLB y una maqueta para Studio
     --list-scenes                         Muestra escenas, fotogramas y marcadores de Blender

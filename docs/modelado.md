@@ -35,8 +35,11 @@ lunarc model new arte/fuentes/Caja.blend --template crate --palette dusk
 | `crate` | `Crate` | Listones, herrajes, asas y una brújula en relieve |
 | `island` | Partida, Puente, Faro y Bahía | Dos islas con vegetación, un recorrido y marcadores de colisión y aparición |
 | `calibration` | Calibración | [Patrón de escala, UV, transparencia y relieve](fidelidad.md#calibrar-el-importador) con cuatro imágenes empaquetadas |
+| `bird` | Escena principal | [Martín pescador](animaciones.md) con ocho huesos, dos acciones y una textura empaquetada |
 
-Puedes combinar cualquiera de las cinco plantillas con `harbor`, `alpine` o `dusk`. Cada pieza tiene un nombre, un material y un mapa UV. Abre el `.blend` en Blender para modificarlo. Los comandos de Lunarc usan archivos de salida nuevos en carpetas existentes. Si ya hay un resultado con el mismo nombre, elige otro, por ejemplo `Faro-v2.glb`.
+Puedes combinar cualquiera de las seis plantillas con `harbor`, `alpine` o `dusk`. Cada malla tiene un nombre, un material y un mapa UV. Abre el `.blend` en Blender para modificarlo. Los comandos de Lunarc usan archivos de salida nuevos en carpetas existentes. Si ya hay un resultado con el mismo nombre, elige otro, por ejemplo `Faro-v2.glb`.
+
+Desde v0.41.0, el explorador de archivos de las plantillas nuevas apunta a la carpeta del modelo. Así se evita guardar en esa vista la ruta personal del equipo que lo creó. Antes de compartir un archivo editado revisa también las imágenes externas y las rutas que hayas añadido.
 
 ### Probar vetas, pintura y relieve
 

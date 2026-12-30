@@ -13,6 +13,7 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 ### Corregido
 
 - `model map` conserva los cambios sutiles de normales entre caras. Blender podía promediar las esquinas de un bisel durante la triangulación y provocar `MAP_NORMALS`. Se mantiene el límite de 0,5° y la continuidad de las superficies suaves.
+- `model new` configura el explorador de archivos de las plantillas de Blender con una ruta relativa para evitar guardar allí la carpeta personal de quien genera el modelo.
 
 ## [v0.40.0] - 2026-12-30
 

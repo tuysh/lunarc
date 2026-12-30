@@ -90,6 +90,20 @@ def roundtrip(objects, output, report, limit):
     report["reimport"] = {k: result[k] for k in ("meshCount", "triangles", "bounds")}
 
 
+def prepare_template():
+    # The default Shading workspace saves the builder's home directory inside
+    # the .blend, including when Blender runs in the background. Its fixed
+    # buffer retains bytes past a shorter replacement. Clear those bytes in
+    # our own new templates only. Never change an artist's existing workspace.
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            for space in area.spaces:
+                if space.type == "FILE_BROWSER" and space.params is not None:
+                    params = space.params
+                    params.directory = b"_" * len(params.directory)
+                    params.directory = b"//"
+
+
 def run(job):
     action = job["action"]
     tools = features()
@@ -161,6 +175,7 @@ def run(job):
         studio_light.render(objects, output, job["view"], job["size"], job["transparent"], job["samples"])
     elif not audit.blocked(report, strict):
         if action == "new":
+            prepare_template()
             finished(bpy.ops.wm.save_as_mainfile(filepath=str(output), compress=True, check_existing=False),
                      "guardado")
         elif action == "export":
