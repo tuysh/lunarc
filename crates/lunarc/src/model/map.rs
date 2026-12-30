@@ -26,9 +26,11 @@ const INVALID: &str = "La entrega del mapa está incompleta. Se conserva el dest
 
 #[derive(Debug, usage_rs::Args)]
 pub(super) struct Map {
-	/// Escena estática .blend de confianza. Se conserva el original.
+	/// Archivo .blend de confianza. Se conserva el original.
 	#[usage(arg, value_name = "MAPA", value_hint = usage_rs::ValueHint::FilePath)]
 	source: PathBuf,
+	#[usage(flatten)]
+	selection: Selection,
 	/// Colección raíz. Sus colecciones hijas definen las zonas.
 	#[usage(long, value_name = "NOMBRE")]
 	collection: Option<String>,
@@ -53,6 +55,22 @@ pub(super) struct Map {
 }
 
 #[derive(Debug, usage_rs::Args)]
+struct Selection {
+	/// Muestra las escenas, sus intervalos y los marcadores de tiempo sin exportar.
+	#[usage(long)]
+	list_scenes: bool,
+	/// Escena de Blender por nombre exacto. Por defecto usa la escena activa.
+	#[usage(long, value_name = "NOMBRE")]
+	scene: Option<String>,
+	/// Fotograma entero que se evalúa antes de seleccionar la colección.
+	#[usage(long, allow_negative_numbers, value_name = "N")]
+	frame: Option<i32>,
+	/// Acepta congelar la pose evaluada. No transfiere animaciones ni esqueletos.
+	#[usage(long)]
+	static_snapshot: bool,
+}
+
+#[derive(Debug, usage_rs::Args)]
 struct Conversion {
 	/// Hornea materiales no portátiles con Cycles en una copia. Resolución por malla de 128 a 2048.
 	#[usage(long, value_name = "PX")]
@@ -72,8 +90,45 @@ struct Conversion {
 }
 
 impl Map {
+	fn list(&self) -> Result<u8> {
+		let c = &self.conversion;
+		if self.output.is_some()
+			|| self.selection.scene.is_some()
+			|| self.selection.frame.is_some()
+			|| self.selection.static_snapshot
+			|| self.collection.is_some()
+			|| self.studs_per_unit.is_some()
+			|| self.zones_only
+			|| self.dry_run
+			|| self.limits.strict
+			|| self.limits.max_triangles != 20_000
+			|| c.bake.is_some()
+			|| c.convert_curves
+			|| c.realize_instances
+			|| c.compare
+			|| c.compare_mesh.is_some()
+		{
+			return Err("Combina --list-scenes solo con el archivo, --json o --timeout.".into());
+		}
+		self.settings
+			.run(json!({"action":"map-scenes"}), Some(&self.source), None)
+	}
+
 	pub(super) fn run(&self) -> Result<u8> {
 		blender::extension(&self.source, &["blend"])?;
+		if self.selection.list_scenes {
+			return self.list();
+		}
+		if self.selection.scene.as_ref().is_some_and(|name| name.trim().is_empty()) {
+			return Err("Indica un nombre de escena con --scene o consulta --list-scenes.".into());
+		}
+		if self
+			.selection
+			.frame
+			.is_some_and(|n| !(-1_048_574..=1_048_574).contains(&n))
+		{
+			return Err("Indica un fotograma entre -1048574 y 1048574.".into());
+		}
 		if self.output.is_none() && !self.dry_run {
 			return Err("Indica una carpeta nueva con -o CARPETA o usa --dry-run.".into());
 		}
@@ -93,6 +148,7 @@ impl Map {
 		}
 		let job = json!({
 			"action": "map", "collection": self.collection, "studsPerUnit": self.studs_per_unit,
+			"scene": self.selection.scene, "frame": self.selection.frame, "staticSnapshot": self.selection.static_snapshot,
 			"strict": self.limits.strict, "maxTriangles": self.limits.max_triangles,
 			"zonesOnly": self.zones_only, "dryRun": self.dry_run,
 			"bake": self.conversion.bake, "compare": self.conversion.compare || self.conversion.compare_mesh.is_some(),
@@ -123,6 +179,43 @@ fn zones(report: &Value) -> Result<&[Value]> {
 		.as_array()
 		.filter(|zones| !zones.is_empty())
 		.ok_or(INVALID)?)
+}
+
+pub(super) fn list_scenes(report: &Value, out: &mut impl Write) -> Result<()> {
+	for scene in report["scenes"].as_array().ok_or(INVALID)? {
+		let name = scene["name"].as_str().ok_or(INVALID)?.replace(char::is_control, " ");
+		let active = if scene["active"] == true { " · activa" } else { "" };
+		writeln!(
+			out,
+			"{name}{active} · fotograma {} · intervalo {}–{} · objetos {}",
+			scene["frame"], scene["start"], scene["end"], scene["objects"]
+		)?;
+		for marker in scene["markers"].as_array().ok_or(INVALID)? {
+			let label = marker["name"].as_str().ok_or(INVALID)?.replace(char::is_control, " ");
+			writeln!(out, "  {} · {label}", marker["frame"])?;
+		}
+	}
+	Ok(())
+}
+
+pub(super) fn selection(report: &Value, out: &mut impl Write) -> Result<()> {
+	if let Some(name) = report["scene"].as_str() {
+		let mode = if report["staticSnapshot"] == true {
+			" · copia estática"
+		} else {
+			""
+		};
+		writeln!(
+			out,
+			"Escena {} · fotograma {}{mode} · objetos omitidos {} de {} · ocultos {}",
+			name.replace(char::is_control, " "),
+			report["frame"],
+			report["omittedObjects"],
+			report["sourceObjects"],
+			report["hiddenObjects"]
+		)?;
+	}
+	Ok(())
 }
 
 pub(super) fn summary(report: &Value, out: &mut impl Write) -> Result<()> {
@@ -211,6 +304,15 @@ pub(super) fn summary(report: &Value, out: &mut impl Write) -> Result<()> {
 
 fn guide(report: &Value) -> Result<String> {
 	let mut files = String::new();
+	if report["staticSnapshot"] == true {
+		// Keep authored names out of generated Markdown and Studio scripts.
+		let frame = report["frame"].as_i64().ok_or(INVALID)?;
+		let omitted = report["omittedObjects"].as_u64().ok_or(INVALID)?;
+		writeln!(
+			files,
+			"Copia estática del fotograma {frame}. Se omitieron {omitted} objetos. Consulta la escena y la capa en `map.json`. El GLB conserva la pose visible sin transferir la animación ni el rig.\n"
+		)?;
+	}
 	if report["file"] == "Mapa.glb" {
 		files.push_str("- `Mapa.glb` incluye todas las mallas en su posición.\n");
 	}

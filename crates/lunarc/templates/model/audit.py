@@ -127,14 +127,19 @@ def animated(obj):
     return bool(obj.parent and animated(obj.parent))
 
 
-def inspect(objects, visible, limit, exporting=False):
+def inspect(objects, visible, limit, exporting=False, *, snapshot=False):
     graph = bpy.context.evaluated_depsgraph_get()
     issues = []
     records = [scan(obj, graph, limit, issues) for obj in objects]
     low = [min(item["bounds"]["min"][i] for item in records) for i in range(3)]
     high = [max(item["bounds"]["max"][i] for item in records) for i in range(3)]
     rigs = [obj for obj in visible if obj.type == "ARMATURE"]
-    if rigs or any(animated(obj) for obj in objects):
+    if snapshot:
+        if rigs or any(obj.type == "MESH" and (obj.find_armature() or obj.data.shape_keys)
+                       for obj in objects):
+            issues.append(issue("RIGGED", "Solo se conserva la pose evaluada del fotograma. "
+                                "El esqueleto, los pesos y las formas clave no se transfieren al mapa."))
+    elif rigs or any(animated(obj) for obj in objects):
         issues.append(issue("RIGGED", "Se detectó un rig, animación o formas clave. Para conservarlos, exporta en Blender.",
                             error=exporting))
     if any(o.type in {"CURVE", "CURVES", "FONT", "SURFACE", "META", "VOLUME"} or o.is_instancer for o in visible):

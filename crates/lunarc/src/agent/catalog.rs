@@ -84,7 +84,7 @@ impl Server {
 					"level":{"type":"string","enum":["info","warning","error"],"description":"Nivel mínimo. Por defecto incluye todas las ubicaciones."}}), &[]));
 		}
 		if self.map.is_some() {
-			all.push(tool("lunarc_map","Resumen de la entrega Blender–GLB configurada y sus diferencias visuales. Profundiza con el identificador de una zona, pieza o marcador.",
+			all.push(tool("lunarc_map","Escenas de Blender o resumen de model map. En una entrega usa focus con el identificador de una zona, pieza o marcador.",
 				json!({"focus":field(128,"Por ejemplo Z001 o Z001_0001.")}), &[]));
 		}
 		if self.smoke.is_some() {

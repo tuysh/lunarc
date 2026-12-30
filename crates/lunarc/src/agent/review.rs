@@ -261,6 +261,9 @@ impl Server {
 		let data = File::open(file)
 			.map_err(|_| hint)
 			.and_then(|f| read(f).map_err(|_| hint))?;
+		if data["action"] == "map-scenes" && focus.is_none() {
+			return context::agent_report(&data, None, self.budget).map_err(|_| hint);
+		}
 		if data["action"] != "map" || data["schemaVersion"] != 1 {
 			return Err(hint);
 		}
@@ -275,7 +278,11 @@ impl Server {
 				.collect();
 			result["zones"] = json!({"ids":ids,"omitted":zones.len()-ids.len()});
 		}
-		result["scope"] = json!("Entrega Blender–GLB. No verifica el resultado del importador de Studio.");
+		result["scope"] = if data["dryRun"] == true || data["ok"] == false {
+			json!("Revisión local de Blender. No confirma una entrega.")
+		} else {
+			json!("Entrega Blender–GLB. No verifica el resultado del importador de Studio.")
+		};
 		Ok(result)
 	}
 }

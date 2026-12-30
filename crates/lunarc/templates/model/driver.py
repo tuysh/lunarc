@@ -60,7 +60,8 @@ def export(objects, path, *, tangents=False):
     bpy.context.view_layer.objects.active = objects[0]
     if path.suffix.lower() == ".glb":
         result = bpy.ops.export_scene.gltf(
-            filepath=str(path), export_format="GLB", use_selection=True, export_apply=True,
+            # Hidden scene selections survive a window switch. Do not leak them into the map.
+            filepath=str(path), export_format="GLB", use_selection=True, use_active_scene=True, export_apply=True,
             export_animations=False, export_cameras=False, export_lights=False,
             export_texcoords=True, export_materials="EXPORT", export_yup=True, export_tangents=tangents,
         )
@@ -110,6 +111,9 @@ def run(job):
             decorated = finishes.apply()
     else:
         load(source)
+    if action == "map-scenes":
+        import map_selection
+        return {**map_selection.catalog(), "blender": tools}
     if action == "map":
         if not tools["glb"]:
             raise ValueError("Activa el soporte de glTF en Blender para preparar un mapa.")

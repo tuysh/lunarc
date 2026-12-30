@@ -29,7 +29,7 @@ pub struct Agent {
 	/// Lista las herramientas MCP disponibles como JSON sin iniciar el servidor.
 	#[usage(long)]
 	list: bool,
-	/// Autoriza el resumen de una entrega concreta de Blender (carpeta o map.json).
+	/// Autoriza el informe de model map, una entrega o la lista de escenas de Blender.
 	#[usage(long, value_name = "ENTREGA", value_hint = usage_rs::ValueHint::FilePath)]
 	map: Option<PathBuf>,
 	/// Autoriza una única ruta de registro de Studio. Comparte solo ubicaciones y recuentos.
@@ -86,6 +86,15 @@ fn bound(path: &Path, report: Option<&str>) -> Result<PathBuf> {
 	Ok(file.canonicalize()?)
 }
 
+fn bound_map(path: &Path) -> Result<PathBuf> {
+	// The CLI can also emit a scene catalogue or a dry-run to a named
+	// JSON file. Only an explicit operator binding can broaden this choice.
+	if !path.is_dir() && path.extension().is_some_and(|ext| ext == "json") {
+		return bound(path, None);
+	}
+	bound(path, Some("map.json"))
+}
+
 fn project() -> Result<Config> {
 	let bytes = cloud::local::read(Path::new(manifest::FILE), 1024 * 1024)?;
 	Config::parse(std::str::from_utf8(&bytes)?)
@@ -101,7 +110,7 @@ impl Agent {
 			launcher: studio::client::launcher()?.canonicalize()?,
 			pbr: self.pbr.as_deref().map(|p| bound(p, None)).transpose()?,
 			lighting: self.lighting.as_deref().map(|p| bound(p, None)).transpose()?,
-			map: self.map.as_deref().map(|p| bound(p, Some("map.json"))).transpose()?,
+			map: self.map.as_deref().map(bound_map).transpose()?,
 			profile: self
 				.profile
 				.as_deref()

@@ -11,7 +11,8 @@ import map_geometry
 import map_material
 import map_place
 
-CONVERTIBLE = {"CURVE", "FONT", "SURFACE"}
+import map_selection
+from map_selection import CONVERTIBLE
 
 
 def instances(items):
@@ -74,53 +75,6 @@ def modifier_warnings(items, report):
                     "usan la vista. Iguala los ajustes en la copia si quieres la forma del render.", obj.name))
 
 
-def layers(layer):
-    if not layer.exclude and layer.is_visible and not layer.collection.hide_render:
-        yield layer
-        for child in layer.children:
-            yield from layers(child)
-
-
-def visible_in(branches):
-    return {obj for layer in branches for obj in layer.collection.objects
-            if obj.visible_get() and not obj.hide_render}
-
-
-def groups(collection, convert_curves):
-    root = bpy.context.view_layer.layer_collection
-    if collection:
-        group = next((g for g in layers(root) if g.collection.name == collection), None)
-        if group is None:
-            raise ValueError(f"Falta la colección visible {collection!r} en la vista activa.")
-        root = group
-    candidates = [(collection or "Escena", visible_in([root]))]
-    for branch in sorted(root.children, key=lambda g: g.collection.name):
-        candidates.append((branch.collection.name, visible_in(layers(branch))))
-    selected = []
-    visible = set()
-    seen = {}
-    for name, entries in candidates:
-        visible.update(entries)
-        objects, helpers = [], []
-        for obj in sorted(entries, key=lambda item: item.name):
-            if obj.type == "MESH" or (convert_curves and obj.type in CONVERTIBLE):
-                objects.append(obj)
-            elif obj.type == "EMPTY" and obj.name.startswith(("COL_", "SPAWN_")):
-                helpers.append(obj)
-            else:
-                continue
-            if obj in seen:
-                raise ValueError(f"{obj.name!r} pertenece a dos zonas, {seen[obj]!r} y {name!r}. "
-                                 "Pon cada pieza en una sola zona en la copia.")
-            seen[obj] = name
-        if objects or helpers:
-            selected.append((name, objects, helpers))
-    if not convert_curves and any(obj.type in CONVERTIBLE for obj in visible):
-        raise ValueError("Hay curvas, superficies o texto. Revisa su resolución y usa --convert-curves en una copia estática.")
-    if not any(objects for _, objects, _ in selected):
-        raise ValueError("No hay mallas visibles en la selección del mapa.")
-    return selected, visible
-
 
 def extent(items):
     low = [min(item["bounds"]["min"][i] for item in items) for i in range(3)]
@@ -147,7 +101,8 @@ def plan(grouped, report, factor, zones_only):
                 report["issues"].append(audit.issue(
                     "MAP_PART_SIZE", "Divide esta pieza o revisa la escala. La maqueta admite hasta 2048 studs por eje.",
                     obj.name, error=True))
-        stamps = [map_place.marker(o, factor) for o in helpers]
+        graph = bpy.context.evaluated_depsgraph_get()
+        stamps = [map_place.marker(o.evaluated_get(graph), factor) for o in helpers]
         filename = f"zonas/{zone_id}.glb" if separate else "Mapa.glb"
         zones.append({
             "id": zone_id, "name": name, "file": filename if objects else None,
@@ -299,13 +254,18 @@ def generate(job, report, grouped, meters, export, load):
 
 
 def run(job, export, load):
-    grouped, visible = groups(job.get("collection"), job.get("convertCurves"))
+    state = map_selection.activate(job)
+    grouped, visible, blocked = map_selection.groups(job, state)
+    if blocked:
+        return map_selection.empty(job, state, blocked)
     items = [o for _, objects, _ in grouped for o in objects]
     converted = {o for o in items if o.type in CONVERTIBLE}
     if any(obj.is_instancer or obj.data.shape_keys or obj.data.animation_data for obj in converted):
         raise ValueError("Convierte las instancias y separa curvas animadas o formas clave antes de preparar el mapa.")
     realized = realize(items, job.get("realizeInstances"))
-    report = audit.inspect(items, visible - converted, job.get("maxTriangles", 20000), exporting=True)
+    report = audit.inspect(items, visible - converted, job.get("maxTriangles", 20000),
+                           exporting=True, snapshot=state["staticSnapshot"])
+    report.update(state)
     report["realizedInstances"] = realized
     report["convertedCurves"] = len(converted)
     modifier_warnings(items, report)

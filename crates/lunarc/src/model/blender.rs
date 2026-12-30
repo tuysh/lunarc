@@ -20,6 +20,10 @@ const SCRIPTS: &[(&str, &str)] = &[
 	("calibration.py", include_str!("../../templates/model/calibration.py")),
 	("finishes.py", include_str!("../../templates/model/finishes.py")),
 	("parts.py", include_str!("../../templates/model/parts.py")),
+	(
+		"map_selection.py",
+		include_str!("../../templates/model/map_selection.py"),
+	),
 	("map_scene.py", include_str!("../../templates/model/map_scene.py")),
 	("map_material.py", include_str!("../../templates/model/map_material.py")),
 	("map_bake.py", include_str!("../../templates/model/map_bake.py")),
@@ -199,6 +203,11 @@ pub fn process(mut job: Value, source: Option<&Path>, output: Option<&Path>, tim
 	result["action"] = job["action"].take();
 	if result["action"] == "new" {
 		result["template"] = job["template"].take();
+	}
+	// Preserve the error string for existing callers alongside the new
+	// structured selection diagnostics on an empty Blender map.
+	if result["action"] == "map" && result["ok"] == false && result["meshCount"] == 0 {
+		result["error"] = result["issues"][0]["message"].clone();
 	}
 	result["source"] = job["source"].take();
 	if let Some((file, suffix)) = destination

@@ -162,6 +162,8 @@ def render(objects, output, view, resolution, transparent, samples, *, meters=1.
     scene.render.use_stamp_filename = False
     try:
         bpy.context.window.scene = scene
+        # Material nodes can still depend on the source timeline.
+        scene.frame_set(active.frame_current, subframe=active.frame_subframe)
         bpy.ops.render.render(write_still=True, scene=scene.name)
         clean_render(output)
     finally:

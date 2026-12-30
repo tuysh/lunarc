@@ -111,6 +111,68 @@ fn visual_summary(visual: &Value, digest: &mut Digest) -> Result<u64> {
 	Ok(failures)
 }
 
+fn frame(value: &Value) -> Result<i64> {
+	value
+		.as_i64()
+		.filter(|v| (-1_048_574..=1_048_574).contains(v))
+		.ok_or_else(|| INVALID.into())
+}
+
+pub(super) fn catalog(data: &Value) -> Result<Digest> {
+	let entries = data["scenes"].as_array().ok_or(INVALID)?;
+	if entries.is_empty()
+		|| !flag(&data["ok"])?
+		|| data["schemaVersion"] != 1
+		|| entries.iter().filter(|s| s["active"] == true).count() != 1
+	{
+		return Err(INVALID.into());
+	}
+	let mut digest = Digest::new("model", true, format!("map-scenes · escenas={}", entries.len()));
+	for scene in entries {
+		let active = if flag(&scene["active"])? { " · activa" } else { "" };
+		let start = frame(&scene["start"])?;
+		let end = frame(&scene["end"])?;
+		if start > end {
+			return Err(INVALID.into());
+		}
+		let markers = scene["markers"].as_array().ok_or(INVALID)?;
+		digest.push(format!(
+			"{}{active} · fotograma={} · intervalo={start}–{end} · objetos={} · marcas={}",
+			target(&scene["name"])?,
+			frame(&scene["frame"])?,
+			number(&scene["objects"])?,
+			markers.len()
+		));
+		for marker in markers {
+			digest.push(format!("  {} · {}", frame(&marker["frame"])?, target(&marker["name"])?));
+		}
+	}
+	Ok(digest)
+}
+
+pub(super) fn selection(data: &Value, digest: &mut Digest) -> Result<()> {
+	if data.get("scene").is_none() {
+		return Ok(());
+	}
+	let omitted = number(&data["omittedObjects"])?;
+	let total = number(&data["sourceObjects"])?;
+	let hidden = number(&data["hiddenObjects"])?;
+	if hidden > omitted || omitted > total || number(&data["meshCount"])? > total - omitted {
+		return Err(INVALID.into());
+	}
+	let mode = if flag(&data["staticSnapshot"])? {
+		" · copia estática"
+	} else {
+		""
+	};
+	digest.push(format!(
+		"escena={} · fotograma={}{mode} · omitidos={omitted}/{total} · ocultos={hidden}",
+		target(&data["scene"])?,
+		frame(&data["frame"])?
+	));
+	Ok(())
+}
+
 pub(super) fn appearance(data: &Value, digest: &mut Digest) -> Result<()> {
 	if !data["visualFocus"].is_null() {
 		digest.push(format!(
@@ -265,6 +327,7 @@ pub(in crate::context) fn focus(data: &Value, id: &str) -> Result<Digest> {
 		}
 		let mut digest = Digest::new("model", flag(&data["ok"])?, format!("map · {zid}"));
 		digest.push(target(&zone["name"])?);
+		selection(data, &mut digest)?;
 		if let Some(piece) = entry {
 			piece_summary(piece, &mut digest)?;
 		} else {

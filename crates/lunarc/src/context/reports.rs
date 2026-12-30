@@ -108,6 +108,8 @@ pub(super) fn summarize(data: &Value) -> Result<Digest> {
 		Ok(digest)
 	} else if data["summary"]["scripts"].is_number() {
 		inspect(data, ok)
+	} else if data["action"] == "map-scenes" {
+		map::catalog(data)
 	} else if data["action"].is_string() && data["issues"].is_array() {
 		model(data, ok)
 	} else if data["uploadAttempted"].is_boolean() {
@@ -373,6 +375,7 @@ fn model(data: &Value, ok: bool) -> Result<Digest> {
 			"{stage} · zonas={} colisiones={collisions} apariciones={spawns}",
 			zones.len()
 		));
+		map::selection(data, &mut digest)?;
 		map::appearance(data, &mut digest)?;
 	}
 	if let Some(parts) = data["meshes"].as_array()

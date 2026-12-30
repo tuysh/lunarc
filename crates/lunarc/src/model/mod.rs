@@ -228,6 +228,17 @@ fn summary(report: &Value) -> Result<()> {
 	if report["action"] == "doctor" {
 		return Ok(());
 	}
+	if report["action"] == "map-scenes" {
+		return map::list_scenes(report, &mut out);
+	}
+	if report["action"] == "map" {
+		map::selection(report, &mut out)?;
+		if report["meshCount"] == 0 && report["ok"] == false {
+			let error = report["error"].as_str().unwrap_or("No hay mallas visibles.");
+			writeln!(out, "{}", error.replace(char::is_control, " "))?;
+			return Ok(());
+		}
+	}
 	let total = crate::cli::count(report["meshCount"].as_u64().unwrap_or(0), "malla", "mallas");
 	let size = &report["bounds"]["size"];
 	writeln!(
