@@ -281,6 +281,13 @@ impl Server {
 		if data["action"] == "map-scenes" && focus.is_none() {
 			return context::agent_report(&data, None, self.budget).map_err(|_| hint);
 		}
+		if data["action"] == "verify-map" {
+			let mut result = context::agent_report(&data, focus, self.budget)
+				.map_err(|_| "Revisa el informe de model verify. Para focus elige una pieza con límites visuales.")?;
+			result["scope"] =
+				json!("Informe guardado de model verify. El estado es global. No se volvieron a revisar los archivos.");
+			return Ok(result);
+		}
 		if data["action"] != "map" || data["schemaVersion"] != 1 {
 			return Err(hint);
 		}

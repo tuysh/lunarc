@@ -21,7 +21,9 @@ fn interface(data: &Value, focus: Option<&str>) -> Result<Digest> {
 }
 
 pub(super) fn focus(data: &Value, id: &str) -> Result<Digest> {
-	if data["action"] == "motion" {
+	if data["action"] == "verify-map" {
+		map::verified_piece(data, id)
+	} else if data["action"] == "motion" {
 		motion::summarize(data, Some(id))
 	} else if data["kind"] == "lighting" {
 		let (heading, rows) = crate::lighting::describe_focus(data, Some(id))?;
@@ -72,7 +74,9 @@ pub(super) fn summarize(data: &Value) -> Result<Digest> {
 	let ok = data["ok"]
 		.as_bool()
 		.ok_or("Usa un informe JSON de Lunarc con estado ok.")?;
-	if data["action"] == "motion" {
+	if data["action"] == "verify-map" {
+		model(data, ok)
+	} else if data["action"] == "motion" {
 		motion::summarize(data, None)
 	} else if data["kind"] == "ui" {
 		interface(data, None)

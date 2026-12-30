@@ -88,6 +88,35 @@ pub(super) fn verification(data: &Value, digest: &mut Digest, shown: u64) -> Res
 	Ok(())
 }
 
+pub(super) fn verified_piece(data: &Value, id: &str) -> Result<Digest> {
+	// A focused view must never turn a failed delivery into a passing check.
+	let ok = flag(&data["ok"])?;
+	super::model(data, ok)?;
+	let check = &data["visualCheck"];
+	let row = if check["meshes"].is_array() {
+		batch(&check["meshes"])?.iter().find(|row| row["mesh"] == id)
+	} else {
+		(check["mesh"] == id).then_some(check)
+	}
+	.ok_or("Elige el ID de una pieza verificada con límites de comparación visual.")?;
+	let failures = number(&row["failures"])?;
+	let mut digest = Digest::new(
+		"model",
+		ok,
+		format!("verify-map · estado global · {id} incidencias visuales={failures}"),
+	);
+	measured(row, &mut digest)?;
+	for issue in data["issues"]
+		.as_array()
+		.ok_or(INVALID)?
+		.iter()
+		.filter(|issue| issue["mesh"] == id)
+	{
+		digest.push(format!("{} · {}", key(&issue["code"])?, key(&issue["view"])?));
+	}
+	Ok(digest)
+}
+
 fn visual_summary(visual: &Value, digest: &mut Digest) -> Result<u64> {
 	if visual["meshes"].is_null() {
 		return measured(visual, digest);
@@ -108,13 +137,21 @@ fn visual_summary(visual: &Value, digest: &mut Digest) -> Result<u64> {
 		}
 	}
 	digest.push(format!(
-		"comparadas={} · con diferencias={}",
+		"comparadas={} · con incidencias={}",
 		meshes.len(),
 		failed.len()
 	));
 	if !failed.is_empty() {
 		digest.push(format!("revisar={}", failed.join(", ")));
 	}
+	digest.push(format!(
+		"piezas={}",
+		meshes
+			.iter()
+			.map(|item| key(&item["mesh"]))
+			.collect::<Result<Vec<_>>>()?
+			.join(", ")
+	));
 	let mut total = 0;
 	for item in meshes {
 		total += measured(item, digest)?;

@@ -248,6 +248,38 @@ test("each compared mesh has three views, its own thresholds and an unambiguous 
 	const check = cli(["context", "--from", "-"], { input: JSON.stringify(fail) });
 	assert.equal(check.status, 1);
 	assert.match(check.stdout, /revisar=Z002_0001/);
+	const focus = (id) => cli(["context", "--from", "-", "--focus", id], { input: JSON.stringify(fail) });
+	assert.equal(focus("Z001_0001").status, 1);
+	assert.match(focus("Z001_0001").stdout, /estado global · Z001_0001 incidencias visuales=0/);
+	assert.equal(focus("Z001_9999").status, 2);
+	assert.match(focus("Z002_0001").stdout, /MAP_COLOR_ERROR · reverse/);
+	assert.doesNotMatch(focus("Z002_0001").stdout, /PRIVATE|Z001_0001/);
+	ok(["new", "Mapa", "--language", "luau", "--yes"]);
+	write("Limites.json", JSON.stringify(fail));
+	const ask = (params) => {
+		const input = JSON.stringify({
+			jsonrpc: "2.0", id: 2, method: "tools/call",
+			params: { name: "lunarc_map", arguments: params, _meta: {
+				"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {},
+			} },
+		}) + "\n";
+		return JSON.parse(ok(["agent", "Mapa", "--map", "Limites.json"], { input, env })).result;
+	};
+	assert.match(ask({}).content[0].text, /revisar=Z002_0001/);
+	const agent = ask({ focus: "Z002_0001" }).content[0].text;
+	assert.match(agent, /MAP_OPACITY_ERROR · top/);
+	assert.doesNotMatch(agent, /PRIVATE|Z001_0001|Se superó el límite|Comparar\.html/);
+	assert.equal(ask({ focus: "Z001_9999" }).isError, true);
+	for (const mutate of [
+		(d) => d.visualCheck.failures++,
+		(d) => d.visualCheck.meshes[1].mesh = "Z001_0001",
+		(d) => d.visualCheck.meshes[0].results[0].limitPercent = 101,
+	]) {
+		const invalid = structuredClone(fail);
+		mutate(invalid);
+		write("Limites.json", JSON.stringify(invalid));
+		assert.equal(ask({ focus: "Z001_0001" }).isError, true);
+	}
 	assert.match(check.stdout, /MAP_COLOR_ERROR · Z002_0001 · reverse/);
 	assert.doesNotMatch(check.stdout, /PRIVATE/);
 	const read = ["context", "--from", "Costa/map.json"];

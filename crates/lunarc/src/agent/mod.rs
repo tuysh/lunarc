@@ -29,7 +29,7 @@ pub struct Agent {
 	/// Lista las herramientas MCP disponibles como JSON sin iniciar el servidor.
 	#[usage(long)]
 	list: bool,
-	/// Autoriza el informe de model map, una entrega o la lista de escenas de Blender.
+	/// Autoriza una entrega, las escenas de Blender o un informe de model map o model verify.
 	#[usage(long, value_name = "ENTREGA", value_hint = usage_rs::ValueHint::FilePath)]
 	map: Option<PathBuf>,
 	/// Autoriza una única ruta de registro de Studio. Comparte solo ubicaciones y recuentos.

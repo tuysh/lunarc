@@ -70,7 +70,7 @@ Para que el usuario decida en Studio, entrégale los argumentos JSON de `lunarc_
 | `lunarc_pbr` | `{}` o `{"focus":"P6"}` | Solo con `--pbr ARCHIVO`. [Albedo, rugosidad y metalicidad](iluminacion.md#revisar-el-glb-antes-de-entrar-a-studio) por superficie. También acepta un código de entrega único. |
 | `lunarc_motion` | `{}` o `{"focus":"J3"}` | Solo con `--motion INFORME.json`. Acciones de Blender disponibles o diferencias medidas por hueso al reimportar un clip. |
 | `lunarc_profile` | `{}` | Solo con `--profile Datos`. Medianas por vuelta, variación de tiempos, memoria y presupuestos de una [comparación de rendimiento](rendimiento.md). |
-| `lunarc_map` | `{"focus":"Z001_0006"}` | Solo con `--map`. Examina una zona, pieza o marcador. Con `{}` devuelve un resumen de la entrega. |
+| `lunarc_map` | `{"focus":"Z001_0006"}` | Solo con `--map`. Examina una zona, pieza o marcador. Con `{}` devuelve un resumen de la entrega o del informe autorizado de `model verify`. |
 
 Desde v0.25.0, `lunarc_project` incluye [las capacidades de la edición instalada](portatil.md#comprobar-la-edición-desde-un-agente) en `installation`.
 
@@ -86,8 +86,17 @@ lunarc agent --config cursor --map Entrega/map.json --log Salida.log --max-bytes
 Las rutas se interpretan desde la carpeta donde escribes el comando y deben existir. Elige archivos normales sin enlaces simbólicos. Recarga el cliente con la nueva entrada. Puede pedir resúmenes de esas rutas aunque el contenido cambie. Para retirar el acceso quita los argumentos correspondientes y reinicia el servidor.
 
 - **Para depurar** pide «Dime qué tres líneas concentran más errores. Cuando guarde, comprueba si han vuelto a aparecer». Conserva `nextCursor` y envíalo como `cursor` junto con los mismos filtros. Si `reset` es verdadero, el cursor ya no coincide con el registro, la ventana o los filtros. Descarta el conteo anterior. `trimmed` indica que puede faltar parte del historial. `incompleteLine` indica una línea aún sin terminar. Cada lectura examina como máximo las últimas 1000 líneas completas dentro de 2 MiB. Para seguir todas las llegadas usa [`lunarc logs --follow`](lunarc.md#seguir-output-en-directo).
-- **Para revisar un mapa** pide «Consulta las vistas de la entrega y dime en qué zona conviene revisar el relieve. Abre solo la referencia de materiales si hace falta». El servidor lee `map.json`, de hasta 16 MiB. Las diferencias miden la conversión Blender–GLB. Comprueba el [resultado de Studio](fidelidad.md) con una copia del lugar y capturas comparables.
+- **Para revisar un mapa** pide «Consulta las vistas de la entrega y dime en qué zona conviene revisar el relieve. Abre solo la referencia de materiales si hace falta». El servidor lee `map.json`, de hasta 16 MiB. Con [`--compare-each`](fidelidad.md#comparar-varias-piezas), pide primero `lunarc_map` con `{}` para obtener los ID y después con `{"focus":"Z001_0001"}` para ver las tres mediciones de esa pieza sin enviar renders. Las diferencias miden la conversión Blender–GLB. Comprueba el [resultado de Studio](fidelidad.md) con una copia del lugar y capturas comparables.
 - **Antes de publicar** pide «Calcula cuántas subidas serían nuevas y si staging comparte destino con otro entorno». El estado `planned` indica que solo se revisó el plan local. Compara la versión y la huella desde tu terminal. La revisión no demuestra que el juego arranque ni que la cuenta tenga permiso.
+
+## Localizar un fallo de color
+
+```bash
+lunarc model verify Entrega --max-color-error 2 --max-detail-error 5 --json > Limites.json
+lunarc agent --map Limites.json --config zed
+```
+
+Si una pieza rebasa el límite, el primer comando devuelve código 1 y escribe el informe. En el cliente configurado, pide a `lunarc_map` un resumen con `{}` y después solo el ID de `revisar` con `{"focus":"Z002_0001"}`. Se incluye el peor ángulo de cada métrica para esa pieza. El estado general de la entrega sigue visible. La consulta lee el informe guardado. Para verificar archivos que hayan cambiado vuelve a ejecutar `model verify`.
 
 ## Localizar una escena en Blender
 
