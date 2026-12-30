@@ -4,6 +4,7 @@ Esta rama distribuye la edición portátil para **Luau** en Linux. En [GitHub Re
 
 | Versión | Intel y AMD | ARM64 | Fuentes |
 | --- | --- | --- | --- |
+| [v0.38.0](https://github.com/tuysh/lunarc/releases/tag/v0.38.0) | [x86_64](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.38.0/lunarc-v0.38.0-linux-x86_64.tar.gz) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.38.0/lunarc-v0.38.0-linux-x86_64.tar.gz.sha256) | [aarch64](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.38.0/lunarc-v0.38.0-linux-aarch64.tar.gz) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.38.0/lunarc-v0.38.0-linux-aarch64.tar.gz.sha256) | [445c8b65](https://github.com/tuysh/lunarc/tree/445c8b65261eeea80d676fe5f6fcc5affe542b98) |
 | [v0.37.0](https://github.com/tuysh/lunarc/releases/tag/v0.37.0) | [x86_64](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.37.0/lunarc-v0.37.0-linux-x86_64.tar.gz) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.37.0/lunarc-v0.37.0-linux-x86_64.tar.gz.sha256) | [aarch64](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.37.0/lunarc-v0.37.0-linux-aarch64.tar.gz) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.37.0/lunarc-v0.37.0-linux-aarch64.tar.gz.sha256) | [0d5f25bc](https://github.com/tuysh/lunarc/tree/0d5f25bc0b42aa308cfcff78803cbc0856ac9b9b) |
 | [v0.36.0](https://github.com/tuysh/lunarc/releases/tag/v0.36.0) | [x86_64](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.36.0/lunarc-v0.36.0-linux-x86_64.tar.gz) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.36.0/lunarc-v0.36.0-linux-x86_64.tar.gz.sha256) | [aarch64](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.36.0/lunarc-v0.36.0-linux-aarch64.tar.gz) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.36.0/lunarc-v0.36.0-linux-aarch64.tar.gz.sha256) | [4000c1cc](https://github.com/tuysh/lunarc/tree/4000c1ccb7b0d503e5c66b1386026fcf8b19e6d9) |
 | [v0.35.0](https://github.com/tuysh/lunarc/releases/tag/v0.35.0) | [x86_64](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.35.0/lunarc-v0.35.0-linux-x86_64.tar.gz) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.35.0/lunarc-v0.35.0-linux-x86_64.tar.gz.sha256) | [aarch64](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.35.0/lunarc-v0.35.0-linux-aarch64.tar.gz) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.35.0/lunarc-v0.35.0-linux-aarch64.tar.gz.sha256) | [87c63728](https://github.com/tuysh/lunarc/tree/87c6372819239585a20385533b3d35fa49e9a8cf) |
@@ -34,16 +35,20 @@ Versión anterior · [Practica cómo mover modelos con IA](https://raw.githubuse
 
 [Recuperar detalle al sol y aislar reflejos](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.37.0/Lunarc-Luz-v0.37.0.zip) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.37.0/Lunarc-Luz-v0.37.0.zip.sha256). Extrae el ZIP y abre `Luz/EMPIEZA.md`. Incluye un lugar de práctica sin scripts, la guía para agentes, siete ensayos temporales para el cliente de Play y un comparador local. Las dos imágenes de ejemplo se renderizaron en Blender. Comprueba tu juego en Studio.
 
+## Materiales de Blender y guías opcionales
+
+[Revisar un GLB y elegir entre 21 skills](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.38.0/Lunarc-Skills-v0.38.0.zip) · [SHA-256](https://raw.githubusercontent.com/tuysh/lunarc/linux-packages/v0.38.0/Lunarc-Skills-v0.38.0.zip.sha256). Abre `Skills/LEEME.md`. Puedes probar la brújula, el metal y la rejilla con `Vista.html` sin conectarte ni instalar nada.
+
 ## Comprobar la descarga
 
 Ejecuta `uname -m`. Descarga el paquete `.tar.gz` de esa arquitectura y su archivo `.sha256`. Guarda ambos en una carpeta de confianza. Comprueba el archivo antes de extraerlo, por ejemplo con la versión siguiente.
 
 ```bash
-paquete="lunarc-v0.37.0-linux-$(uname -m)"
+paquete="lunarc-v0.38.0-linux-$(uname -m)"
 sha256sum --check "$paquete.tar.gz.sha256"
 ```
 
-Tras verificar la huella, sigue la [guía de instalación](https://github.com/tuysh/lunarc/blob/v0.37.0/docs/portatil.md). Cada paquete incluye el gestor, el lanzador de Lunarc, las guías para agentes y los avisos de licencia. El primer `setup` descarga herramientas verificadas de terceros o usa una copia local.
+Tras verificar la huella, sigue la [guía de instalación](https://github.com/tuysh/lunarc/blob/v0.38.0/docs/portatil.md). Cada paquete incluye el gestor, el lanzador de Lunarc, las guías para agentes y los avisos de licencia. El primer `setup` descarga herramientas verificadas de terceros o usa una copia local.
 
 ## Para herramientas y agentes
 

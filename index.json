@@ -4,6 +4,33 @@
   "platform": "linux",
   "releases": [
     {
+      "version": "v0.38.0",
+      "sourceCommit": "445c8b65261eeea80d676fe5f6fcc5affe542b98",
+      "packages": [
+        {
+          "arch": "x86_64",
+          "path": "v0.38.0/lunarc-v0.38.0-linux-x86_64.tar.gz",
+          "bytes": 3244401,
+          "sha256": "4c73bfaa11264cba295c2195b283b65bccf891441c7a5850d00318e948c5297e",
+          "managerSha256": "07a7f00be4019438d6346062040ab5a745c5313d60758232c66aa5c801172e2c"
+        },
+        {
+          "arch": "aarch64",
+          "path": "v0.38.0/lunarc-v0.38.0-linux-aarch64.tar.gz",
+          "bytes": 3037101,
+          "sha256": "2d98fc2effb56286a9691c32ce3dd4c03d7f8299bb96020ee8b24bc5eda6e4c7",
+          "managerSha256": "fc6d5273f3586bf78f62e20bf2574d7ad1523b064b0787240a0fe4bc8760c899"
+        }
+      ],
+      "examples": [
+        {
+          "path": "v0.38.0/Lunarc-Skills-v0.38.0.zip",
+          "sha256": "f7a37f4c19c029a55b0da9b0c2ed107a232d026d991ae88f932aa7491c969cf7",
+          "bytes": 310874
+        }
+      ]
+    },
+    {
       "version": "v0.37.0",
       "sourceCommit": "0d5f25bc0b42aa308cfcff78803cbc0856ac9b9b",
       "packages": [
