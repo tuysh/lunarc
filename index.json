@@ -4,6 +4,33 @@
   "platform": "linux",
   "releases": [
     {
+      "version": "v0.36.0",
+      "sourceCommit": "4000c1ccb7b0d503e5c66b1386026fcf8b19e6d9",
+      "packages": [
+        {
+          "arch": "x86_64",
+          "path": "v0.36.0/lunarc-v0.36.0-linux-x86_64.tar.gz",
+          "bytes": 2964033,
+          "sha256": "b18e68e46b7358b2d13574ddd0d7b4490085615125a318dc02cd25b8505759fd",
+          "managerSha256": "5badf2738e778d3c42f6ad3fa668b0c0a4d0287528d8bbea3bc0c8f234348f85"
+        },
+        {
+          "arch": "aarch64",
+          "path": "v0.36.0/lunarc-v0.36.0-linux-aarch64.tar.gz",
+          "bytes": 2758470,
+          "sha256": "9836f3e1ae73b8434a6525e0294e38595aba97a56558e3428f7f275c7a3f6142",
+          "managerSha256": "7fc01916b3ecc2d56e0f97bc70fd11f8f00ddd3d6d58a5279939869a4b145f4f"
+        }
+      ],
+      "examples": [
+        {
+          "path": "v0.36.0/Lunarc-Escenas-v0.36.0.zip",
+          "sha256": "22d9540ad0dee24fae9807523ca804b1c80d8c56c549febe5ad2d2dccf902edb",
+          "bytes": 35954
+        }
+      ]
+    },
+    {
       "version": "v0.35.0",
       "sourceCommit": "87c6372819239585a20385533b3d35fa49e9a8cf",
       "packages": [
