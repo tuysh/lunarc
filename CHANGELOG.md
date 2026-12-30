@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.39.0] - 2026-12-30
+
+Actualiza el [paquete para Linux](docs/portatil.md) o ejecuta `git pull --ff-only` y `./lunarc setup`. Si instalaste la guía de mapas, actualízala en tu proyecto con `lunarc skills install --only lunarc-blender-map --update`.
+
 ### Añadido
 
 - [Elegir escena y fotograma](docs/mapas.md#elegir-una-escena-y-un-fotograma) en `model map` con `--scene` y `--frame`. `--static-snapshot` permite extraer una pose fija sin guardar cambios en el original. El informe identifica el estado evaluado y cuenta los objetos omitidos incluso en selecciones vacías. Propuesta [#1](https://github.com/tuysh/lunarc/issues/1).
@@ -509,7 +513,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.38.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.39.0...dev
+[v0.39.0]: https://github.com/tuysh/lunarc/compare/v0.38.0...v0.39.0
 [v0.38.0]: https://github.com/tuysh/lunarc/compare/v0.37.0...v0.38.0
 [v0.37.0]: https://github.com/tuysh/lunarc/compare/v0.36.0...v0.37.0
 [v0.36.0]: https://github.com/tuysh/lunarc/compare/v0.35.0...v0.36.0
