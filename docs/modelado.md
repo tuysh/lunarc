@@ -15,7 +15,7 @@ Lunarc usa el Python de Blender y sus exportadores. La instalación normal de Lu
 
 ## Trabajar con un mapa completo
 
-Si ya tienes una escena en Blender, [prepara el mapa por zonas](mapas.md) con `lunarc model map Mundo.blend -o Entrega`. Puedes probar un ejemplo de dos islas con `lunarc model new Mundo.blend --template island`. La maqueta de Roblox, los GLB y las indicaciones de importación se guardan en la carpeta nueva.
+Si ya tienes una escena en Blender, [prepara el mapa por zonas](mapas.md) con `lunarc model map Mundo.blend -o Entrega`. Para un archivo con varios estados, [elige escena y fotograma](mapas.md#elegir-una-escena-y-un-fotograma). Puedes probar un ejemplo de dos islas con `lunarc model new Mundo.blend --template island`. La maqueta de Roblox, los GLB y las indicaciones de importación se guardan en la carpeta nueva.
 
 ## Crear un modelo editable
 

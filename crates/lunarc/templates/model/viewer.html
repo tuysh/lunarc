@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-AfTcWSGr2W6PFLAqLCFEDUEAr83kBrdDejy04D/sCgk='; img-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-/u6E10pkDeCMd6dWLjIZeImkt4KE4xueYUlgU1d+6No='; img-src blob:; base-uri 'none'; form-action 'none'">
 <title>Lunarc · Visor 3D</title>
 <style>
 :root{--ink:#172139;--muted:#63718b;--edge:#dce2ed;--accent:#5543cd;--soft:#efedff;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
@@ -281,8 +281,12 @@ for (const model of models) {
 	}
 	if(!model.triangles) model.triangles=model.parts.reduce((sum,item)=>sum+item.count,0);
 }
+// Use one world-space frame across poses. Keep the real measurements
+// for each model and temporarily reframe an isolated selection.
+const commonBox=models.length>1&&models[0].aligned?bounds(models.flatMap(model=>model.parts)):null;
+const cameraBox=()=>commonBox&&!state.solo?commonBox:active().box;
 function camera() {
-	const {tilt,yaw,pan,zoom}=state, {span,size,center,min}=active().box;
+	const {tilt,yaw,pan,zoom}=state, {span,size,center,min}=cameraBox();
 	const [s,c,p,q]=[Math.sin(yaw),Math.cos(yaw),Math.sin(tilt),Math.cos(tilt)];
 	const right=[c,0,-s],up=[-s*p,q,-c*p],eye=[s*q,p,c*q];
 	const w=canvas.width, h=canvas.height;
@@ -790,7 +794,7 @@ function draw() {
 	byId("zoom").textContent=Math.round(state.zoom*100)+"%";
 }
 function reset(view="iso") {
-	const box=active().box;
+	const box=cameraBox();
 	const tall=box.size[1]>1.25*Math.max(box.size[0],box.size[2]);
 	[state.yaw,state.tilt]=({iso:[.58,tall ? .31 : .52],front:[0,0],side:[Math.PI/2,0],top:[0,Math.PI/2]})[view];
 	byId("angle").value=view;
@@ -851,10 +855,11 @@ function select(index,viaCanvas=false) {
 	}
 }
 function load(index) {
+	const retain=commonBox&&!state.solo&&state.fit;
 	state.model=index;state.selected=-1;state.solo=false;
 	const model=current();
 	byId("name").textContent=model.name;
-	byId("format").textContent="GLB · "+number(Math.ceil(model.bytes/1024))+" KiB";
+	byId("format").textContent="GLB · "+number(Math.ceil(model.bytes/1024))+" KiB"+(commonBox?" · Encuadre común":"");
 	document.title=model.name+" · Lunarc 3D";
 	byId("warning").hidden=true;
 	Array.from(byId("models").children).forEach((button,i)=>pressed(button,i===index));
@@ -873,7 +878,8 @@ function load(index) {
 	});
 	list.scrollTop=0;
 	renderer?.load();
-	describe();reset();
+	describe();
+	if(retain) update();else reset();
 }
 models.forEach((model,index)=>{
 	const button=document.createElement("button"),name=document.createElement("span");

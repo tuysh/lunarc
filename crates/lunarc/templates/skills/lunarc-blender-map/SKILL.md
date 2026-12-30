@@ -5,7 +5,7 @@ description: Pasar mapas de Blender a Roblox Studio. Diagnosticar texturas perdi
 
 # De Blender a Studio
 
-1. Usa una copia de confianza. Guarda capturas, dos hitos y una medida en studs. Conserva el origen. Agrupa mallas estáticas por colección. Separa rigs y animaciones.
+1. Usa una copia de confianza. Guarda capturas, dos hitos y una medida en studs. Conserva el origen. Agrupa mallas estáticas por colección. Para varios estados consulta `lunarc model map Mundo.blend --list-scenes`. Para una pose fija añade `--scene Exterior --frame 34 --static-snapshot` tanto al plan como a la entrega.
 2. Ejecuta `lunarc model map Mundo.blend --dry-run`. Ajusta `--collection Mundo` o `--studs-per-unit 1` si procede. Revisa piezas ocultas. Consulta [formas](references/formas.md) si cambia una silueta, curva, normal o modificador.
 3. Revisa imágenes y canales. Studio espera una UV y un material por malla. Con `MAP_BAKE_REQUIRED` consulta [materiales](references/materiales.md) y prueba `--bake 1024`. El horneado es aproximado.
 4. Sustituye `--dry-run` por `-o Entrega --compare`. En `Comparar.html` usa **Ampliar el detalle** y revisa las tres vistas. Aísla una pieza con `--compare-mesh ID` en otro destino. En `Vista.html` revisa Albedo y Materiales. El HTML contiene imágenes. `Maqueta.rbxlx` usa cajas.

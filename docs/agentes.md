@@ -88,6 +88,15 @@ Las rutas se interpretan desde la carpeta donde escribes el comando y deben exis
 - **Para revisar un mapa** pide «Consulta las vistas de la entrega y dime en qué zona conviene revisar el relieve. Abre solo la referencia de materiales si hace falta». El servidor lee `map.json`, de hasta 16 MiB. Las diferencias miden la conversión Blender–GLB. Comprueba el [resultado de Studio](fidelidad.md) con una copia del lugar y capturas comparables.
 - **Antes de publicar** pide «Calcula cuántas subidas serían nuevas y si staging comparte destino con otro entorno». El estado `planned` indica que solo se revisó el plan local. Compara la versión y la huella desde tu terminal. La revisión no demuestra que el juego arranque ni que la cuenta tenga permiso.
 
+## Localizar una escena en Blender
+
+```sh
+lunarc model map Puerto.blend --list-scenes --json > Escenas.json
+lunarc agent --config zed --map Escenas.json
+```
+
+Pide «Consulta `lunarc_map` con `{}`. Necesito el exterior cuando la pasarela ya se pueda cruzar. Identifica la escena y el marcador. Indica si el archivo da información suficiente». Solo se comparten los datos de la lista local. Para comprobar qué queda visible, [genera un plan con la escena y el fotograma](mapas.md#elegir-una-escena-y-un-fotograma) y cambia el archivo autorizado a `--map Plan.json`. El agente verá los recuentos y los códigos de diagnóstico incluso si no quedan mallas visibles. El servidor MCP no abre Blender.
+
 ## Comprobar una sesión de Play
 
 Después de preparar una prueba con `lunarc smoke prepare -o Arranque`, inicia Play en esa copia, elige el registro de Studio y configura el cliente con `lunarc agent --config codex --log Salida.log --smoke Arranque`. La carpeta de la prueba se interpreta desde la raíz del juego. El servidor fija la copia al iniciarse y rechaza un reemplazo durante la sesión. Solo revisa la evidencia local.

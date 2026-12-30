@@ -29,13 +29,58 @@ lunarc skills install --only lunarc-blender-map
 
 Una petición de ejemplo sería «Usa lunarc-blender-map con la colección Mundo de costa.blend. Comprueba que la puerta mide seis studs, identifica zonas duplicadas y prepara una carpeta nueva para Studio. No publiques recursos».
 
+## Elegir una escena y un fotograma
+
+Supón que el archivo abre en un interior. En la escena exterior, el puente baja en el fotograma 34 y una señal se vuelve visible. Puedes extraer el paseo con el puente en esa posición sin volver a guardar el `.blend`.
+
+```sh
+lunarc model map Puerto.blend --list-scenes
+lunarc model map Puerto.blend --scene "Exterior del puerto" --collection Paseo \
+  --frame 34 --static-snapshot --dry-run --json > Plan.json
+lunarc context --from Plan.json
+```
+
+`--list-scenes` indica la escena activa, el intervalo de reproducción, el fotograma guardado, los objetos y los marcadores de tiempo. Admite `--json` para [compartir el inventario con un agente](agentes.md#localizar-una-escena-en-blender). El nombre de `--scene` es exacto. Si omites la escena se usa la activa. Si omites `--frame` se mantiene el instante guardado de esa escena. El fotograma se evalúa antes de buscar la colección.
+
+**Revisa qué se va a perder.** `--static-snapshot` acepta guardar únicamente la geometría de ese instante, incluidas las transformaciones de los padres y los modificadores evaluados. Conserva el `.blend` para seguir animando. El mapa carece de pistas, pesos y esqueleto. Ante rigs y formas clave se mantiene el aviso `RIGGED`, que bloquea la entrega con `--strict`. Elegir un fotograma por sí solo mantiene la protección habitual. Para simulaciones que dependen del recorrido de la línea de tiempo, guarda antes la caché en una copia y comprueba el resultado.
+
+Si el inventario es correcto, conserva los mismos argumentos y cambia `--dry-run` por el destino. Añade `--bake` si el material lo necesita.
+
+```sh
+lunarc model map Puerto.blend --scene "Exterior del puerto" --collection Paseo \
+  --frame 34 --static-snapshot --bake 512 --compare -o Entrega
+lunarc model verify Entrega
+```
+
+En `Plan.json` y `Entrega/map.json` comprueba estos datos.
+
+| Campo | Significado |
+| --- | --- |
+| `scene`, `viewLayer`, `frame` y `subframe` | Escena, capa de vista e instante que Blender evaluó. |
+| `sourceObjects` | Objetos únicos de la colección y sus descendientes. Sin `--collection`, los de la escena. |
+| `omittedObjects` | Objetos que quedaron fuera del inventario de mallas y marcadores. Incluye objetos ocultos, luces, cámaras y padres auxiliares. |
+| `hiddenObjects` | Parte de los omitidos que está oculta por la vista o el render. No se suma de nuevo. |
+| `animatedObjects` y `staticSnapshot` | Objetos seleccionados con animación, rig, formas clave o padres animados y permiso para congelar la pose. |
+
+Si el cubo solo aparece en el fotograma 34, `MAP_EMPTY` en el 1 deja un informe con cero mallas y devuelve código 1. `MAP_COLLECTION` indica una colección ausente u oculta en esa escena. No se crea una carpeta de entrega vacía. Cuando no encuentres un objeto, revisa también su visibilidad en el render y la capa de vista.
+
+### Comparar dos posiciones del mapa
+
+```sh
+lunarc model map Puerto.blend --scene "Exterior del puerto" --collection Paseo --frame 1 --static-snapshot -o Barcos
+lunarc model map Puerto.blend --scene "Exterior del puerto" --collection Paseo --frame 34 --static-snapshot -o Peatones
+lunarc model view Barcos/Mapa.glb Peatones/Mapa.glb --aligned -o Puente.html
+```
+
+Al cambiar entre las dos pestañas el visor conserva el centro, la rotación, el desplazamiento y el zoom. Si ambos archivos se llaman igual los numera en el orden del comando. Para que el puente cambie de posición respecto a la orilla, usa el mismo origen y escala en ambos GLB. Al aislar una pieza el visor ajusta el encuadre a la selección. Un visor con `--aligned` compara el espacio de los modelos, sin corregir ni modificar sus coordenadas.
+
 ## Preparar tu escena
 
 1. Identifica dos hitos alejados y una medida conocida. Conserva el origen de la escena y la posición relativa de las zonas. Una colección hija por barrio o isla permite cambiar una zona sin exportar manualmente las demás.
-2. Coloca en cada colección sus mallas y sus subcolecciones. Se usa la escena activa y la visibilidad de su capa de vista. Las colecciones ocultas para render, los objetos ocultos y las luces o cámaras no generan mallas. Una pieza vinculada a dos zonas detiene la preparación para evitar duplicaciones.
+2. Coloca en cada colección sus mallas y sus subcolecciones. Se usa la escena seleccionada y la visibilidad de su capa de vista. Las colecciones ocultas para render, los objetos ocultos y las luces o cámaras no generan mallas. Una pieza vinculada a dos zonas detiene la preparación para evitar duplicaciones.
 3. Si tu árbol empieza por `Mundo` y contiene `Puerto`, `Bosque` y `Faro`, usa `--collection Mundo`. Cada colección hija visible forma una zona. Las mallas sueltas del nivel elegido se agrupan en otra zona. Los identificadores se asignan según el orden de nombres de las colecciones y objetos de esta exportación.
 4. Comprueba UV, texturas y orientación de normales. Usa un material por malla cuando sea posible. El límite habitual es de 20 000 triángulos por malla. Puedes fijar uno menor con `--max-triangles 5000`. Para reducir el tamaño divide el mapa por zonas coherentes con el recorrido.
-5. Conserva los rigs, animaciones, formas clave y objetos móviles en archivos aparte. En la copia estática puedes probar `--convert-curves` para curvas, superficies y texto o `--realize-instances` para instancias de Geometry Nodes en mallas. Revisa el número de triángulos, el fotograma activo y las diferencias de subdivisión entre la vista y el render.
+5. Conserva el archivo original si hay rigs, animaciones o formas clave. Para una pose fija, [elige el fotograma](#elegir-una-escena-y-un-fotograma). En la copia estática puedes probar `--convert-curves` para curvas, superficies y texto o `--realize-instances` para instancias de Geometry Nodes en mallas. Revisa el número de triángulos, el fotograma activo y las diferencias de subdivisión entre la vista y el render.
 
 Para [comprobar formas, UV y materiales](fidelidad.md) usa `--compare` en una exportación. Si aparece `MAP_BAKE_REQUIRED`, revisa los materiales indicados y prueba primero con una colección pequeña.
 

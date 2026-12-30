@@ -67,6 +67,22 @@ test("an offline viewer preserves transforms, escapes untrusted names and requir
 	assert.equal(read("revisión.html"),html);
 });
 
+test("aligned comparisons share a camera without revealing parent folder names", t=>{
+	const {ok, cli, write, read, file}=sandbox(t);
+	write("privado1/Mapa.glb", triangle());
+	write("privado2/Mapa.glb", triangle());
+	const args=["model","view","--aligned","privado1/Mapa.glb","--json","-o","Puente.html"];
+	assert.equal(cli(args).status,1);
+	assert.equal(fs.existsSync(file("Puente.html")),false);
+	const result=JSON.parse(ok([...args,"privado2/Mapa.glb"]));
+	assert.equal(result.aligned,true);
+	assert.deepEqual(result.models.map(m=>m.name),["1 · Mapa","2 · Mapa"]);
+	const viewer=read("Puente.html");
+	assert.doesNotMatch(viewer,/privado1|privado2/);
+	assert.match(viewer,/"aligned":true/);
+	assert.match(viewer,/Encuadre común/);
+});
+
 test("viewer rejects malformed, cyclic and unsupported GLBs without creating partial HTML",t=>{
 	const {file,write,cli}=sandbox(t);
 	write("ok.glb",triangle());

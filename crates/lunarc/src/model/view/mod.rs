@@ -24,6 +24,9 @@ pub struct View {
 	/// Visor autónomo .html en una carpeta existente.
 	#[usage(long, short = 'o', value_name = "HTML", value_hint = usage_rs::ValueHint::FilePath)]
 	output: PathBuf,
+	/// Usa el mismo encuadre para comparar varios GLB que comparten origen y escala.
+	#[usage(long)]
+	aligned: bool,
 	/// Imprime el resumen en JSON.
 	#[usage(long)]
 	json: bool,
@@ -31,6 +34,7 @@ pub struct View {
 
 #[derive(Serialize)]
 struct Model {
+	aligned: bool,
 	name: String,
 	parts: Vec<geometry::Part>,
 	images: Vec<geometry::Embedded>,
@@ -59,6 +63,7 @@ fn read(path: &Path, limits: &mut geometry::Limits, remaining: &mut usize) -> Re
 	let (parts, images) = geometry::decode(&bytes, limits).map_err(|error| format!("{} · {error}", path.display()))?;
 	let triangles = parts.iter().map(geometry::Part::triangles).sum();
 	Ok(Model {
+		aligned: false,
 		name: name.to_owned(),
 		parts,
 		images,
@@ -72,6 +77,7 @@ pub(super) fn for_map(models: Vec<PathBuf>, output: PathBuf, zones: &[Value]) ->
 	View {
 		models,
 		output,
+		aligned: false,
 		json: false,
 	}
 	.create(Some(zones))?;
@@ -83,6 +89,9 @@ impl View {
 		if self.models.is_empty() {
 			return Err("Indica al menos un GLB. Por ejemplo, lunarc model view Faro.glb -o Taller.html.".into());
 		}
+		if self.aligned && self.models.len() < 2 {
+			return Err("Para usar --aligned, indica al menos dos GLB con el mismo origen y escala.".into());
+		}
 		let (destination, _) = super::blender::destination("view", &self.output)?;
 		let mut budget = LIMIT;
 		let mut limits = geometry::Limits::default();
@@ -90,6 +99,17 @@ impl View {
 		let mut summary = Vec::new();
 		for path in &self.models {
 			let mut model = read(path, &mut limits, &mut budget)?;
+			model.aligned = self.aligned;
+			if zones.is_none()
+				&& self
+					.models
+					.iter()
+					.filter(|other| other.file_stem() == path.file_stem())
+					.nth(1)
+					.is_some()
+			{
+				model.name = format!("{} · {}", catalog.len() + 1, model.name);
+			}
 			if let Some(zones) = zones {
 				let mut catalog = Vec::new();
 				if model.name == "Mapa" {
@@ -128,7 +148,7 @@ impl View {
 		output.write_all(after.as_bytes())?;
 		let bytes = output.as_file().metadata()?.len();
 		output.persist_noclobber(&destination)?;
-		Ok(json!({"ok":true,"output":destination,"models":summary,"bytes":bytes}))
+		Ok(json!({"ok":true,"output":destination,"aligned":self.aligned,"models":summary,"bytes":bytes}))
 	}
 
 	pub fn run(&self) -> Result<u8> {

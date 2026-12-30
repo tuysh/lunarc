@@ -4,6 +4,16 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+### Añadido
+
+- [Elegir escena y fotograma](docs/mapas.md#elegir-una-escena-y-un-fotograma) en `model map` con `--scene` y `--frame`. `--static-snapshot` permite extraer una pose fija sin guardar cambios en el original. El informe identifica el estado evaluado y cuenta los objetos omitidos incluso en selecciones vacías. Propuesta [#1](https://github.com/tuysh/lunarc/issues/1).
+- `model map --list-scenes` muestra las escenas y sus marcadores de tiempo. `context`, `lunarc_map` y la skill de Blender ayudan a localizar el estado deseado y revisar el plan.
+- `model view --aligned` mantiene el encuadre entre distintas posiciones de un mismo mapa y distingue las pestañas con nombres repetidos.
+
+### Corregido
+
+- El GLB se limita a la escena elegida aunque otras conserven objetos seleccionados. Los materiales animados se evalúan en el instante solicitado antes del horneado y de las tres vistas de comparación.
+
 ## [v0.38.0] - 2026-12-29
 
 Actualiza el [paquete para Linux](docs/portatil.md) o ejecuta `git pull --ff-only` y `./lunarc setup`. Si instalaste la guía de iluminación de v0.37.0, actualízala en tu proyecto con `lunarc skills install --only lunarc-lighting --update`.

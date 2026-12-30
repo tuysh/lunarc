@@ -96,6 +96,8 @@ lunarc model view Faro.glb -o Taller.html
 
 ### Pasar un mapa de Blender a Studio
 
+Si el archivo abre en el interior y necesitas la calle, usa `lunarc model map Mundo.blend --list-scenes`. Para [extraer una pose fija](docs/mapas.md#elegir-una-escena-y-un-fotograma), añade `--scene Exterior --frame 34 --static-snapshot` al plan y a la exportación.
+
 [Prepara una escena por zonas](docs/mapas.md), recorre una maqueta local de Roblox y comprueba las posiciones antes de publicar. Para empezar con tu propio archivo, omite el primer comando y sustituye `Costa.blend`.
 
 ```bash
