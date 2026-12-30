@@ -4,6 +4,10 @@ Lunarc sigue el [Versionado Semántico 2.0.0](https://semver.org/lang/es/) desde
 
 ## [Sin publicar]
 
+## [v0.40.0] - 2026-12-30
+
+Actualiza el [paquete para Linux](docs/portatil.md) o ejecuta `git pull --ff-only` y `./lunarc setup`. Puedes instalar la guía nueva con `lunarc skills install --only lunarc-animation`.
+
 ### Añadido
 
 - [Animaciones de Blender a Studio](docs/animaciones.md) con `model motion`. Enumera esqueletos y acciones, aísla un clip u hornea la línea de tiempo y comprueba el resultado tras reimportar GLB o FBX. Puede entregar solo el esqueleto animado en FBX.
@@ -521,7 +525,8 @@ Primera versión de Lunarc para Linux. Sigue la [guía de inicio](docs/lunarc.md
 - `lunarc doctor` revisa herramientas, dependencias, puertos y la configuración de Studio. `list`, `check` y `doctor` incluyen salida JSON para editores e integración continua.
 - `lunarc compare` contrasta el inventario de scripts de dos lugares y `lunarc bench` mide el rendimiento frente a rbxtsc.
 
-[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.39.0...dev
+[Sin publicar]: https://github.com/tuysh/lunarc/compare/v0.40.0...dev
+[v0.40.0]: https://github.com/tuysh/lunarc/compare/v0.39.0...v0.40.0
 [v0.39.0]: https://github.com/tuysh/lunarc/compare/v0.38.0...v0.39.0
 [v0.38.0]: https://github.com/tuysh/lunarc/compare/v0.37.0...v0.38.0
 [v0.37.0]: https://github.com/tuysh/lunarc/compare/v0.36.0...v0.37.0
