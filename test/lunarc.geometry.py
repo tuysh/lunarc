@@ -47,7 +47,7 @@ assert np.allclose(np.linalg.norm(corners, axis=1), 1.0)
 
 # The deck of a small boat. Blender blends the two flat faces when their
 # normals are very close, shifting one corner by 0.57 degrees in 4.3.2.
-# Only their shared edge is a seam, never the diagonal added inside the quad.
+# This slightly twisted quad also has a crease across its diagonal.
 deck = bpy.data.meshes.new("Borde de cubierta")
 deck.from_pydata([
     (-1.0492, -.8080, 1.0904), (-1.0478, -.8281, 1.0915),
@@ -62,9 +62,39 @@ for smooth in (False, True):
     stats = geom.compare(before, geom.capture_mesh(frozen, Matrix.Identity(4)))
     assert stats["maxNormalAngle"] < .1, stats
     seams = {tuple(sorted(edge.vertices)) for edge in frozen.edges if edge.use_edge_sharp}
-    assert seams == (set() if smooth else {(1, 2)}), seams
+    diagonal = set(deck.loop_triangles[1].vertices) & set(deck.loop_triangles[2].vertices)
+    assert seams == (set() if smooth else {(1, 2), tuple(sorted(diagonal))}), seams
     bpy.data.meshes.remove(frozen)
 bpy.data.meshes.remove(deck)
+
+# A flat-shaded sail bent across its diagonal reflects different light on
+# each triangle. Check against geometric normals computed from the *world*
+# positions, independently of the corner array and of the exporter.
+sail = bpy.data.meshes.new("Vela")
+sail.from_pydata([(0, 0, 0), (1, 0, 0), (1, 1, .72), (0, 1, 0),
+                  (2, 0, 0), (3, 0, 0), (3, 1, 0), (2, 1, 0)],
+                 [], [(0, 1, 2, 3), (4, 5, 6, 7)])
+if hasattr(sail, "use_auto_smooth"):
+    sail.use_auto_smooth = True
+for smooth in (False, True):
+    sail.polygons[0].use_smooth = smooth
+    if smooth:
+        sail.normals_split_custom_set([(0, .6, .8)] * 4 + [(0, 0, 0)] * 4)
+    sail.update()
+    for sign in (1, -1):
+        matrix = Matrix.Diagonal((sign * 1.8, .7, 1.3, 1))
+        original = geom.capture_mesh(sail, matrix)
+        points, normals, _ = original
+        expected = np.cross(points[:, 1] - points[:, 0], points[:, 2] - points[:, 0])
+        if smooth:
+            expected[:2] = [0, .6 / .7, .8 / 1.3]
+        expected /= np.linalg.norm(expected, axis=1, keepdims=True)
+        assert np.allclose(normals, expected[:, None, :], atol=.001), (smooth, normals, expected)
+        frozen = geom.transform(sail, matrix, 1, "Triángulos")
+        geom.compare(original, geom.capture_mesh(frozen, Matrix.Identity(4)))
+        assert sum(e.use_edge_sharp for e in frozen.edges) == (0 if smooth else 1)
+        bpy.data.meshes.remove(frozen)
+bpy.data.meshes.remove(sail)
 
 # A rotated child under nonuniform scale contains shear. A fresh standalone
 # object's rotation and scale cannot represent its evaluated matrix.

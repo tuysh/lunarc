@@ -10,6 +10,8 @@ Para comparar de 2 a 8 piezas en la misma entrega usa `--compare-each A B` con n
 4. Con `MAP_NORMALS` o `MAP_WINDING`, activa la orientación de caras en Blender. Comprueba escalas negativas, normales personalizadas y bordes duros. Corrige solo las caras afectadas. `DoubleSided` puede servir para hojas finas, pero ocultar una inversión deja mal la iluminación.
 5. Con `MAP_UV`, verifica las coordenadas por esquina y las costuras. El horneado genera una UV distinta intencionadamente. Compara esa UV con la del GLB y coteja el aspecto horneado con el original en `Comparar.html`.
 
+Si un reflejo cambia solo en una cara y el albedo coincide, revisa la triangulación antes de aumentar el tamaño de las texturas. Aísla la pieza con `--compare-mesh`, mira el reverso en `Comparar.html` y activa **Aristas** en `Vista.html`. En una copia comprueba si los vértices de esa cara están en el mismo plano y si usa sombreado plano o suave. Preserva las normales que el artista ajustó.
+
 Si una pieza girada cuelga de un padre con escalas distintas por eje puede quedar inclinada. Compara la silueta con la transformación mundial evaluada y con una captura de Blender. Al desvincularla se puede perder esa inclinación. Conserva la jerarquía original y revisa `--compare-mesh` antes de aplicar transformaciones en la copia.
 
 En Studio revisa los objetos desde cerca y desde lejos. Aísla la geometría visible de las colisiones. Si una forma cambia con la distancia, prueba `RenderFidelity` en una copia y mide el coste en el dispositivo más limitado. Tres cámaras no muestran interiores ni todas las caras ocultas.

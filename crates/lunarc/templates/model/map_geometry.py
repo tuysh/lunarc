@@ -31,6 +31,27 @@ def corner_normals(mesh):
     return columns(mesh.corner_normals, "vector", 3)
 
 
+def triangle_normals(mesh, loops, linear):
+    """Match the normals Cycles uses when a flat polygon bends.
+
+    A single corner of a non-planar n-gon can belong to triangles with
+    different normals. Blender's corner array has only the polygon average
+    there. Keep the artist's split normals on smooth faces.
+    """
+    values = corner_normals(mesh)[loops]
+    if len(mesh.loop_triangles) != len(mesh.polygons):
+        flat = ~columns(mesh.polygons, "use_smooth", 1, np.bool_)[:, 0]
+        flat &= columns(mesh.polygons, "loop_total", 1, np.int32)[:, 0] > 3
+        if flat.any():
+            selected = flat[columns(mesh.loop_triangles, "polygon_index", 1, np.int32)[:, 0]]
+            normals = columns(mesh.loop_triangles, "normal", 3)
+            selected &= np.any(normals, axis=1)
+            values[selected] = normals[selected, None, :]
+    world = values @ np.linalg.inv(linear)
+    world /= np.maximum(np.linalg.norm(world, axis=2, keepdims=True), 1e-15)
+    return world
+
+
 def capture_mesh(mesh, matrix, meters=1.0, *, uv=True):
     mesh.calc_loop_triangles()
     frame = np.asarray(matrix, dtype=np.float64)
@@ -41,11 +62,9 @@ def capture_mesh(mesh, matrix, meters=1.0, *, uv=True):
         loops = loops[:, (0, 2, 1)]
     indices = columns(mesh.loops, "vertex_index", 1, np.int32)[:, 0]
     positions = (vertices @ linear.T + frame[:3, 3]) * meters
-    normals = corner_normals(mesh) @ np.linalg.inv(linear)
-    lengths = np.linalg.norm(normals, axis=1, keepdims=True)
-    normals /= np.maximum(lengths, 1e-15)
+    normals = triangle_normals(mesh, loops, linear)
     uvs = columns(mesh.uv_layers.active.data, "uv", 2)[loops] if uv and mesh.uv_layers else None
-    return positions[indices[loops]], normals[loops].astype(np.float32), uvs
+    return positions[indices[loops]], normals.astype(np.float32), uvs
 
 
 def capture(obj, graph, meters=1.0, *, uv=True):
@@ -176,12 +195,10 @@ def transform(mesh, matrix, meters, name):
         result.color_attributes.active_color_index = mesh.color_attributes.active_color_index
         result.color_attributes.render_color_index = mesh.color_attributes.render_color_index
 
-    normals = corner_normals(mesh) @ np.linalg.inv(linear)
-    normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-15)
+    corners = triangle_normals(mesh, loops, linear)
     result.polygons.foreach_set("use_smooth", np.ones(len(result.polygons), dtype=np.bool_))
     if hasattr(result, "use_auto_smooth"):
         result.use_auto_smooth = True
-    corners = normals[loops]
     keep_normal_seams(result, indices[loops], corners)
     result.normals_split_custom_set(corners.reshape((-1, 3)).tolist())
     result.update()

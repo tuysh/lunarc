@@ -17,6 +17,7 @@ Actualiza el [paquete para Linux](docs/portatil.md) o ejecuta `git pull --ff-onl
 ### Corregido
 
 - `model map` conserva los cambios sutiles de normales entre caras. Blender podía promediar las esquinas de un bisel durante la triangulación y provocar `MAP_NORMALS`. Se mantiene el límite de 0,5° y la continuidad de las superficies suaves.
+- Corrige reflejos desplazados en caras con sombreado plano cuyos vértices están en distintos planos. Al triangular, `model map` usa la orientación de cada triángulo y conserva las normales personalizadas de las caras suaves.
 - `model new` configura el explorador de archivos de las plantillas de Blender con una ruta relativa para evitar guardar allí la carpeta personal de quien genera el modelo.
 
 ## [v0.40.0] - 2026-12-30
